@@ -1,0 +1,112 @@
+import Fastify, { type FastifyInstance } from "fastify";
+import cookie from "@fastify/cookie";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import { Redis } from "ioredis";
+import { ZodError } from "zod";
+import type { Config } from "./config.js";
+import { createDb, type Db } from "./db.js";
+import { HttpError } from "./lib/errors.js";
+import { ConsoleMailer, SmtpMailer, UnconfiguredMailer, type Mailer } from "./lib/mailer.js";
+import { SettingsStore } from "./lib/settings.js";
+import { CredentialVault } from "./security/credentials.js";
+import authPlugin from "./auth/plugin.js";
+import authRoutes from "./routes/auth.js";
+import platformRoutes from "./routes/platform.js";
+import tenantRoutes from "./routes/tenant.js";
+import publicRoutes from "./routes/public.js";
+
+export type Deps = {
+  config: Config;
+  db: Db;
+  settings: SettingsStore;
+  mailer: Mailer;
+  vault: CredentialVault;
+  redis: Redis | null;
+};
+
+declare module "fastify" {
+  interface FastifyInstance {
+    deps: Deps;
+  }
+}
+
+export async function buildApp(config: Config, overrides: Partial<Deps> = {}): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: config.NODE_ENV === "test" ? false : {
+      level: config.LOG_LEVEL,
+      redact: ["req.headers.cookie", "req.headers.authorization", "req.headers['x-csrf-token']", "res.headers['set-cookie']"],
+    },
+    trustProxy: config.TRUST_PROXY,
+    bodyLimit: 256 * 1024,
+  });
+
+  const db = overrides.db ?? createDb(config.DATABASE_URL);
+  const redis = overrides.redis !== undefined ? overrides.redis
+    : config.REDIS_URL ? new Redis(config.REDIS_URL, { lazyConnect: false, maxRetriesPerRequest: 2 }) : null;
+  const mailer = overrides.mailer ?? (
+    config.EMAIL_PROVIDER === "smtp" && config.SMTP_URL ? new SmtpMailer(config.SMTP_URL, config.EMAIL_FROM)
+    : config.EMAIL_PROVIDER === "console" ? new ConsoleMailer(app.log)
+    : new UnconfiguredMailer(app.log));
+
+  app.decorate("deps", {
+    config,
+    db,
+    redis,
+    mailer,
+    settings: overrides.settings ?? new SettingsStore(db),
+    vault: overrides.vault ?? new CredentialVault(config.CREDENTIALS_ENCRYPTION_KEYS),
+  });
+
+  app.addHook("onClose", async () => {
+    if (!overrides.db) await db.close();
+    if (redis && overrides.redis === undefined) redis.disconnect();
+  });
+
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    crossOriginResourcePolicy: { policy: "same-site" },
+  });
+  await app.register(cookie);
+  await app.register(rateLimit, {
+    global: true,
+    max: 300,
+    timeWindow: "1 minute",
+    ...(redis ? { redis } : {}),
+    keyGenerator: (req) => req.ip,
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof HttpError) {
+      return reply.status(err.statusCode).send({ error: { code: err.code, message: err.message, details: err.details } });
+    }
+    if (err instanceof ZodError) {
+      return reply.status(400).send({
+        error: { code: "validation_failed", message: "Some fields are invalid.",
+          details: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })) },
+      });
+    }
+    const e = err as { code?: string; statusCode?: number; constraint?: string; message?: string };
+    if (e.statusCode === 429) {
+      return reply.status(429).send({ error: { code: "rate_limited", message: "Too many requests. Please wait and try again." } });
+    }
+    if (e.code === "23505") return reply.status(409).send({ error: { code: "duplicate", message: "A record with these details already exists.", details: e.constraint } });
+    if (e.code === "23503") return reply.status(400).send({ error: { code: "invalid_reference", message: "A referenced record does not exist." } });
+    if (e.code === "23514" || e.code === "22P02") return reply.status(400).send({ error: { code: "invalid_value", message: "A value is not allowed." } });
+    if (e.code === "42501") return reply.status(403).send({ error: { code: "forbidden", message: "You do not have permission to do this" } });
+    if (e.statusCode && e.statusCode >= 400 && e.statusCode < 500) {
+      return reply.status(e.statusCode).send({ error: { code: "bad_request", message: e.message ?? "Bad request" } });
+    }
+    req.log.error({ err }, "unhandled error");
+    return reply.status(500).send({ error: { code: "internal", message: "Something went wrong. Please try again." } });
+  });
+
+  app.setNotFoundHandler((_req, reply) => reply.status(404).send({ error: { code: "not_found", message: "Not found" } }));
+
+  await app.register(authPlugin);
+  await app.register(publicRoutes);
+  await app.register(authRoutes, { prefix: "/api/auth" });
+  await app.register(platformRoutes, { prefix: "/api/platform" });
+  await app.register(tenantRoutes, { prefix: "/api/tenant" });
+  return app;
+}

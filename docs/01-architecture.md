@@ -1,0 +1,178 @@
+# Lensmon AI — System Architecture
+
+> Status: **design document**. Sections marked *(Phase N)* are planned and not built yet.
+> See `PROGRESS.md` for what is implemented and tested.
+
+## 0. About the existing project audit (Part 1)
+
+No Duty Watch AI HTML file was supplied. The repository was empty when work began, and a
+search of the owner's GitHub account found no file containing "Duty Watch". The owner chose
+to start fresh, so **Part 1 (audit) was skipped by decision, not by omission**. If the file
+turns up later, put it in `legacy/duty-watch/` and audit it against this design. Features
+worth keeping can then be ported module by module.
+
+## 1. Guiding decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Backend shape | **Modular monolith** API + separate worker, video and AI processes | One codebase with strict module boundaries is much cheaper to run and debug at 100 tenants than eight network services. Each module owns its tables and routes, so a module can be split into its own service later without a rewrite. The heavy workloads (video, AI) are separate processes from day one, as the brief requires. |
+| Tenant isolation | **PostgreSQL row-level security (RLS)** plus server-side role checks | Tenant isolation does not depend on every query remembering a `WHERE tenant_id = …`. The API connects as a role without `BYPASSRLS`, so a forgotten filter returns nothing rather than another company's data. |
+| Auth | Own session auth: Argon2id hashes, opaque session tokens in `HttpOnly; Secure; SameSite=Lax` cookies, stored hashed server-side | No vendor lock-in or per-user fees, and sessions can be revoked instantly (suspend a client and their sessions end). Can be swapped for a managed IdP later. |
+| Video | **MediaMTX** (MIT licence) as RTSP → WebRTC gateway; on-site **Edge agent** for cameras on private networks | Browsers cannot play RTSP. Most CCTV sits behind NAT on `192.168.x.x`, which a cloud server cannot and must not reach (SSRF). |
+| AI | Python **FastAPI + ONNX Runtime**, models with Apache-2.0/MIT licences (YOLOX, RT-DETR) | Runs on CPU or GPU (CUDA/TensorRT execution providers). **Ultralytics YOLOv5/v8/v11 are AGPL-3.0** and must not ship in a closed commercial SaaS without buying an Ultralytics Enterprise licence. |
+| Queue/cache | **Redis** + BullMQ (Node) / Redis Streams (Python) | Rate limiting, background jobs, the AI frame queue. |
+| Storage | S3-compatible object storage (AWS S3, Cloudflare R2, or MinIO self-hosted) | Snapshots, clips, invoices, report exports. Only short-lived signed URLs reach the browser. |
+| Payments | **Razorpay** Orders + Subscriptions, server-side only, verified webhooks | As specified. |
+
+## 2. Component diagram
+
+```
+                         ┌──────────────────────────── Cloud ─────────────────────────────┐
+ Browser ──HTTPS──▶  [ apps/web  Next.js ] ──/api proxy──▶ [ apps/api  Fastify (Node) ]   │
+   │                     public site + app UI               auth · tenants · users ·      │
+   │                                                        branches · cameras · alerts · │
+   │                                                        billing · reports · audit     │
+   │                                                          │        │         │        │
+   │                                                    PostgreSQL   Redis   Object store │
+   │                                                     (RLS)       (queue)  (S3/R2)     │
+   │                                                          │        │                  │
+   │                                       [ apps/worker ] ◀──┘        └──▶ [ services/ai ]│
+   │                                       health checks, notifications,    FastAPI + ONNX │
+   │                                       renewals, report exports,        frame sampler, │
+   │                                       Razorpay reconciliation          inference      │
+   │                                                                             ▲        │
+   └──WebRTC (WHEP, signed token)──▶ [ services/gateway  MediaMTX ] ─────frames──┘        │
+                                            ▲              ▲                               │
+                          RTSP pull (public,│              │ outbound push (SRT/RTSP)      │
+                          allow-listed only)│              │ over TLS / WireGuard          │
+                                            │              │                               │
+                         └──────────────────┼──────────────┼───────────────────────────────┘
+                                            │              │
+                       Camera with public IP│     [ Lensmon Edge agent ]  ◀── Customer LAN
+                       (rare, discouraged)  │     mini-PC / NVR-side box     RTSP/ONVIF to
+                                                  MediaMTX + agent           cameras & NVRs
+                                                  optional local AI
+```
+
+## 3. Modules (inside `apps/api`)
+
+| Module | Owns tables | Responsibilities |
+|---|---|---|
+| `auth` | `tenant_users` (credentials), `user_sessions`, `password_reset_tokens`, `login_attempts` | Login, logout, sessions, password reset, lockout, optional TOTP 2FA *(Phase 7)* |
+| `platform` (Super Admin) | `tenants`, `subscription_plans`, `system_settings` | Client lifecycle, plans, platform metrics |
+| `tenant` (Client Admin) | `branches`, `tenant_users`, `user_roles` | Company profile, branches, users, permissions |
+| `cameras` *(Phase 3)* | `cameras`, `camera_credentials`, `camera_streams`, `camera_health` | CRUD, connection wizard, health, limits |
+| `ai` *(Phase 4)* | `ai_models`, `ai_rules`, `detection_zones`, `ai_events` | Rule config; receives events from `services/ai` |
+| `alerts` *(Phase 4)* | `alerts`, `notifications` | Workflow, dedup/cooldown, delivery |
+| `billing` *(Phase 5)* | `subscriptions`, `payments`, `invoices`, `coupons`, `webhook_events` | Razorpay, invoices with GST, renewals, grace period |
+| `reports` *(Phase 6)* | `usage_records`, read models | PDF/XLSX/CSV exports |
+| `audit` | `audit_logs` | Append-only log of security-relevant actions |
+| `support` *(Phase 6)* | `support_tickets` | Tickets between clients and platform |
+
+## 4. Tenant isolation — how it actually works
+
+1. Every tenant-owned table has `tenant_id uuid NOT NULL REFERENCES tenants(id)` and RLS enabled with `FORCE ROW LEVEL SECURITY`.
+2. The API connects as `lensmon_app`, which is **not** the table owner and does **not** have `BYPASSRLS`.
+3. Each request runs inside a transaction that first sets
+   `app.tenant_id` (from the server-side session, never from the URL or body) and
+   `app.is_platform_admin` (true only for Super Admin sessions).
+4. Policies: `USING (tenant_id = current_setting('app.tenant_id')::uuid OR app_is_platform_admin())`.
+5. Route handlers also check the role (`client_admin`, `client_viewer`, `super_admin`) and, for viewers, per-camera grants.
+6. Tests log in as Client A and try to read, update and delete Client B's records by ID, both through the API and directly against the DB as `lensmon_app` with A's tenant context set.
+
+Login itself must look up a user before any tenant is known. This goes through a
+`SECURITY DEFINER` function, `auth_find_user_by_email(email)`, which returns only the fields
+login needs. The app role never gets general cross-tenant read access.
+
+## 5. Video delivery *(Phase 3)*
+
+**What is technically possible and what isn't:**
+
+* Browsers cannot play `rtsp://` URLs. Every RTSP stream must pass through a gateway that
+  repackages it as WebRTC (sub-second latency) or HLS (2–10 s latency).
+* A cloud server **cannot reach** a camera at `192.168.1.64` on the customer's LAN, and must
+  not try: letting tenants enter arbitrary internal addresses is a server-side request forgery
+  (SSRF) hole that would expose our own cloud network.
+* So there are two connection modes:
+  1. **Edge mode (recommended, default).** A small Lensmon Edge agent runs on-site (a mini-PC
+     or a Raspberry Pi 5-class box, about ₹8–25k). It discovers cameras with ONVIF,
+     pulls RTSP locally, and pushes **outbound** to the cloud gateway over an authenticated
+     tunnel. No port forwarding, and camera passwords never leave the site if the customer
+     prefers. It can also run AI locally, which removes most of the cloud GPU and bandwidth
+     cost (see `04-dependencies-and-costs.md`).
+  2. **Direct mode.** For cameras or NVRs with a public, static address. The API validates the
+     host (DNS resolved; private, loopback, link-local, CGNAT and metadata ranges rejected;
+     ports restricted to 554/8554/80/443/8000-8999), then MediaMTX pulls it.
+* Browser playback: the API issues a short-lived (60 s) signed token bound to user, tenant and
+  camera. MediaMTX calls the API's `/internal/mediamtx/auth` hook to validate each read. RTSP
+  URLs and credentials never reach the browser.
+* The UI keeps these clearly separate: **Live** (WebRTC), **Recorded playback**, **AI analysis
+  status** and **Cloud recording**. Each is shown as available only when that camera and
+  plan actually support it.
+
+## 6. AI pipeline *(Phase 4)*
+
+```
+MediaMTX (substream) ─▶ sampler (1–2 fps, keyframe-first) ─▶ Redis stream "frames:{cam}"
+     ─▶ inference workers (ONNX Runtime CPU/GPU, batched) ─▶ rule engine (zones, dwell,
+        min duration, cooldown, schedules) ─▶ POST /internal/ai/events (HMAC-signed)
+     ─▶ alerts module: dedup by (camera, rule, open episode) ─▶ notifications
+```
+
+* Model versions are tracked in `ai_models`, and every event records `model_id` and `model_version`.
+* Metrics: per-stage latency, queue depth and dropped frames, exported for Prometheus.
+* Tampering and obstruction are handled with classical CV (frame-difference, blur/variance,
+  histogram), which needs no learned model.
+* Smoke and fire need a dedicated model trained on a licensed dataset. They stay **disabled
+  and marked "experimental"** until evaluated on test footage, with false-positive rates published.
+* Each event stores its confidence. The UI says *"possible person detected (0.82)"* and offers
+  **Verify / Mark false positive**. A detection is never presented as proof of wrongdoing.
+* No facial recognition or biometric matching.
+
+## 7. Billing *(Phase 5)*
+
+* Plans live in `subscription_plans` (editable by Super Admin) and are seeded with the brief's
+  Starter, Growth, Professional, Business and Enterprise prices. Camera limits come from
+  `subscriptions.camera_limit` (the plan default plus add-ons). Nothing is hard-coded.
+* Checkout: the API creates a Razorpay order or subscription. The browser runs Razorpay
+  Checkout, then the API verifies `razorpay_signature` with HMAC-SHA256. **The subscription is
+  only activated by the verified webhook** (`X-Razorpay-Signature`). Every event is stored in
+  `webhook_events` with a unique `event_id`, which makes processing idempotent.
+* States: `trialing → active → past_due (grace period) → suspended → cancelled/expired`.
+  Data is kept for `system_settings.retention_days_after_expiry` before scheduled deletion.
+
+## 8. Security controls (summary; full checklist in `docs/security-checklist.md`)
+
+Argon2id password hashing · hashed session tokens · idle and absolute session expiry ·
+login rate limiting per IP and per account with lockout · CSRF protection (SameSite cookies,
+Origin check, and a double-submit token on state-changing requests) · strict CSP and security
+headers · parameterised SQL only · input validation with zod · AES-256-GCM encryption for
+camera credentials with key versioning · SSRF guard · HMAC-verified webhooks · append-only
+audit log · least-privilege DB roles (`lensmon_migrator` owns the schema, `lensmon_app` runs
+queries) · secrets only in environment or secret manager.
+
+## 9. Scaling plan
+
+* API and web are stateless and scale horizontally behind a load balancer. PgBouncer handles
+  DB pooling.
+* MediaMTX: shard cameras across gateway nodes (`camera_streams.gateway_node`). Live viewing
+  is on demand: streams are only pulled to the cloud while someone is watching, or when cloud
+  AI is enabled for that camera.
+* AI: stateless inference workers scale on Redis queue depth. GPU and CPU pools are kept separate.
+* Partition `ai_events`, `alerts` and `camera_health` by month once volume justifies it.
+* **Capacity numbers are design targets only** until the Phase 8 load tests are run.
+
+## 10. Repository layout
+
+```
+apps/
+  api/        Fastify + TypeScript API (modular monolith), SQL migrations, tests
+  web/        Next.js + Tailwind: public website + application UI
+  worker/     background jobs (Phase 3+)
+services/
+  ai/         Python FastAPI inference service (Phase 4)
+  gateway/    MediaMTX configuration (Phase 3)
+  edge/       on-site edge agent (Phase 3)
+infra/        docker-compose, Postgres init, deployment notes
+docs/         architecture, database, roadmap, costs, security, manuals
+```

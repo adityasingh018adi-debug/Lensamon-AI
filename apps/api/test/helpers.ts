@@ -1,0 +1,97 @@
+import type { FastifyInstance, LightMyRequestResponse } from "fastify";
+import { randomUUID } from "node:crypto";
+import { buildApp } from "../src/app.js";
+import { loadConfig } from "../src/config.js";
+import { createDb, SYSTEM_CONTEXT, type Db } from "../src/db.js";
+import { ConsoleMailer } from "../src/lib/mailer.js";
+import { hashPassword } from "../src/security/passwords.js";
+import { TEST_DATABASE_URL } from "./env.js";
+
+export const PASSWORD = "Correct-Horse-42";
+export const ORIGIN = "http://localhost:3000";
+
+export type TestCtx = { app: FastifyInstance; db: Db; mailer: ConsoleMailer };
+
+export async function makeApp(): Promise<TestCtx> {
+  const config = loadConfig({
+    NODE_ENV: "test",
+    DATABASE_URL: TEST_DATABASE_URL,
+    SESSION_SECRET: "test-session-secret-test-session-secret-0123456789",
+    CREDENTIALS_ENCRYPTION_KEYS: `1:${Buffer.alloc(32, 7).toString("base64")}`,
+    APP_ORIGIN: ORIGIN,
+    EMAIL_PROVIDER: "console",
+  });
+  const db = createDb(TEST_DATABASE_URL);
+  const mailer = new ConsoleMailer();
+  const app = await buildApp(config, { db, mailer, redis: null });
+  await app.ready();
+  return { app, db, mailer };
+}
+
+let ipCounter = 10;
+/** A browser-like client: keeps the session cookie and CSRF token, and has its own IP. */
+export class Agent {
+  cookie: string | null = null;
+  csrf: string | null = null;
+  readonly ip = `10.9.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  constructor(private app: FastifyInstance) {}
+
+  async request(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, body?: unknown, opts: { csrf?: boolean; origin?: string } = {}): Promise<LightMyRequestResponse> {
+    const headers: Record<string, string> = { origin: opts.origin ?? ORIGIN };
+    if (this.cookie) headers.cookie = this.cookie;
+    if (this.csrf && opts.csrf !== false && method !== "GET") headers["x-csrf-token"] = this.csrf;
+    const res = await this.app.inject({ method, url, payload: body as object | undefined, headers, remoteAddress: this.ip });
+    const set = res.headers["set-cookie"];
+    const list = Array.isArray(set) ? set : set ? [set] : [];
+    for (const c of list) {
+      const [pair] = c.split(";");
+      if (pair!.startsWith("lm_session=")) this.cookie = pair!.endsWith("=") ? null : pair!;
+    }
+    return res;
+  }
+
+  get = (url: string) => this.request("GET", url);
+  post = (url: string, body?: unknown, opts?: { csrf?: boolean; origin?: string }) => this.request("POST", url, body ?? {}, opts);
+  patch = (url: string, body: unknown) => this.request("PATCH", url, body);
+  put = (url: string, body: unknown) => this.request("PUT", url, body);
+  del = (url: string) => this.request("DELETE", url);
+
+  async login(email: string, password = PASSWORD) {
+    const res = await this.post("/api/auth/login", { email, password });
+    if (res.statusCode !== 200) throw new Error(`login failed for ${email}: ${res.statusCode} ${res.body}`);
+    this.csrf = res.json().csrfToken;
+    return this;
+  }
+}
+
+export async function createSuperAdmin(db: Db, email = `owner-${randomUUID().slice(0, 8)}@lensmon.test`) {
+  const hash = await hashPassword(PASSWORD);
+  await db.tx(SYSTEM_CONTEXT, (c) => c.query(
+    "INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status) VALUES (NULL, 'super_admin', $1, 'Owner', $2, 'active')",
+    [email, hash]));
+  return email;
+}
+
+/** Creates a tenant with an active admin, a viewer and one branch directly in the DB. */
+export async function createTenant(db: Db, label: string) {
+  const hash = await hashPassword(PASSWORD);
+  const tag = `${label}-${randomUUID().slice(0, 6)}`.toLowerCase();
+  return db.tx(SYSTEM_CONTEXT, async (c) => {
+    const t = (await c.query("INSERT INTO tenants (name, slug) VALUES ($1, $2) RETURNING id, slug", [`${label} Co`, tag])).rows[0];
+    const admin = (await c.query(
+      "INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status) VALUES ($1, 'client_admin', $2, $3, $4, 'active') RETURNING id, email",
+      [t.id, `admin@${tag}.test`, `${label} Admin`, hash])).rows[0];
+    const viewer = (await c.query(
+      "INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status) VALUES ($1, 'client_viewer', $2, $3, $4, 'active') RETURNING id, email",
+      [t.id, `viewer@${tag}.test`, `${label} Viewer`, hash])).rows[0];
+    const branch = (await c.query("INSERT INTO branches (tenant_id, name) VALUES ($1, $2) RETURNING id", [t.id, `${label} HQ`])).rows[0];
+    const plan = (await c.query("SELECT id FROM subscription_plans WHERE code = 'starter'")).rows[0];
+    await c.query(
+      `INSERT INTO subscriptions (tenant_id, plan_id, status, billing_cycle, camera_limit, price_paise, current_period_start, current_period_end)
+       VALUES ($1, $2, 'active', 'monthly', 4, 99900, now(), now() + interval '30 days')`, [t.id, plan.id]);
+    return { id: t.id as string, slug: t.slug as string, adminId: admin.id as string, adminEmail: admin.email as string,
+      viewerId: viewer.id as string, viewerEmail: viewer.email as string, branchId: branch.id as string };
+  });
+}
+
+export const linkToken = (text: string) => decodeURIComponent(/token=([^\s&]+)/.exec(text)![1]!);
