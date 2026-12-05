@@ -1,0 +1,40 @@
+# Super Admin Manual
+
+The Super Admin console (`/admin`) is your private area as platform owner. Only accounts created
+with the `create-super-admin` command can open it.
+
+## Overview
+Live figures from the database: clients, active/trial/expired subscriptions, **MRR** (monthly
+value of active paid subscriptions) and **ARR** (MRR × 12), cameras online/offline, AI events,
+payments, storage, renewals due in 14 days, the largest clients, platform health and recent activity.
+
+## Onboarding a client
+1. **Clients → New client.** Enter the company, the administrator's name and email, and a subscription:
+   - *Free trial*: length defaults to the plan's trial days.
+   - *Paid / arranged*: choose the billing cycle; the price defaults to the plan's list price, or enter an agreed price. Until Razorpay (Phase 5), record payments outside the system.
+   - Camera limit defaults to the plan; Enterprise requires one.
+2. The administrator receives an invitation email. **If email is not configured**, the console shows a one-time link: send it securely. It expires in 7 days and can be resent from the client page.
+
+## Managing a client (Clients → client name)
+- **Edit**: company details, GSTIN, and internal notes (never visible to the client).
+- **Change plan**: closes the current subscription and starts a new one (history kept).
+- **Extend / limits**: add days, change the base camera limit or add extra cameras.
+- **Suspend**: requires a reason; signs all the client's users out immediately. **Activate** reverses it.
+- **Delete**: type the client ID to confirm. The client is hidden and signed out, and can be **restored** during the restore window (restored clients come back suspended so you can review them first).
+- **Invite admin / Resend invite** for the client's administrators.
+
+## Plans & pricing
+Edit names, camera limits, monthly/quarterly/yearly prices, extra-camera price, features, trial
+length and visibility. Changes affect new subscriptions and the public pricing page; existing
+subscriptions keep their agreed price. A blank quarterly price means quarterly isn't offered.
+
+## Demo requests
+Leads from the website's *Request a demo* and *Start a trial* forms. Update the status as you
+follow up, then create the client.
+
+## Platform settings
+Trial length, grace period, data retention after expiry, restore window, session timeouts, lockout
+rules and evidence retention. Changes apply within 30 seconds.
+
+## Audit log
+Every sign-in and administrative action, with actor, client and IP. Entries cannot be edited or deleted.

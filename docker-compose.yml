@@ -1,0 +1,55 @@
+# Local / single-server stack. For production use managed Postgres + Redis and a TLS proxy.
+#   cp .env.example .env   (fill in secrets)
+#   docker compose up -d --build
+#   docker compose run --rm api node dist/scripts/migrate.js
+#   docker compose run --rm -it api node dist/scripts/create-super-admin.js
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD}
+      LENSMON_MIGRATOR_PASSWORD: ${LENSMON_MIGRATOR_PASSWORD:?set LENSMON_MIGRATOR_PASSWORD}
+      LENSMON_APP_PASSWORD: ${LENSMON_APP_PASSWORD:?set LENSMON_APP_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql.in:ro
+      - ./infra/postgres/docker-init.sh:/docker-entrypoint-initdb.d/10-lensmon.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    restart: unless-stopped
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    env_file: .env
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      API_HOST: 0.0.0.0
+      DATABASE_URL: postgres://lensmon_app:${LENSMON_APP_PASSWORD}@postgres:5432/lensmon
+      DATABASE_MIGRATOR_URL: postgres://lensmon_migrator:${LENSMON_MIGRATOR_PASSWORD}@postgres:5432/lensmon
+      REDIS_URL: redis://redis:6379
+      TRUST_PROXY: "true"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile, args: { API_INTERNAL_URL: "http://api:4000" } }
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    depends_on: [api]
+    ports: ["3000:3000"]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

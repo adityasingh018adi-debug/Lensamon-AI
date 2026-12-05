@@ -11,3 +11,6 @@ __pycache__/
 *.pyc
 .venv/
 data/
+dump.rdb
+next-env.d.ts
+*.tsbuildinfo

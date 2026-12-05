@@ -3,6 +3,7 @@
  * Uses DATABASE_MIGRATOR_URL (schema owner). Each file runs in its own transaction and
  * is recorded in schema_migrations with a checksum; a changed, already-applied file aborts.
  */
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -10,7 +11,9 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 
 export async function migrate(connectionString: string, log = console.log): Promise<void> {
-  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "migrations");
+  // Works from source (scripts/) and from the compiled build (dist/scripts/).
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const dir = [path.join(here, "..", "migrations"), path.join(here, "..", "..", "migrations")].find((d) => existsSync(d))!;
   const client = new pg.Client({ connectionString });
   await client.connect();
   try {

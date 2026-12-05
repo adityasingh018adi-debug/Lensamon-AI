@@ -33,7 +33,7 @@ const r = await db.tx(SYSTEM_CONTEXT, async (c) => {
   const row = existing
     ? (await c.query("UPDATE tenant_users SET password_hash = $2, status = 'active', full_name = $3, failed_login_count = 0, locked_until = NULL, password_changed_at = now() WHERE id = $1 RETURNING id", [existing.id, hash, name])).rows[0]
     : (await c.query("INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status, password_changed_at) VALUES (NULL, 'super_admin', $1, $2, $3, 'active', now()) RETURNING id", [email, name, hash])).rows[0];
-  await c.query("INSERT INTO audit_logs (actor_user_id, actor_role, action, target_type, target_id) VALUES ($1, 'super_admin', $2, 'user', $1)",
+  await c.query("INSERT INTO audit_logs (actor_user_id, actor_role, action, target_type, target_id) VALUES ($1::uuid, 'super_admin', $2, 'user', $1::text)",
     [row.id, existing ? "platform.super_admin_password_reset_cli" : "platform.super_admin_created_cli"]);
   return { id: row.id, created: !existing };
 });

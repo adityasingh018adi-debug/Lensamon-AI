@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Lensmon AI design tokens: dark navy/charcoal app, electric-blue accent. */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-ink-950: #060b16;
+  --color-ink-900: #0a1222;
+  --color-ink-850: #0d172a;
+  --color-ink-800: #111c30;
+  --color-ink-750: #16233b;
+  --color-ink-700: #1d2b45;
+  --color-ink-600: #2a3a58;
+  --color-ink-400: #6b7b98;
+  --color-ink-300: #8d9cb6;
+  --color-ink-200: #b9c4d6;
+  --color-ink-100: #e3e9f2;
+
+  --color-accent-300: #7fb2ff;
+  --color-accent-400: #4d93ff;
+  --color-accent-500: #2f7dff;
+  --color-accent-600: #1f66e0;
+  --color-accent-700: #1a52b4;
+
+  /* Chart series (validated for the dark surface #111c30) */
+  --color-series-1: #338ced;
+  --color-series-2: #e76624;
+  --color-series-3: #00a888;
+
+  /* Status (always paired with icon + label) */
+  --color-good: #0aac23;
+  --color-warning: #fbb315;
+  --color-serious: #f18a59;
+  --color-critical: #dc3c3d;
+}
+
+html { color-scheme: dark; }
+body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-font-smoothing: antialiased; }
+
+/* Marketing light sections opt out of the dark scheme */
+.surface-light { color-scheme: light; background: #f6f8fb; color: #0d172a; }
+
+:focus-visible { outline: 2px solid var(--color-accent-400); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@keyframes lm-scan { 0% { transform: translateY(-40%); opacity: 0 } 15% { opacity: .9 } 85% { opacity: .9 } 100% { transform: translateY(40%); opacity: 0 } }
+.lm-scan { animation: lm-scan 3.6s ease-in-out infinite; }
