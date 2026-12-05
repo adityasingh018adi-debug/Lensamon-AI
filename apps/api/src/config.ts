@@ -22,6 +22,21 @@ const schema = z.object({
   EMAIL_PROVIDER: z.enum(["console", "smtp", "none"]).default("console"),
   EMAIL_FROM: z.string().default("Lensmon AI <no-reply@localhost>"),
   SMTP_URL: z.string().optional(),
+  // --- Media gateway (MediaMTX) ---------------------------------------------------------------
+  /** Turns on live video. When false, cameras can still be added and tested, but not watched. */
+  MEDIA_GATEWAY_ENABLED: bool.default(false),
+  /** MediaMTX control API (internal network only). */
+  MEDIAMTX_API_URL: z.string().url().default("http://127.0.0.1:9997"),
+  MEDIAMTX_API_USER: z.string().min(3).default("lensmon-api"),
+  MEDIAMTX_API_PASSWORD: z.string().optional(),
+  /** Shared secret MediaMTX sends (as ?key=) when it asks the API to authorise a viewer or publisher. */
+  MEDIA_HOOK_SECRET: z.string().optional(),
+  /** Signs short-lived playback tokens. ≥32 random characters. */
+  MEDIA_TOKEN_SECRET: z.string().optional(),
+  /** Browser-facing WebRTC (WHEP) base URL, e.g. https://media.lensmon.ai */
+  MEDIA_PUBLIC_WEBRTC_URL: z.string().url().default("http://localhost:8889"),
+  /** RTSP URL where Edge devices publish and the health worker reads, e.g. rtsps://media.lensmon.ai:8322 */
+  MEDIA_RTSP_INGEST_URL: z.string().default("rtsp://127.0.0.1:8554"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
@@ -38,6 +53,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (c.DEMO_MODE) throw new Error("DEMO_MODE must be false in production");
     if (c.COOKIE_SECURE === false) throw new Error("COOKIE_SECURE cannot be false in production");
     if (c.EMAIL_PROVIDER === "console") throw new Error("EMAIL_PROVIDER=console is not allowed in production");
+  }
+  if (c.MEDIA_GATEWAY_ENABLED) {
+    for (const k of ["MEDIAMTX_API_PASSWORD", "MEDIA_HOOK_SECRET", "MEDIA_TOKEN_SECRET"] as const) {
+      if (!c[k] || c[k]!.length < 24) throw new Error(`${k} (at least 24 characters) is required when MEDIA_GATEWAY_ENABLED=true`);
+    }
   }
   return { ...c, cookieSecure: c.COOKIE_SECURE ?? c.NODE_ENV === "production" };
 }

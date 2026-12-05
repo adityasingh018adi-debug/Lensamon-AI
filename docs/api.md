@@ -1,4 +1,4 @@
-# Lensmon AI — API Reference (v0.2, Phase 2)
+# Lensmon AI — API Reference (v0.3, Phase 3)
 
 Base path `/api`. JSON in and out. The web app reaches the API same-origin through the Next.js
 `/api` proxy.
@@ -62,6 +62,41 @@ the request.
 | GET | `/users` · POST · PATCH `/:id` · DELETE `/:id` · POST `/:id/resend-invite` | users.manage |
 | GET | `/subscription` | billing.manage |
 | GET | `/audit-logs` | audit.view |
+
+### Cameras (`/tenant`)
+"Visible" means: every camera for Client Admins and `cameras.manage` holders; granted cameras for everyone else.
+
+| Method | Path | Permission / notes |
+|---|---|---|
+| GET | `/cameras/meta` | Branches, Edge devices, vendor templates, plan usage, `liveVideoAvailable` |
+| GET | `/cameras?status&branchId&search&favourites` | Visible cameras. Credentials are never included; `has_credentials` only |
+| GET | `/cameras/:id` | Visible camera + 24 h uptime |
+| POST | `/cameras/test` | cameras.manage · 20/min · probe without saving (SSRF-checked in direct mode) → report |
+| POST | `/cameras` | cameras.manage · plan limit enforced · direct cameras are probed first (`skipTest` saves without testing); `private_address` etc. → 400 |
+| PATCH | `/cameras/:id` | cameras.manage · re-probes direct cameras when connection details change |
+| POST | `/cameras/:id/check` | cameras.manage · check now, records a health row |
+| DELETE | `/cameras/:id` | cameras.manage · soft delete, credentials erased, gateway path removed |
+| POST | `/cameras/:id/playback` | Visible · `{stream: "sub"|"main"}` → `{stream, whepUrl, token, expiresAt, sessionEndsAt, fallbackStream}`; audited as `camera.live_view`; 503 `live_video_unavailable` when no gateway |
+| PUT/DELETE | `/cameras/:id/favourite` | Visible · per user |
+| GET | `/cameras/:id/health?hours` | Visible · check history |
+| GET | `/camera-health` | Visible cameras with uptime 24 h/7 d, recent checks; Edge devices |
+| GET/PUT | `/users/:id/camera-grants` | users.manage · `{cameraIds}` replaces a viewer's grants |
+| GET/POST | `/edge-devices` | cameras.manage · POST `{name, branchId}` → device + one-time `enrollmentCode` |
+| PATCH | `/edge-devices/:id` | cameras.manage · rename |
+| POST | `/edge-devices/:id/enrollment-code` | cameras.manage · new code (invalidates the current token) |
+| POST | `/edge-devices/:id/revoke` | cameras.manage · token invalidated immediately |
+
+## Edge agent (`/edge/v1`, `Authorization: Bearer lmedge_…`)
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/enroll` | No auth · 10/min · `{code, hostname, agentVersion}` → device token (shown once) |
+| GET | `/config` | This device's cameras, including decrypted credentials, plus ingest URL and publish credentials |
+| GET | `/demand` | Which main streams are wanted now |
+| POST | `/health` | Probe results per camera; updates status, stores ONVIF-discovered paths |
+
+## Internal (never exposed publicly)
+`POST /api/internal/media/auth?key=<MEDIA_HOOK_SECRET>`: MediaMTX auth hook. It is not proxied by the web
+app, and the reverse proxy must not route it.
 
 Viewer extra permissions a Client Admin may grant: `alerts.manage`, `cameras.manage`,
 `billing.manage`, `support.manage`.

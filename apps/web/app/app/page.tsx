@@ -57,8 +57,9 @@ export default function Dashboard() {
 
       {o.cameras.total === 0 && (
         <div className="mt-6"><Alert tone="neutral">
-          No cameras are connected yet. The camera connection wizard, live monitoring and AI rules are being built in Phases 3 and 4.
-          Until then, set up your <Link href="/app/branches" className="underline">branches</Link>{me.user.role === "client_admin" && <> and <Link href="/app/users" className="underline">team</Link></>} so everything is ready.
+          No cameras are connected yet.{" "}
+          {me.user.role === "client_admin" ? <>Make sure your <Link href="/app/branches" className="underline">branches</Link> are set up, then add cameras on the <Link href="/app/cameras" className="underline">Cameras</Link> page. Cameras on a private site network connect through an <Link href="/app/cameras/edge" className="underline">Edge device</Link>.</>
+            : <>Your administrator has not given you access to any cameras yet.</>}
         </Alert></div>
       )}
 

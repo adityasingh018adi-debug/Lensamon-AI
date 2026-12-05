@@ -1,6 +1,6 @@
 # Lensmon AI — Progress Checklist
 
-Last updated: 2026-12-05 · Current phase: **2 complete → next: Phase 3 (Camera system)**
+Last updated: 2026-12-05 · Current phase: **3 complete (lab-verified; field test blocked on owner cameras) → next: Phase 4 (AI engine)**
 
 Legend: ✅ done and tested · 🟡 built, not fully tested · ⬜ not started · ⛔ blocked on owner input
 
@@ -26,14 +26,28 @@ Legend: ✅ done and tested · 🟡 built, not fully tested · ⬜ not started �
 - Subscription expiry is computed when read (`effective_status`). The automatic grace period, suspension and reminder emails need the Phase 5 worker.
 - Client-side plan changes and online payment are not available yet; the UI says so.
 
-## Phase 3 — Camera system ⬜ (next)
-- ⬜ Camera CRUD enforcing subscription camera limits; encrypted credentials (vault ready); never returned by the API
-- ⬜ Connection wizard: SSRF-checked (guard ready) RTSP/ONVIF probing with clear error codes (unreachable, auth failed, invalid URL, unsupported, network, no video)
-- ⬜ MediaMTX gateway + signed WebRTC playback tokens; live grid 1/4/9/16, full screen, filters, favourites, reconnection
-- ⬜ Health checker worker (BullMQ) writing `camera_health`; health dashboard (green/yellow/red/grey)
-- ⬜ Lensmon Edge agent v1 (MediaMTX + agent, outbound tunnel)
-- ⬜ Viewer camera grants UI
-- ⛔ Field test needs real cameras/NVR from the owner
+## Phase 3 — Camera system ✅ (lab-verified)
+Details: `docs/cameras-and-video.md`.
+- ✅ Camera CRUD with plan camera limits enforced in the DB transaction (per-tenant lock), inactive subscriptions refused, soft delete
+- ✅ Credentials AES-256-GCM, bound to tenant + camera, never returned by any API (tested)
+- ✅ Connection wizard (3 steps): Edge or direct, vendor templates (Hikvision, Dahua/CP Plus/Imou, Uniview, Axis, TP-Link, Hanwha, custom), ONVIF auto-detect, paste `rtsp://` URL, real connection test with plain-language error codes
+- ✅ SSRF guard on every direct-camera probe and gateway pull, connecting to the validated IP (DNS-rebinding safe)
+- ✅ Own RTSP client (OPTIONS/DESCRIBE, Basic + Digest), SDP + H.264 SPS parsing, ONVIF client (WS-Security + HTTP digest), H.265 flagged as limited
+- ✅ MediaMTX gateway with HTTP auth hook: deny by default, signed path-bound playback tokens, DB re-check on every read, 30 min session cap, Edge devices publish only to their own cameras
+- ✅ Live grid 1/4/9/16 (remembered), branch/favourites/online filters, paging, tile and wall full screen, sub-stream in grid / main in full screen, automatic reconnection; camera page with HD toggle
+- ✅ Health worker (BullMQ): ~1 min checks, online/unstable/offline/login failed/error rules, silent Edge detection, gateway reconciliation, 30-day pruning; health dashboard with uptime 24 h/7 d and recent-check strips
+- ✅ Lensmon Edge agent v1: one-time enrolment codes, hashed device tokens, outbound-only, local ONVIF/RTSP probing, ffmpeg copy relays (main stream on demand), revocation; Dockerfile
+- ✅ Viewer camera grants UI; viewers see only granted cameras, enforced by API, RLS and the gateway hook
+- ✅ Billing tables write-locked for tenants (migration 0008)
+- ✅ Tests: 116 API tests (incl. lab probing against a simulated camera) + 11-step camera browser test with **real WebRTC playback** of the lab test pattern; Phase 2 smoke test still passing (demo-request step rate-limited after repeated runs, as designed)
+- 🟡 Docker: compose now includes worker, mediamtx and an optional edge service; edge Dockerfile written. **Images not built in this session** (no Docker daemon)
+- 🟡 Production video networking: RTSPS ingest, HTTPS for WebRTC and TURN are documented in `docs/operations/deployment.md` but **not set up or tested**
+- ⛔ Field test with real cameras/NVRs (each vendor template, ONVIF on real firmware, H.265 cameras, NAT traversal) needs the owner's hardware
+
+### Known limitations of Phase 3
+- In v1, camera passwords are delivered to the owning Edge device (over HTTPS) so it can log in; a "passwords stay on site" option is future work.
+- No recording or playback of past footage yet; live view only.
+- Direct cameras need a public address; most installations should use an Edge device.
 
 ## Phase 4 — AI engine ⬜
 - ⬜ FastAPI + ONNX Runtime service (YOLOX / RT-DETR, Apache-2.0), frame sampler, Redis streams
@@ -50,5 +64,5 @@ See `docs/03-roadmap.md`.
 
 ## How to resume
 1. `pnpm install`, then start Postgres and Redis and create `.env` (see README).
-2. `pnpm migrate && pnpm test` should show 68 passing tests.
+2. `pnpm migrate && pnpm test` should show 111 passing tests (116 with `MEDIAMTX_BIN` pointing to a MediaMTX binary).
 3. Continue with the first unchecked item of the current phase above.

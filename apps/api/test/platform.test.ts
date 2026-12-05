@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SYSTEM_CONTEXT } from "../src/db.js";
 import { Agent, createSuperAdmin, createTenant, makeApp, type TestCtx } from "./helpers.js";
 
 let t: TestCtx;
@@ -107,11 +108,17 @@ describe("plans, settings and overview", () => {
   });
 
   it("overview reports real counts, with MRR from active subscriptions only", async () => {
+    // Other test files add cameras to the shared test database in parallel, so compare with real counts taken around the call.
+    const countCams = () => t.db.tx(SYSTEM_CONTEXT, (c) => c.query(`SELECT count(*)::int AS n FROM cameras c JOIN tenants t ON t.id = c.tenant_id
+      WHERE c.deleted_at IS NULL AND t.deleted_at IS NULL`)).then((r) => r.rows[0].n as number);
+    const before = await countCams();
     const o = (await owner.get("/api/platform/overview")).json();
+    const after = await countCams();
     expect(o.clients.total).toBeGreaterThan(0);
     expect(o.subscriptions.mrr_paise).toBeGreaterThan(0);
     expect(o.subscriptions.arr_paise).toBe(o.subscriptions.mrr_paise * 12);
-    expect(o.cameras.total).toBe(0);
+    expect(o.cameras.total).toBeGreaterThanOrEqual(Math.min(before, after));
+    expect(o.cameras.total).toBeLessThanOrEqual(Math.max(before, after));
     expect(o.aiEvents.last_30d).toBe(0);
   });
 

@@ -1,0 +1,19 @@
+{
+  "name": "@lensmon/edge",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Lensmon Edge agent: connects on-site cameras to Lensmon AI without opening inbound ports",
+  "type": "module",
+  "bin": { "lensmon-edge": "dist/lensmon-edge.mjs" },
+  "scripts": {
+    "dev": "tsx src/agent.ts",
+    "build": "esbuild src/agent.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/lensmon-edge.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

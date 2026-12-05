@@ -1,0 +1,22 @@
+# LAB ONLY: simulates an IP camera that requires a password, for automated tests.
+# Never used in production. ffmpeg publishes a generated test pattern into it.
+logLevel: warn
+rtspAddress: :18554
+rtspTransports: [tcp]
+rtmp: false
+hls: false
+webrtc: false
+srt: false
+moq: false
+api: false
+authMethod: internal
+authInternalUsers:
+  - user: labpublisher
+    pass: lab-publish-only
+    ips: ["127.0.0.1"]
+    permissions: [{action: publish}]
+  - user: admin
+    pass: Cam-Lab-Pass-1
+    permissions: [{action: read}]
+paths:
+  all_others:

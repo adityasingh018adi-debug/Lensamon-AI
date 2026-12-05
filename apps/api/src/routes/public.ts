@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ANON_CONTEXT } from "../db.js";
 
 export default async function publicRoutes(app: FastifyInstance) {
-  const { db, redis } = app.deps;
+  const { db, redis, gateway } = app.deps;
 
   /** Liveness + dependency health. Reports real checks only. */
   app.get("/api/health", { config: { rateLimit: false } }, async (_req, reply) => {
@@ -16,6 +16,12 @@ export default async function publicRoutes(app: FastifyInstance) {
     }
     if (!redis) checks.redis = "not_configured";
     else checks.redis = await redis.ping().then(() => "ok" as const, () => "down" as const);
+    // Reported only; live video being down does not make the API itself unhealthy.
+    if (!gateway.enabled) checks.media_gateway = "not_configured";
+    else checks.media_gateway = await Promise.race([
+      gateway.listConfiguredPaths("cam/").then(() => "ok" as const, () => "down" as const),
+      new Promise<"down">((r) => setTimeout(() => r("down"), 2000).unref()),
+    ]);
     const healthy = checks.database === "ok" && checks.redis !== "down";
     reply.status(healthy ? 200 : 503);
     return { status: healthy ? "ok" : "degraded", checks, time: new Date().toISOString() };

@@ -12,6 +12,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # API_INTERNAL_URL is read at build time for rewrites; compose passes it.
 ARG API_INTERNAL_URL=http://api:4000
 ENV API_INTERNAL_URL=$API_INTERNAL_URL
+# Image name shown in the Edge enrolment instructions.
+ARG NEXT_PUBLIC_EDGE_DOCKER_IMAGE=lensmon-edge:1.0.0
+ENV NEXT_PUBLIC_EDGE_DOCKER_IMAGE=$NEXT_PUBLIC_EDGE_DOCKER_IMAGE
 RUN pnpm --filter @lensmon/web build
 
 FROM node:22-bookworm-slim

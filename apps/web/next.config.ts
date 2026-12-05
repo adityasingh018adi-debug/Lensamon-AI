@@ -14,7 +14,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${API_INTERNAL_URL}/api/:path*` }];
+    // /api/internal/* (the media gateway's auth hook) is never proxied: only the gateway calls it, on the private network.
+    return [{ source: "/api/:path((?!internal(?:/|$)).*)", destination: `${API_INTERNAL_URL}/api/:path` }];
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

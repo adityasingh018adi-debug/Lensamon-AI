@@ -15,6 +15,19 @@ import authRoutes from "./routes/auth.js";
 import platformRoutes from "./routes/platform.js";
 import tenantRoutes from "./routes/tenant.js";
 import publicRoutes from "./routes/public.js";
+import cameraRoutes from "./routes/cameras.js";
+import edgeRoutes from "./routes/edge.js";
+import mediaHookRoutes from "./routes/media-hook.js";
+import { DisabledGateway, MediaMtxGateway, type Gateway } from "./media/gateway.js";
+import { probeCamera, type ProbeInput, type ProbeOptions, type ProbeReport } from "./cameras/probe.js";
+import { checkCameraEndpoint, type EndpointCheck } from "./security/ssrf.js";
+
+/** Network access for camera checks. Injectable so tests never touch real networks. */
+export type CameraNet = {
+  probe: (input: ProbeInput, opts: ProbeOptions) => Promise<ProbeReport>;
+  resolve?: (host: string) => Promise<string[]>;
+  checkEndpoint: (host: string, port: number) => Promise<EndpointCheck>;
+};
 
 export type Deps = {
   config: Config;
@@ -23,6 +36,8 @@ export type Deps = {
   mailer: Mailer;
   vault: CredentialVault;
   redis: Redis | null;
+  gateway: Gateway;
+  cameraNet: CameraNet;
 };
 
 declare module "fastify" {
@@ -56,6 +71,13 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
     mailer,
     settings: overrides.settings ?? new SettingsStore(db),
     vault: overrides.vault ?? new CredentialVault(config.CREDENTIALS_ENCRYPTION_KEYS),
+    gateway: overrides.gateway ?? (config.MEDIA_GATEWAY_ENABLED
+      ? new MediaMtxGateway(config.MEDIAMTX_API_URL, config.MEDIAMTX_API_USER, config.MEDIAMTX_API_PASSWORD!)
+      : new DisabledGateway()),
+    cameraNet: overrides.cameraNet ?? {
+      probe: (input, opts) => probeCamera(input, opts),
+      checkEndpoint: (host, port) => checkCameraEndpoint(host, port),
+    },
   });
 
   app.addHook("onClose", async () => {
@@ -108,5 +130,8 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(platformRoutes, { prefix: "/api/platform" });
   await app.register(tenantRoutes, { prefix: "/api/tenant" });
+  await app.register(cameraRoutes, { prefix: "/api/tenant" });
+  await app.register(edgeRoutes, { prefix: "/api/edge/v1" });
+  await app.register(mediaHookRoutes, { prefix: "/api/internal/media" });
   return app;
 }

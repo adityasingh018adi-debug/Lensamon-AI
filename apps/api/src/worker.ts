@@ -1,0 +1,78 @@
+/**
+ * Background worker: camera health checks and media gateway reconciliation (BullMQ on Redis).
+ * Run one or more instances next to the API:  pnpm --filter @lensmon/api worker
+ * Checks are queued per camera, so adding worker instances scales checks horizontally.
+ */
+import { Queue, Worker } from "bullmq";
+import pino from "pino";
+import { loadConfig } from "./config.js";
+import { createDb } from "./db.js";
+import { CredentialVault } from "./security/credentials.js";
+import { DisabledGateway, MediaMtxGateway } from "./media/gateway.js";
+import { probeCamera } from "./cameras/probe.js";
+import { checkCameraEndpoint } from "./security/ssrf.js";
+import { checkCamera, dueDirectCameras, markSilentEdgeCameras, pruneHealth, reconcileGateway, type HealthDeps } from "./workers/health.js";
+
+const config = loadConfig();
+const log = pino({ level: config.LOG_LEVEL, name: "lensmon-worker" });
+if (!config.REDIS_URL) {
+  log.fatal("REDIS_URL is required for the worker");
+  process.exit(1);
+}
+const url = new URL(config.REDIS_URL);
+const connection = {
+  host: url.hostname, port: Number(url.port || 6379),
+  username: url.username || undefined, password: url.password ? decodeURIComponent(url.password) : undefined,
+  db: url.pathname.length > 1 ? Number(url.pathname.slice(1)) : 0,
+  tls: url.protocol === "rediss:" ? {} : undefined,
+  maxRetriesPerRequest: null,
+};
+
+const deps: HealthDeps = {
+  db: createDb(config.DATABASE_URL),
+  vault: new CredentialVault(config.CREDENTIALS_ENCRYPTION_KEYS),
+  gateway: config.MEDIA_GATEWAY_ENABLED
+    ? new MediaMtxGateway(config.MEDIAMTX_API_URL, config.MEDIAMTX_API_USER, config.MEDIAMTX_API_PASSWORD!)
+    : new DisabledGateway(),
+  cameraNet: { probe: (i, o) => probeCamera(i, o), checkEndpoint: (h, p) => checkCameraEndpoint(h, p) },
+  log,
+};
+
+const QUEUE = "camera-health";
+const queue = new Queue(QUEUE, { connection });
+let sweepCount = 0;
+
+const worker = new Worker(QUEUE, async (job) => {
+  if (job.name === "sweep") {
+    const n = sweepCount++;
+    const ids = await dueDirectCameras(deps.db);
+    const minute = Math.floor(Date.now() / 60_000);
+    await queue.addBulk(ids.map((id) => ({
+      name: "check", data: { cameraId: id },
+      opts: { jobId: `check-${id}-${minute}`, removeOnComplete: 1000, removeOnFail: 1000, attempts: 1 },
+    })));
+    const silent = await markSilentEdgeCameras(deps.db);
+    let reconcile = null;
+    if (n % 5 === 0) reconcile = await reconcileGateway(deps).catch((err) => { log.warn({ err }, "gateway reconcile failed"); return null; });
+    let pruned = 0;
+    if (n % 60 === 0) pruned = await pruneHealth(deps.db);
+    log.info({ queued: ids.length, silentEdgeCameras: silent, reconcile, pruned }, "health sweep");
+    return;
+  }
+  if (job.name === "check") return checkCamera(deps, job.data.cameraId);
+}, { connection, concurrency: Number(process.env.HEALTH_CONCURRENCY ?? 20) });
+
+worker.on("failed", (job, err) => log.warn({ job: job?.name, id: job?.id, err: err.message }, "job failed"));
+
+await queue.upsertJobScheduler("health-sweep", { every: 60_000 }, { name: "sweep", opts: { removeOnComplete: 100, removeOnFail: 100 } });
+log.info({ gateway: deps.gateway.enabled }, "worker started");
+
+const shutdown = async () => {
+  log.info("worker stopping");
+  await worker.close();
+  await queue.close();
+  await deps.db.close();
+  process.exit(0);
+};
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

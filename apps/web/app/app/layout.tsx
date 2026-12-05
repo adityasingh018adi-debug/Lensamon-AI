@@ -7,9 +7,9 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { can } = useSession();
   const nav: NavItem[] = [
     { href: "/app", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/app/cameras", label: "Cameras", icon: Camera, soon: "Phase 3" },
-    { href: "/app/live", label: "Live monitoring", icon: MonitorPlay, soon: "Phase 3" },
-    { href: "/app/health", label: "Camera health", icon: HeartPulse, soon: "Phase 3" },
+    { href: "/app/live", label: "Live monitoring", icon: MonitorPlay },
+    { href: "/app/cameras", label: "Cameras", icon: Camera },
+    { href: "/app/health", label: "Camera health", icon: HeartPulse },
     { href: "/app/alerts", label: "AI alerts", icon: Bell, soon: "Phase 4" },
     { href: "/app/reports", label: "Reports", icon: ChartColumn, soon: "Phase 6" },
     { href: "/app/branches", label: "Branches", icon: Building2 },

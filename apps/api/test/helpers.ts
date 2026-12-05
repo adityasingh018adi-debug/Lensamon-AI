@@ -1,6 +1,6 @@
 import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { randomUUID } from "node:crypto";
-import { buildApp } from "../src/app.js";
+import { buildApp, type Deps } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createDb, SYSTEM_CONTEXT, type Db } from "../src/db.js";
 import { ConsoleMailer } from "../src/lib/mailer.js";
@@ -12,8 +12,9 @@ export const ORIGIN = "http://localhost:3000";
 
 export type TestCtx = { app: FastifyInstance; db: Db; mailer: ConsoleMailer };
 
-export async function makeApp(): Promise<TestCtx> {
+export async function makeApp(opts: { env?: Record<string, string>; overrides?: Partial<Deps> } = {}): Promise<TestCtx> {
   const config = loadConfig({
+    ...opts.env,
     NODE_ENV: "test",
     DATABASE_URL: TEST_DATABASE_URL,
     SESSION_SECRET: "test-session-secret-test-session-secret-0123456789",
@@ -23,7 +24,7 @@ export async function makeApp(): Promise<TestCtx> {
   });
   const db = createDb(TEST_DATABASE_URL);
   const mailer = new ConsoleMailer();
-  const app = await buildApp(config, { db, mailer, redis: null });
+  const app = await buildApp(config, { db, mailer, redis: null, ...opts.overrides });
   await app.ready();
   return { app, db, mailer };
 }

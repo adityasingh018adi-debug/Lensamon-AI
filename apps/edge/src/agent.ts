@@ -1,0 +1,223 @@
+/**
+ * Lensmon Edge agent v1.
+ *
+ * Runs on a small always-on computer at the customer's site (mini PC, NVR-side box, Raspberry Pi
+ * class device with ffmpeg). It makes OUTBOUND connections only, so no port forwarding is needed:
+ *   - HTTPS to the Lensmon API: enrol, fetch camera config, report health
+ *   - RTSP(S) to the Lensmon gateway: push camera video (sub-stream always, main on demand)
+ *
+ *   lensmon-edge enroll --api https://app.lensmon.ai --code LM-XXXX-XXXX-XXXX
+ *   lensmon-edge run
+ *
+ * Or in Docker: set LENSMON_API_URL and (first start only) LENSMON_ENROLL_CODE.
+ */
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
+import { dirname, join } from "node:path";
+import { probeCamera, type ProbeReport } from "../../api/src/cameras/probe.js";
+import { Relay } from "./relay.js";
+
+export const AGENT_VERSION = "1.0.0";
+
+type State = { apiUrl: string; deviceId: string; deviceToken: string; name: string };
+type CameraCfg = {
+  id: string; name: string; protocol: "rtsp" | "onvif" | "nvr_channel"; host: string; rtspPort: number;
+  rtspPath: string | null; rtspSubPath: string | null; onvifPort: number | null; rtspTransport: "tcp" | "udp";
+  username: string | null; password: string | null; publish: { main: string; sub: string };
+};
+type Config = { pollSeconds: number; healthSeconds: number; liveVideo: boolean; gateway: { rtspUrl: string; user: string }; cameras: CameraCfg[] };
+
+const stateFile = process.env.LENSMON_STATE_FILE ?? join(process.env.LENSMON_DATA_DIR ?? join(process.env.HOME ?? ".", ".lensmon-edge"), "state.json");
+const log = {
+  info: (m: string) => console.log(`${new Date().toISOString()} INFO  ${m}`),
+  warn: (m: string) => console.warn(`${new Date().toISOString()} WARN  ${m}`),
+  error: (m: string) => console.error(`${new Date().toISOString()} ERROR ${m}`),
+};
+
+function loadState(): State | null {
+  if (!existsSync(stateFile)) return null;
+  return JSON.parse(readFileSync(stateFile, "utf8"));
+}
+function saveState(s: State) {
+  mkdirSync(dirname(stateFile), { recursive: true, mode: 0o700 });
+  writeFileSync(stateFile, JSON.stringify(s, null, 2), { mode: 0o600 });
+  chmodSync(stateFile, 0o600); // the device token is a secret
+}
+
+async function api<T>(state: Pick<State, "apiUrl"> & Partial<State>, method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${state.apiUrl.replace(/\/$/, "")}/api/edge/v1${path}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json", "X-Agent-Version": AGENT_VERSION, "User-Agent": `LensmonEdge/${AGENT_VERSION}`,
+      ...(state.deviceToken ? { Authorization: `Bearer ${state.deviceToken}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const json = (await res.json().catch(() => ({}))) as any;
+  if (!res.ok) throw Object.assign(new Error(json?.error?.message ?? `HTTP ${res.status}`), { status: res.status });
+  return json as T;
+}
+
+export async function enroll(apiUrl: string, code: string): Promise<State> {
+  if (!/^https:\/\//.test(apiUrl) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(apiUrl) && process.env.LENSMON_ALLOW_INSECURE !== "1") {
+    throw new Error("The API URL must use https:// (camera credentials are sent to this device).");
+  }
+  const r = await api<{ deviceId: string; name: string; deviceToken: string }>({ apiUrl }, "POST", "/enroll", { code, hostname: hostname(), agentVersion: AGENT_VERSION });
+  const s = { apiUrl, deviceId: r.deviceId, deviceToken: r.deviceToken, name: r.name };
+  saveState(s);
+  log.info(`Enrolled as "${r.name}". Credentials saved to ${stateFile}`);
+  return s;
+}
+
+const enc = encodeURIComponent;
+const camUrl = (c: CameraCfg, path: string) =>
+  `rtsp://${c.username ? `${enc(c.username)}:${enc(c.password ?? "")}@` : ""}${c.host.includes(":") ? `[${c.host}]` : c.host}:${c.rtspPort}${path}`;
+const gatewayUrl = (cfg: Config, token: string, path: string) => {
+  const u = new URL(cfg.gateway.rtspUrl);
+  return `${u.protocol}//${enc(cfg.gateway.user)}:${enc(token)}@${u.host}/${path}`;
+};
+
+export class Agent {
+  private cfg: Config | null = null;
+  private relays = new Map<string, Relay>();
+  private discovered = new Map<string, { main: string | null; sub: string | null }>();
+  private wantedMain = new Set<string>();
+  private timers: NodeJS.Timeout[] = [];
+  private stopping = false;
+
+  constructor(private state: State) {}
+
+  async start() {
+    log.info(`Lensmon Edge ${AGENT_VERSION} starting as "${this.state.name}"`);
+    await this.refresh();
+    await this.health();
+    this.loop(() => this.refresh(), () => (this.cfg?.pollSeconds ?? 30) * 1000);
+    this.loop(() => this.health(), () => (this.cfg?.healthSeconds ?? 60) * 1000);
+    this.loop(() => this.demand(), () => 5000);
+  }
+
+  private loop(fn: () => Promise<void>, every: () => number) {
+    const tick = async () => {
+      if (this.stopping) return;
+      try { await fn(); } catch (e) { this.onError(e); }
+      this.timers.push(setTimeout(tick, every()));
+    };
+    this.timers.push(setTimeout(tick, every()));
+  }
+
+  private onError(e: unknown) {
+    const status = (e as { status?: number }).status;
+    if (status === 401) { log.error("This device's token was rejected (revoked?). Re-enrol it from Lensmon AI."); this.applyRelays(); }
+    else log.warn(`API: ${(e as Error).message}`);
+  }
+
+  async refresh() {
+    this.cfg = await api<Config>(this.state, "GET", "/config");
+    this.applyRelays();
+  }
+
+  async demand() {
+    if (!this.cfg?.liveVideo) return;
+    const d = await api<{ main: string[] }>(this.state, "GET", "/demand");
+    const next = new Set(d.main);
+    if ([...next].some((x) => !this.wantedMain.has(x)) || [...this.wantedMain].some((x) => !next.has(x))) {
+      this.wantedMain = next;
+      this.applyRelays();
+    }
+  }
+
+  /** Starts/stops relays so they match config + demand. Sub-streams always; main on demand (or if no sub). */
+  applyRelays() {
+    const want = new Map<string, { input: string; output: string; transport: "tcp" | "udp" }>();
+    if (this.cfg?.liveVideo) {
+      for (const c of this.cfg.cameras) {
+        const found = this.discovered.get(c.id);
+        const main = c.rtspPath ?? found?.main ?? null;
+        const sub = c.rtspSubPath ?? found?.sub ?? null;
+        if (!main) continue; // ONVIF camera not discovered yet
+        const add = (kind: "main" | "sub", path: string) =>
+          want.set(`${c.id}/${kind}`, { input: camUrl(c, path), output: gatewayUrl(this.cfg!, this.state.deviceToken, c.publish[kind]), transport: c.rtspTransport });
+        if (sub) add("sub", sub);
+        if (!sub || this.wantedMain.has(c.id)) add("main", main);
+      }
+    }
+    for (const [key, r] of this.relays) {
+      const w = want.get(key);
+      if (!w || w.input !== r.spec.input || w.output !== r.spec.output || w.transport !== r.spec.transport) {
+        r.stop(); this.relays.delete(key); log.info(`relay ${key} stopped`);
+      }
+    }
+    for (const [key, spec] of want) {
+      if (this.relays.has(key)) continue;
+      const r = new Relay(key, spec, undefined, { ...console, warn: (m: string) => log.warn(m) } as Console);
+      this.relays.set(key, r);
+      r.start();
+      log.info(`relay ${key} started`);
+    }
+  }
+
+  async health() {
+    if (!this.cfg) return;
+    const results = [];
+    for (const c of this.cfg.cameras) {
+      let r: ProbeReport;
+      try {
+        r = await probeCamera({
+          protocol: c.protocol, host: c.host, rtspPort: c.rtspPort, path: c.rtspPath, subPath: c.rtspSubPath,
+          onvifPort: c.onvifPort, username: c.username, password: c.password, timeoutMs: 6000,
+        }, { allowPrivate: true });
+      } catch (e) {
+        results.push({ cameraId: c.id, ok: false, code: "error", message: (e as Error).message.slice(0, 200) });
+        continue;
+      }
+      if (r.ok && c.protocol === "onvif") {
+        const before = this.discovered.get(c.id);
+        this.discovered.set(c.id, { main: r.main?.path ?? null, sub: r.sub?.path ?? null });
+        if (before?.main !== r.main?.path || before?.sub !== (r.sub?.path ?? null)) this.applyRelays();
+      }
+      const relayKey = `${c.id}/${(c.rtspSubPath ?? this.discovered.get(c.id)?.sub) ? "sub" : "main"}`;
+      results.push({
+        cameraId: c.id, ok: r.ok, code: r.code, message: r.message, latencyMs: r.main?.latencyMs ?? null,
+        codec: r.main?.codec ?? null, width: r.main?.width ?? null, height: r.main?.height ?? null, fps: r.main?.fps ?? null,
+        mainPath: r.main?.path ?? null, subPath: r.sub?.path ?? null, publishing: this.relays.get(relayKey)?.publishing ?? false,
+      });
+    }
+    if (results.length) await api(this.state, "POST", "/health", { results });
+    const ok = results.filter((r) => r.ok).length;
+    log.info(`health: ${ok}/${results.length} cameras reachable, ${[...this.relays.values()].filter((r) => r.publishing).length} streams publishing`);
+  }
+
+  stop() {
+    this.stopping = true;
+    this.timers.forEach(clearTimeout);
+    for (const r of this.relays.values()) r.stop();
+    this.relays.clear();
+  }
+}
+
+async function main() {
+  const [cmd = "run", ...rest] = process.argv.slice(2);
+  const arg = (name: string) => { const i = rest.indexOf(`--${name}`); return i >= 0 ? rest[i + 1] : undefined; };
+  if (cmd === "version") { console.log(AGENT_VERSION); return; }
+  if (cmd === "enroll") {
+    const apiUrl = arg("api") ?? process.env.LENSMON_API_URL;
+    const code = arg("code") ?? process.env.LENSMON_ENROLL_CODE;
+    if (!apiUrl || !code) throw new Error("Usage: lensmon-edge enroll --api https://app.lensmon.ai --code LM-XXXX-XXXX-XXXX");
+    await enroll(apiUrl, code);
+    return;
+  }
+  if (cmd !== "run") throw new Error(`Unknown command "${cmd}". Use: enroll | run | version`);
+  let state = loadState();
+  if (!state && process.env.LENSMON_API_URL && process.env.LENSMON_ENROLL_CODE) state = await enroll(process.env.LENSMON_API_URL, process.env.LENSMON_ENROLL_CODE);
+  if (!state) throw new Error("Not enrolled yet. Run: lensmon-edge enroll --api <url> --code <code>");
+  const agent = new Agent(state);
+  const shutdown = () => { log.info("stopping"); agent.stop(); setTimeout(() => process.exit(0), 500); };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+  await agent.start();
+}
+
+if (process.argv[1] && /lensmon-edge|agent\.(ts|js|mjs)$/.test(process.argv[1])) {
+  main().catch((e) => { log.error((e as Error).message); process.exit(1); });
+}

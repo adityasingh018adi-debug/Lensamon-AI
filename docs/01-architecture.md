@@ -84,7 +84,7 @@ Login itself must look up a user before any tenant is known. This goes through a
 `SECURITY DEFINER` function, `auth_find_user_by_email(email)`, which returns only the fields
 login needs. The app role never gets general cross-tenant read access.
 
-## 5. Video delivery *(Phase 3)*
+## 5. Video delivery *(Phase 3, built; details in `cameras-and-video.md`)*
 
 **What is technically possible and what isn't:**
 
@@ -103,9 +103,13 @@ login needs. The app role never gets general cross-tenant read access.
   2. **Direct mode.** For cameras or NVRs with a public, static address. The API validates the
      host (DNS resolved; private, loopback, link-local, CGNAT and metadata ranges rejected;
      ports restricted to 554/8554/80/443/8000-8999), then MediaMTX pulls it.
-* Browser playback: the API issues a short-lived (60 s) signed token bound to user, tenant and
-  camera. MediaMTX calls the API's `/internal/mediamtx/auth` hook to validate each read. RTSP
-  URLs and credentials never reach the browser.
+* Browser playback: the API issues a short-lived signed token (use within 120 s, session capped at
+  30 min) bound to user, tenant and stream path. MediaMTX calls the API's
+  `/api/internal/media/auth` hook for every read, publish and API call; the hook re-checks the
+  database before allowing a read. RTSP URLs and credentials never reach the browser.
+* As built, the Edge agent v1 relays streams to the gateway with `ffmpeg -c copy` and sends health reports; on-device AI is
+  a later option. In v1, camera credentials are delivered to the owning Edge device over HTTPS so it can log in to
+  the cameras.
 * The UI keeps these clearly separate: **Live** (WebRTC), **Recorded playback**, **AI analysis
   status** and **Cloud recording**. Each is shown as available only when that camera and
   plan actually support it.

@@ -37,19 +37,61 @@ services:
       DATABASE_MIGRATOR_URL: postgres://lensmon_migrator:${LENSMON_MIGRATOR_PASSWORD}@postgres:5432/lensmon
       REDIS_URL: redis://redis:6379
       TRUST_PROXY: "true"
+      MEDIAMTX_API_URL: http://mediamtx:9997
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
     restart: unless-stopped
 
+  # Camera health checks and gateway reconciliation (BullMQ). Same image as the API.
+  worker:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    command: ["node", "dist/src/worker.js"]
+    env_file: .env
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      DATABASE_URL: postgres://lensmon_app:${LENSMON_APP_PASSWORD}@postgres:5432/lensmon
+      REDIS_URL: redis://redis:6379
+      MEDIAMTX_API_URL: http://mediamtx:9997
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  # Media gateway (MediaMTX, MIT). Every read/publish/API call is authorised by the API's internal hook.
+  # Publish 8554 (RTSP ingest from Edge devices) and WebRTC 8889 + 8189/udp. Never publish 9997 (control API).
+  # Put 8889 behind the TLS reverse proxy in production; see docs/deployment.md.
+  mediamtx:
+    image: bluenviron/mediamtx:1.22.1
+    volumes: ["./infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro"]
+    environment:
+      MTX_AUTHHTTPADDRESS: http://api:4000/api/internal/media/auth?key=${MEDIA_HOOK_SECRET:?set MEDIA_HOOK_SECRET}
+      MTX_WEBRTCALLOWORIGINS: ${APP_ORIGIN:?set APP_ORIGIN}
+      MTX_WEBRTCADDITIONALHOSTS: ${MEDIA_PUBLIC_HOST:-}
+    ports: ["8554:8554", "8889:8889", "8189:8189/udp"]
+    depends_on: [api]
+    restart: unless-stopped
+
   web:
-    build: { context: ., dockerfile: apps/web/Dockerfile, args: { API_INTERNAL_URL: "http://api:4000" } }
+    build: { context: ., dockerfile: apps/web/Dockerfile, args: { API_INTERNAL_URL: "http://api:4000", NEXT_PUBLIC_EDGE_DOCKER_IMAGE: "${NEXT_PUBLIC_EDGE_DOCKER_IMAGE:-lensmon-edge:1.0.0}" } }
     environment:
       API_INTERNAL_URL: http://api:4000
     depends_on: [api]
     ports: ["3000:3000"]
     restart: unless-stopped
 
+  # Lensmon Edge agent, normally run on a computer at the customer's site, not on this server.
+  # Start it here only for a lab:  docker compose --profile edge up -d edge
+  edge:
+    profiles: ["edge"]
+    build: { context: ., dockerfile: apps/edge/Dockerfile }
+    environment:
+      LENSMON_API_URL: ${EDGE_API_URL:-http://web:3000}
+      LENSMON_ENROLL_CODE: ${EDGE_ENROLL_CODE:-}
+    volumes: [edgedata:/data]
+    restart: unless-stopped
+
 volumes:
+  edgedata:
   pgdata:
   redisdata:

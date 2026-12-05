@@ -69,7 +69,7 @@ export default function AdminOverview() {
               ["API", health ? "ok" : "checking"],
               ["Database", health?.checks.database ?? "checking"],
               ["Redis (queue & rate limits)", health?.checks.redis ?? "checking"],
-              ["Video gateway (MediaMTX)", "not_configured"],
+              ["Video gateway (MediaMTX)", health?.checks.media_gateway ?? "checking"],
               ["AI inference service", "not_configured"],
               ["Email delivery", "not_configured"],
             ].map(([k, v]) => (
@@ -79,7 +79,7 @@ export default function AdminOverview() {
               </li>
             ))}
           </ul>
-          <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">Gateway and AI services arrive in Phases 3–4; email needs provider credentials.</p>
+          <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">The AI inference service arrives in Phase 4; email needs provider credentials.</p>
         </Card>
       </div>
 

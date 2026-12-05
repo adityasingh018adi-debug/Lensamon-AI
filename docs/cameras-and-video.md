@@ -1,0 +1,146 @@
+# Cameras, live video and the Edge agent (Phase 3)
+
+This document describes how cameras are connected, checked and watched, and what was and was
+not verified.
+
+## Components
+
+| Component | Where | Role |
+|---|---|---|
+| **API** (`apps/api`) | cloud | Camera CRUD, plan limits, encrypted credentials, probing, playback tokens, gateway sync, the gateway's auth hook, Edge device API |
+| **Worker** (`apps/api/src/worker.ts`) | cloud | BullMQ: health sweep every 60 s, per-camera checks (concurrency 20), silent-Edge detection, gateway reconciliation, 30-day pruning |
+| **Media gateway** (MediaMTX 1.22.1, MIT) | cloud | Receives RTSP from Edge devices or pulls direct cameras; serves browsers over WebRTC (WHEP). Authorises **every** read, publish and API call through the API |
+| **Edge agent** (`apps/edge`) | customer site | Enrols with a one-time code, gets its cameras' details, probes them locally (ONVIF + RTSP), relays streams **outbound** to the gateway with `ffmpeg -c copy` |
+| **Web** (`apps/web`) | cloud | Cameras list, connection wizard, live grid 1/4/9/16, camera page, health dashboard, Edge devices, viewer camera access |
+
+## Connection modes
+
+**Edge (recommended).** The camera stays on the site's private network. The Edge agent makes only
+outgoing HTTPS connections to the API and outgoing RTSP connections to the gateway, so no port forwarding is
+needed. Private addresses such as `192.168.1.64` are allowed here because only the agent, on that
+network, connects to them.
+
+**Direct.** For cameras or NVRs with a public address. Before every probe, and before the gateway is
+told to pull, the host is resolved and checked by the SSRF guard (private, loopback, link-local,
+CGNAT, metadata and reserved ranges refused; port allow-list). Probes connect to the **validated IP**
+and send the user's host name only in the request, so DNS rebinding cannot redirect them. The gateway is
+configured with the validated IP as well.
+
+## Probing (connection test)
+
+`probeCamera` (shared by the API and the Edge agent):
+
+1. Validate the address (direct mode).
+2. If the brand is *ONVIF auto-detect*: `GetDeviceInformation`, `GetProfiles`, `GetStreamUri`
+   (WS-Security digest with clock-offset correction, HTTP digest fallback).
+3. RTSP `OPTIONS` + `DESCRIBE` on the main stream (Basic/Digest auth), parse SDP, read H.264
+   resolution from the SPS.
+4. The same for the sub-stream; if it fails the camera is saved without one and the grid uses the
+   main stream.
+
+Error codes, each with a plain-language message (`PROBE_MESSAGES`): `invalid_url`, `invalid_host`,
+`port_not_allowed`, `dns_failed`, `private_address`, `unreachable`, `timeout`, `not_rtsp`,
+`auth_failed`, `stream_not_found`, `no_video`, `unsupported_codec`, `camera_error`, `network_error`,
+`onvif_not_supported`, `edge_offline`.
+H.265 is reported as *limited* (most browsers cannot play it over WebRTC). Users are advised to
+set the sub-stream to H.264.
+
+Vendor templates: Hikvision, Dahua / CP Plus / Imou, Uniview, Axis, TP-Link (Tapo/VIGI), Hanwha,
+custom path. They are starting points; the test confirms them.
+
+## Credentials
+
+AES-256-GCM with versioned keys, bound to `camera:<tenant>:<camera>` as additional data, so a
+ciphertext copied to another row or tenant fails to decrypt. They are never returned by any API
+response (tests assert this). They are sent only:
+
+* to the gateway, inside the source URL of a **direct** camera (gateway control API, internal network);
+* to the **owning** Edge device in its `/config` response, over HTTPS.
+
+A pasted `rtsp://user:pass@…` URL is split in the browser; the path column refuses user info by
+database constraint.
+
+## Plan limits
+
+Adding a camera takes a per-tenant advisory lock, then counts live cameras against
+`current_subscriptions.total_camera_limit` (plan limit + extra cameras, editable by the Super Admin).
+The subscription must be `active` or `trialing`. Nothing is hard-coded.
+
+## Live playback
+
+1. The browser asks `POST /api/tenant/cameras/:id/playback {stream: "sub"|"main"}`.
+2. The API checks the user may see the camera (Client Admins and `cameras.manage` users: all cameras; everyone else: cameras granted to them),
+   and returns a WHEP URL and a token `v1.<payload>.<HMAC-SHA256>`, which is bound to path, user and
+   tenant. The token must be used within 120 s and caps the session at 30 min. For Edge cameras, asking for
+   `main` flags it as wanted for 3 minutes; the agent starts that relay within about 5 s.
+3. The browser does WHEP with `Authorization: Bearer <token>`.
+4. MediaMTX calls `POST /api/internal/media/auth?key=…`. The hook verifies the token, then **re-checks the
+   database** (camera exists, tenant active, user active, grant still present) and answers with
+   `expireAt`, so the gateway ends the session at the cap.
+5. The player reconnects with backoff and fetches a new token each time, so revoking access or
+   suspending a tenant stops video at the next reconnect or cap.
+
+Publishing is allowed only for user `edge` with a valid device token, onto paths of cameras that
+device owns. Gateway API access needs the service credentials. Everything else is refused.
+
+`/api/internal/*` is not proxied by the web app (see `next.config.ts`) and must not be exposed by
+the reverse proxy.
+
+## Health
+
+Every direct camera is probed about once a minute by the worker. Edge cameras are probed by their agent, which reports with `POST /api/edge/v1/health`.
+
+| Result | Status |
+|---|---|
+| success, ≤ 1 failure in the last 5 checks | online |
+| success, ≥ 2 failures in the last 5 checks | unstable |
+| unreachable / timeout / network / DNS: 1st consecutive failure | unstable |
+| the same, 2nd+ consecutive failure | offline |
+| login rejected | login failed (`auth_failed`) |
+| any other failure (stream not found, no video, unsupported codec, …) | error |
+| Edge device silent for 3 min | counted as an unreachable check (`edge_offline`) each sweep, so offline after two sweeps |
+
+The health dashboard shows counts, status per branch, the last 30 checks per camera, uptime over
+24 h / 7 days, latency and Edge devices. Status colour is always paired with a text label.
+
+## Edge agent
+
+```bash
+docker run -d --name lensmon-edge --restart unless-stopped --network host \
+  -e LENSMON_API_URL=https://app.example.com \
+  -e LENSMON_ENROLL_CODE=LM-XXXX-XXXX-XXXX \
+  -v lensmon-edge:/data lensmon-edge:1.0.0
+```
+
+* Enrolment code: shown once, single use, 24 h expiry, stored as SHA-256. It is exchanged for a device token
+  (`lmedge_…`, stored as SHA-256 on the server and in a 0600 file on the device).
+* Polls `/config` every 30 s, `/demand` every 5 s, reports health every 60 s.
+* The sub-stream relays continuously. The main stream relays only while someone is watching it, or for 3 min after
+  it was requested.
+* Revoking the device in the UI invalidates its token at once. It can no longer publish or
+  fetch credentials.
+* `https` is required for the API URL except `localhost`.
+* Node.js 20+ and ffmpeg without Docker: `node lensmon-edge.mjs enroll --api … --code …`, then
+  `node lensmon-edge.mjs run`.
+
+## What was verified, and what was not
+
+Verified in the lab (MediaMTX built from source, an ffmpeg test-pattern "camera" served by a
+second MediaMTX in `infra/lab/camera-sim.yml`, the real Edge agent, a real browser):
+
+* Edge enrolment → camera added → agent probed it (H.264 1280×720) → status online.
+* Sub-stream live in the grid over WebRTC, and the full-quality stream started on demand. In both cases the video
+  was advancing in headless Chromium.
+* A viewer cannot get playback without a grant, can watch once granted, and loses access when the grant is
+  removed.
+* Wizard refuses a private address in direct mode.
+* 116 API tests, including probing against the simulator and hook/token/RLS tests.
+
+**Not yet verified:**
+
+* Real cameras or NVRs: Hikvision, Dahua and the others are implemented from vendor documentation only. This needs the
+  owner's devices (**field test blocked on the owner**).
+* WebRTC across NAT on the public internet. That needs a TURN server for viewers behind strict NATs
+  (see deployment).
+* Docker images were written but not built (no Docker daemon in the build environment).
+* RTSPS (encrypted ingest) is supported by MediaMTX but not enabled in the default config.

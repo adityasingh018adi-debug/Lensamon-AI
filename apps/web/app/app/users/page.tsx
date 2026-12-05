@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
-import { Pencil, Trash2, UserPlus } from "lucide-react";
+import { Camera, Pencil, Trash2, UserPlus } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
 import { humanize, relative } from "@/lib/format";
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td, Th } from "@/components/ui";
 import { InviteResult } from "@/components/InviteResult";
+import { CameraAccessModal } from "./CameraAccessModal";
 
 type U = { id: string; email: string; full_name: string; phone: string | null; role: "client_admin" | "client_viewer"; status: string; extra_permissions: string[]; last_login_at: string | null };
 const PERM_LABEL: Record<string, string> = { "alerts.manage": "Manage alerts", "cameras.manage": "Configure cameras", "billing.manage": "View billing", "support.manage": "Raise support tickets" };
@@ -16,6 +17,7 @@ export default function UsersPage() {
   const { data, error, reload } = useApi<{ users: U[]; grantablePermissions: string[] }>("/tenant/users");
   const [dialog, setDialog] = useState<null | "invite" | U>(null);
   const [removing, setRemoving] = useState<U | null>(null);
+  const [access, setAccess] = useState<U | null>(null);
   const [invite, setInvite] = useState<{ emailed: boolean; link: string | null } | null>(null);
   const [role, setRole] = useState<"client_admin" | "client_viewer">("client_viewer");
   const [formError, setFormError] = useState<string | null>(null);
@@ -50,6 +52,8 @@ export default function UsersPage() {
                 <Td>{relative(u.last_login_at)}</Td>
                 <Td className="whitespace-nowrap text-right">
                   {u.status === "invited" && <Button variant="ghost" onClick={() => { openDialog("invite"); void run(async () => setInvite((await api<{ invitation: { emailed: boolean; link: string | null } }>(`/tenant/users/${u.id}/resend-invite`, { method: "POST" })).invitation), false); }}>Resend</Button>}
+                  {u.role === "client_viewer" && !u.extra_permissions.includes("cameras.manage") &&
+                    <Button variant="ghost" onClick={() => setAccess(u)} aria-label={`Camera access for ${u.full_name}`} title="Camera access"><Camera className="size-4" /></Button>}
                   {u.id !== me.user.id && <>
                     <Button variant="ghost" onClick={() => openDialog(u)} aria-label={`Edit ${u.full_name}`}><Pencil className="size-4" /></Button>
                     <Button variant="ghost" onClick={() => { setFormError(null); setRemoving(u); }} aria-label={`Remove ${u.full_name}`}><Trash2 className="size-4 text-critical" /></Button>
@@ -108,6 +112,8 @@ export default function UsersPage() {
           </form>
         )}
       </Modal>
+
+      {access && <CameraAccessModal user={access} onClose={() => setAccess(null)} />}
 
       <Modal open={removing !== null} onClose={() => setRemoving(null)} title="Remove user">
         <div className="space-y-4">

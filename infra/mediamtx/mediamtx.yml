@@ -1,0 +1,60 @@
+# Lensmon AI media gateway (MediaMTX, MIT licence).
+# Every read, publish and API call is authorised by the Lensmon API (authMethod: http).
+# Deployment-specific values are set with MTX_<SETTING> environment variables, e.g.
+#   MTX_AUTHHTTPADDRESS=http://api:4000/api/internal/media/auth?key=<MEDIA_HOOK_SECRET>
+#   MTX_WEBRTCALLOWORIGINS=https://app.lensmon.ai
+#   MTX_WEBRTCADDITIONALHOSTS=203.0.113.10        (this server's public IP / host name)
+logLevel: info
+readTimeout: 10s
+writeTimeout: 10s
+writeQueueSize: 512
+
+authMethod: http
+# Internal URL of the API. Keep /api/internal/* off the public reverse proxy.
+authHTTPAddress: http://127.0.0.1:4000/api/internal/media/auth?key=SET_MTX_AUTHHTTPADDRESS
+authHTTPExclude: []
+
+# Control API: used only by the Lensmon API and worker, on the internal network.
+api: yes
+apiAddress: :9997
+
+metrics: no
+pprof: no
+playback: no
+
+# RTSP: Edge devices publish here; direct cameras are pulled from here.
+# In production use rtspEncryption: "strict" with a certificate (rtsps on :8322).
+rtsp: yes
+rtspTransports: [tcp]
+rtspAddress: :8554
+rtspEncryption: "no"
+rtspsAddress: :8322
+rtspServerKey: /certs/server.key
+rtspServerCert: /certs/server.crt
+
+rtmp: no
+hls: no
+srt: no
+moq: no
+
+# WebRTC (WHEP): what browsers use for live view.
+webrtc: yes
+webrtcAddress: :8889
+webrtcEncryption: no            # TLS is terminated by the reverse proxy in production
+webrtcAllowOrigins: ['http://localhost:3000']
+webrtcTrustedProxies: []
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+webrtcIPsFromInterfaces: yes
+# Public IP/host of this server so browsers can reach it (set in production).
+webrtcAdditionalHosts: []
+# Add a TURN server for viewers behind strict corporate firewalls.
+webrtcICEServers2: []
+
+pathDefaults:
+  source: publisher
+  overridePublisher: no
+  maxReaders: 25
+
+# Camera paths (cam/<camera-id>/main|sub) are created and removed by the Lensmon API at runtime.
+paths: {}
