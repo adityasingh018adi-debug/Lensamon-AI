@@ -1,0 +1,180 @@
+/**
+ * Internal API for the AI inference service (private network; Bearer AI_SERVICE_TOKEN).
+ * Never proxied by the web app (/api/internal/* is excluded) and must not be exposed publicly.
+ *
+ *   POST /models        register the model the service runs (licence must be on the allow-list)
+ *   GET  /assignments   AI-enabled cameras with their active, plan-allowed rules and zones
+ *   POST /status        per-camera analysis status
+ *   POST /events        a rule trigger, with an evidence snapshot -> alert grouping + notifications
+ */
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { SYSTEM_CONTEXT, type DbContext } from "../db.js";
+import { allowedRuleTypes, emailAlertsAllowed } from "../ai/plan.js";
+import { ingestEvent } from "../alerts/service.js";
+import { HttpError } from "../lib/errors.js";
+import { safeEqual } from "../security/tokens.js";
+import { streamPath } from "../media/gateway.js";
+
+const MAX_SNAPSHOT = 1_500_000;
+
+const modelBody = z.object({
+  name: z.string().min(1).max(80),
+  version: z.string().min(1).max(40),
+  licence: z.enum(["Apache-2.0", "MIT", "BSD-3-Clause", "Proprietary-Owned", "Commercial-Licensed"]),
+  task: z.enum(["detection", "classification", "classical_cv"]),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/).optional().nullable(),
+  sourceUrl: z.string().url().max(500).optional().nullable(),
+  labels: z.array(z.string().max(40)).max(200).default([]),
+});
+
+const statusBody = z.object({
+  cameras: z.array(z.object({
+    id: z.string().uuid(),
+    status: z.enum(["active", "error"]),
+    message: z.string().max(300).nullable().optional(),
+    fps: z.number().min(0).max(100).nullable().optional(),
+    inferenceMs: z.number().min(0).max(100000).nullable().optional(),
+    frames: z.number().int().min(0).max(10_000_000).optional(), // frames analysed since the last report
+  })).max(2000),
+});
+
+const eventBody = z.object({
+  eventId: z.string().uuid(),
+  cameraId: z.string().uuid(),
+  ruleId: z.string().uuid(),
+  detectionType: z.string().max(30),
+  label: z.string().max(40).nullable().optional(),
+  confidence: z.number().min(0).max(1),
+  bbox: z.array(z.number().min(0).max(1)).length(4).nullable().optional(),
+  objectCount: z.number().int().min(0).max(1000).default(1),
+  trackId: z.number().int().nullable().optional(),
+  message: z.string().min(1).max(500),
+  frameTs: z.string().datetime({ offset: true }),
+  inferenceMs: z.number().min(0).max(100000).nullable().optional(),
+  modelId: z.string().uuid().nullable().optional(),
+  snapshotJpeg: z.string().max(MAX_SNAPSHOT * 1.4).nullable().optional(),
+});
+
+export default async function aiInternalRoutes(app: FastifyInstance) {
+  const { db, config, settings } = app.deps;
+
+  app.addHook("onRequest", async (req: FastifyRequest, reply) => {
+    const auth = req.headers.authorization ?? "";
+    const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    if (!config.AI_SERVICE_TOKEN || !token || !safeEqual(token, config.AI_SERVICE_TOKEN)) {
+      return reply.status(401).send({ error: { code: "unauthorised", message: "Invalid AI service token" } });
+    }
+  });
+
+  app.post("/models", { config: { rateLimit: false } }, async (req) => {
+    const b = modelBody.parse(req.body);
+    const id = await db.tx(SYSTEM_CONTEXT, async (c) => (await c.query(
+      `INSERT INTO ai_models (name, version, task, licence, sha256, source_url, labels, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+       ON CONFLICT (name, version) DO UPDATE SET task = EXCLUDED.task, licence = EXCLUDED.licence, sha256 = EXCLUDED.sha256,
+         source_url = EXCLUDED.source_url, labels = EXCLUDED.labels, is_active = true
+       RETURNING id`,
+      [b.name, b.version, b.task, b.licence, b.sha256 ?? null, b.sourceUrl ?? null, JSON.stringify(b.labels)])).rows[0].id);
+    return { modelId: id };
+  });
+
+  app.get("/assignments", { config: { rateLimit: false } }, async () => {
+    return db.tx(SYSTEM_CONTEXT, async (c) => {
+      const cams = (await c.query(`
+        SELECT cam.id, cam.tenant_id, cam.name, cam.rtsp_sub_path, p.features
+        FROM cameras cam
+        JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
+        JOIN LATERAL (SELECT cs.effective_status, cs.plan_id FROM current_subscriptions cs WHERE cs.tenant_id = cam.tenant_id) s ON true
+        JOIN subscription_plans p ON p.id = s.plan_id
+        WHERE cam.ai_enabled AND cam.deleted_at IS NULL AND s.effective_status IN ('active', 'trialing')
+        ORDER BY cam.created_at`)).rows;
+      if (!cams.length) return { generatedAt: new Date().toISOString(), cameras: [] };
+      const ids = cams.map((x) => x.id);
+      const rules = (await c.query(`
+        SELECT r.id, r.camera_id, r.name, r.detection_type, r.object_classes, r.confidence_threshold, r.min_duration_sec,
+               r.cooldown_sec, r.schedule, r.params, z.id AS zone_id, z.name AS zone_name, z.polygon AS zone_polygon
+        FROM ai_rules r LEFT JOIN detection_zones z ON z.id = r.zone_id
+        WHERE r.camera_id = ANY($1) AND r.is_enabled AND r.deleted_at IS NULL ORDER BY r.created_at`, [ids])).rows;
+      const excl = (await c.query(
+        "SELECT camera_id, polygon FROM detection_zones WHERE camera_id = ANY($1) AND kind = 'exclude'", [ids])).rows;
+      return {
+        generatedAt: new Date().toISOString(),
+        cameras: cams.map((cam) => {
+          const allowed = new Set(allowedRuleTypes(cam.features));
+          return {
+            id: cam.id, tenantId: cam.tenant_id, name: cam.name,
+            streamPath: streamPath(cam.id, cam.rtsp_sub_path ? "sub" : "main"),
+            excludeZones: excl.filter((z) => z.camera_id === cam.id).map((z) => z.polygon),
+            rules: rules.filter((r) => r.camera_id === cam.id && allowed.has(r.detection_type)).map((r) => ({
+              id: r.id, name: r.name, type: r.detection_type, classes: r.object_classes.length ? r.object_classes : undefined,
+              confidence: Number(r.confidence_threshold), minDurationSec: r.min_duration_sec, cooldownSec: r.cooldown_sec,
+              schedule: r.schedule, params: r.params,
+              zone: r.zone_id ? { id: r.zone_id, name: r.zone_name, polygon: r.zone_polygon } : null,
+            })),
+          };
+        }).filter((cam) => cam.rules.length > 0),
+      };
+    });
+  });
+
+  app.post("/status", { config: { rateLimit: false } }, async (req) => {
+    const b = statusBody.parse(req.body);
+    await db.tx(SYSTEM_CONTEXT, async (c) => {
+      for (const s of b.cameras) {
+        await c.query(
+          `UPDATE cameras SET ai_status = $2, ai_status_message = $3, ai_fps = $4, ai_last_seen_at = now()
+           WHERE id = $1 AND ai_enabled AND deleted_at IS NULL`,
+          [s.id, s.status, s.status === "error" ? (s.message ?? "Analysis error") : null, s.fps ?? null]);
+        if (s.frames) {
+          // Daily usage rollup (India day), shown on dashboards; real counts from the AI service only.
+          await c.query(
+            `INSERT INTO usage_records (tenant_id, day, metric, quantity)
+             SELECT tenant_id, (now() AT TIME ZONE 'Asia/Kolkata')::date, 'ai_frames', $2 FROM cameras WHERE id = $1 AND ai_enabled AND deleted_at IS NULL
+             ON CONFLICT (tenant_id, day, metric) DO UPDATE SET quantity = usage_records.quantity + EXCLUDED.quantity`, [s.id, s.frames]);
+        }
+      }
+    });
+    return { ok: true };
+  });
+
+  app.post("/events", { config: { rateLimit: false }, bodyLimit: 3 * 1024 * 1024 }, async (req, reply) => {
+    const b = eventBody.parse(req.body);
+    let snapshot: Buffer | null = null;
+    if (b.snapshotJpeg) {
+      snapshot = Buffer.from(b.snapshotJpeg, "base64");
+      if (snapshot.length > MAX_SNAPSHOT || snapshot[0] !== 0xff || snapshot[1] !== 0xd8) throw new HttpError(400, "bad_snapshot", "Snapshot must be a JPEG under 1.5 MB");
+    }
+    // Find the camera's tenant first, then work in that tenant's context (RLS applies).
+    const owner = await db.tx(SYSTEM_CONTEXT, async (c) => (await c.query(`
+      SELECT cam.tenant_id, p.features FROM cameras cam
+      JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
+      JOIN LATERAL (SELECT cs.effective_status, cs.plan_id FROM current_subscriptions cs WHERE cs.tenant_id = cam.tenant_id) s ON true
+      JOIN subscription_plans p ON p.id = s.plan_id
+      WHERE cam.id = $1 AND cam.ai_enabled AND cam.deleted_at IS NULL AND s.effective_status IN ('active', 'trialing')`, [b.cameraId])).rows[0]);
+    if (!owner) return reply.status(409).send({ error: { code: "camera_not_analysed", message: "Camera is not enabled for AI analysis" } });
+
+    const s = await settings.get();
+    const ctx: DbContext = { tenantId: owner.tenant_id, userId: null, isPlatformAdmin: false };
+    const result = await db.tx(ctx, async (c) => {
+      const cam = (await c.query(
+        `SELECT cam.id, cam.tenant_id, cam.name, cam.branch_id, br.name AS branch_name
+         FROM cameras cam JOIN branches br ON br.id = cam.branch_id WHERE cam.id = $1`, [b.cameraId])).rows[0];
+      const rule = (await c.query(
+        `SELECT id, name, detection_type, priority, notify_channels FROM ai_rules
+         WHERE id = $1 AND camera_id = $2 AND is_enabled AND deleted_at IS NULL`, [b.ruleId, b.cameraId])).rows[0];
+      if (!cam || !rule) return null;
+      if (!allowedRuleTypes(owner.features).includes(rule.detection_type)) return null;
+      return ingestEvent(c, cam, rule, {
+        eventId: b.eventId, cameraId: b.cameraId, ruleId: b.ruleId, detectionType: rule.detection_type, label: b.label ?? null,
+        confidence: b.confidence, bbox: b.bbox ?? null, objectCount: b.objectCount, trackId: b.trackId ?? null, message: b.message,
+        frameTs: new Date(b.frameTs), inferenceMs: b.inferenceMs == null ? null : Math.round(b.inferenceMs), modelId: b.modelId ?? null, snapshot,
+      }, {
+        groupingMinutes: s["alerts.grouping_window_minutes"], snapshotDays: s["evidence.default_snapshot_retention_days"],
+        emailAllowed: emailAlertsAllowed(owner.features), appOrigin: config.APP_ORIGIN,
+      });
+    });
+    if (!result) return reply.status(409).send({ error: { code: "rule_inactive", message: "Rule was removed, disabled or is not in the plan" } });
+    return result;
+  });
+}

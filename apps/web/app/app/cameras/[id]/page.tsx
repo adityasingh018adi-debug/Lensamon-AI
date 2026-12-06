@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
 import { use, useState } from "react";
-import { ArrowLeft, Maximize2, Pencil } from "lucide-react";
+import { ArrowLeft, Brain, Maximize2, Pencil } from "lucide-react";
 import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
 import { dateTime, relative } from "@/lib/format";
-import { Alert, Button, Card, CardHeader, PageHeader, Spinner, Table, Td, Th } from "@/components/ui";
+import { Alert, Button, ButtonLink, Card, CardHeader, PageHeader, Spinner, Table, Td, Th } from "@/components/ui";
 import { CameraStatusBadge, LivePlayer, NoVideo, STATUS, type CameraStatus } from "@/components/camera";
 import { CameraWizard } from "../CameraWizard";
 import type { Camera, Meta } from "../types";
@@ -35,6 +35,7 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
       <PageHeader title={c.name} description={[c.branch_name, c.location].filter(Boolean).join(" · ")}
         actions={<>
           <CameraStatusBadge status={c.status} />
+          {manage && <ButtonLink variant="secondary" href={`/app/cameras/${c.id}/ai`}><Brain className="size-4" /> AI analysis</ButtonLink>}
           {manage && meta.data && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil className="size-4" /> Edit</Button>}
         </>} />
       <div className="grid gap-4 lg:grid-cols-3">

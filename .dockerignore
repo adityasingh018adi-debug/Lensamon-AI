@@ -1,0 +1,15 @@
+# Keep secrets, host build output and dependencies out of every image's build context.
+.git
+.env
+.env.*
+!.env.example
+**/node_modules
+**/.next
+**/dist
+**/*.tsbuildinfo
+**/coverage
+**/*.log
+*.bundle
+services/ai/.venv
+services/ai/models/*.onnx
+docs/screenshots

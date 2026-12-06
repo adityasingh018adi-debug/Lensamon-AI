@@ -16,3 +16,8 @@ next-env.d.ts
 *.tsbuildinfo
 *.bundle
 *.tsbuildinfo
+
+# AI service: virtualenv and downloaded model weights (fetched by scripts/fetch_models.sh)
+services/ai/models/*.onnx
+.pytest_cache/
+!services/ai/tests/data/

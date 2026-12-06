@@ -47,3 +47,10 @@ export class SmtpMailer implements Mailer {
     await this.transport.sendMail({ from: this.from, to: mail.to, subject: mail.subject, text: mail.text });
   }
 }
+
+/** Builds the mailer configured by EMAIL_PROVIDER (shared by the API and the worker). */
+export function createMailer(config: { EMAIL_PROVIDER: string; SMTP_URL?: string; EMAIL_FROM: string }, log?: FastifyBaseLogger): Mailer {
+  if (config.EMAIL_PROVIDER === "smtp" && config.SMTP_URL) return new SmtpMailer(config.SMTP_URL, config.EMAIL_FROM);
+  if (config.EMAIL_PROVIDER === "console") return new ConsoleMailer(log);
+  return new UnconfiguredMailer(log);
+}

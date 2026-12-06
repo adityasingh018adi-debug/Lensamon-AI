@@ -65,6 +65,70 @@ page shows the last 30 checks, uptime over 24 hours and 7 days, and the Edge dev
 **Users & access → camera icon** next to a viewer: tick the cameras they may watch. They see only
 those cameras, and losing access stops their live video at the next reconnect.
 
+## AI set-up (Client Admin, or viewers given "Configure cameras")
+**AI set-up** lists every camera with its AI status, active rules and alerts in the last week. The
+features your plan includes are shown at the top. Open a camera to set it up:
+
+1. **Draw zones** on the live picture: click **Draw zone** and click the corners of the area
+   (3–32 points). Name it and choose:
+   - **Watch this area**: rules can use it;
+   - **Ignore this area**: nothing there ever raises an alert, for example a busy road.
+
+   A person counts as inside a zone when their feet are inside it.
+2. **Add rules.** Pick what to detect:
+   - **Person**: anywhere, or only inside a zone.
+   - **Vehicle**: optionally only cars, motorcycles, buses or trucks.
+   - **Intrusion**: a person enters a restricted zone. Needs a zone.
+   - **Loitering**: one person stays longer than the time you set.
+   - **Camera tampering**: the camera is covered, turned away or out of focus.
+   - **Camera view blocked**: part of the picture is blocked by an object.
+
+   Then set:
+   - **Must last**: how long the condition must hold before alerting.
+   - **Quiet time**: no repeat alert from this rule during this time.
+   - **Priority** and **minimum confidence**.
+   - **When**: always, or only at certain times (India time). A window like 22:00–06:00 runs
+     overnight.
+   - **Email**: if your plan includes it.
+3. **Turn on AI analysis.** Within about a minute the status changes to *Analysing* and shows the
+   frames analysed per second. If it shows *Problem*, the message says why, for example that the
+   camera is not sending video.
+
+Rule types your plan does not include are shown but cannot be chosen.
+
+## AI alerts
+**AI alerts** shows alerts from cameras you can see, newest first.
+- The tiles show alerts needing attention, open critical and high alerts, new today, and the share
+  of reviewed alerts marked as false alarms over the last 30 days.
+- You can filter by status, priority, type, camera and review result.
+- Repeat detections of the same rule on the same camera are grouped into one alert, with a count.
+  After a quiet period (30 minutes by default) a new alert starts.
+
+Open an alert to see:
+- the evidence snapshot, with the zone and the detected object marked;
+- every detection, with its confidence and model;
+- the activity history.
+
+Users who may manage alerts can:
+- **Acknowledge**;
+- **Resolve** or **Dismiss**, with an optional note;
+- answer **"Was this a real event?"** with *Yes* or *No, false alarm*. A false alarm also closes
+  the alert. Your answers measure accuracy;
+- **comment**;
+- **Reopen**.
+
+Snapshots are deleted after the retention period; the alert itself is kept.
+
+An AI detection is a prompt to check the camera, not proof that something happened. Lensmon AI does
+not recognise faces or identify people.
+
+## Notifications
+The **bell** at the top shows new alerts for cameras you can see. Opening an alert marks it as read.
+
+**Settings → Alert emails** chooses which priorities are emailed to you, or *Never*. Email needs:
+- the rule to have email turned on;
+- your company's plan to include email alerts.
+
 ## Coming in later phases
-AI rules and alerts (Phase 4); online payment and invoices (Phase 5); reports and support tickets
-(Phase 6). These appear greyed out in the menu with their phase until they are available.
+Online payment and invoices (Phase 5); reports and support tickets (Phase 6). These appear greyed
+out in the menu with their phase until they are available.

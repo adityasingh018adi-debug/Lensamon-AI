@@ -1,0 +1,20 @@
+{
+  "_comment": "Models the AI service may load. Only official releases with a known licence; checksums pinned. Weights are downloaded by scripts/fetch_models.sh, never committed.",
+  "models": {
+    "yolox_nano": {
+      "name": "YOLOX-Nano", "version": "0.1.1rc0", "licence": "Apache-2.0", "task": "detection",
+      "source_url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_nano.onnx",
+      "sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d", "input": 416, "coco_ap": 25.8
+    },
+    "yolox_tiny": {
+      "name": "YOLOX-Tiny", "version": "0.1.1rc0", "licence": "Apache-2.0", "task": "detection",
+      "source_url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx",
+      "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7", "input": 416, "coco_ap": 32.8
+    },
+    "yolox_s": {
+      "name": "YOLOX-S", "version": "0.1.1rc0", "licence": "Apache-2.0", "task": "detection",
+      "source_url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx",
+      "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063", "input": 640, "coco_ap": 40.5
+    }
+  }
+}

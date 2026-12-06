@@ -42,6 +42,29 @@ The API refuses to start in production with demo mode, console email or insecure
    coturn or use a managed TURN service, and add it under `webrtcICEServers2` in the gateway config.
 6. Start the worker too (`docker compose up -d worker`). Without it, camera health is not checked.
 
+## AI analysis (AI service)
+1. Generate a token (`openssl rand -base64 36`). Set it as `AI_SERVICE_TOKEN` in `.env`; the API and
+   the AI service read the same value. Without it, AI stays off and the app says so.
+2. `docker compose --profile ai up -d --build ai`. The image downloads the YOLOX model at build time
+   and checks its SHA-256. Choose the model with the `AI_MODELS` build argument and `AI_MODEL`:
+   `yolox_tiny` (default), `yolox_nano` (cheapest), or `yolox_s` (best on small people, about 3×
+   the CPU).
+3. The service is not published to the host. It reads streams from `mediamtx:8554` as user `ai`
+   (the gateway hook allows that only for cameras with AI on) and talks to `api:4000`. The API checks
+   its health through `AI_SERVICE_URL`, and Super Admin → Overview → Platform health shows it.
+4. Size the host from the lab measurement in `docs/ai-evaluation.md`: about 15% of a core per camera
+   at 2 frames/s with YOLOX-Tiny. Plan 4 cameras per core until a load test says otherwise.
+   `AI_MAX_CAMERAS` caps one instance.
+5. Start the worker (`docker compose up -d worker`). It sends alert emails and deletes expired
+   snapshots. Alert emails need a real email provider (`EMAIL_PROVIDER=smtp`).
+
+Image builds checked on 2026-12-06:
+- API and web images: built and started. The API passed health and migrations, ran as a non-root
+  user, and the web image refused `/api/internal`.
+- AI image: built and started, apart from its `apt-get install ffmpeg` layer. Debian mirrors are
+  blocked in the build sandbox.
+- Edge image: not built, because it also needs Debian packages.
+
 ## Edge agent image
 Build and push the image to a registry your customers can pull from, then set
 `NEXT_PUBLIC_EDGE_DOCKER_IMAGE` (web build argument) so the enrolment instructions show it:
@@ -55,9 +78,17 @@ The site computer needs Docker, 64-bit Linux, and outbound access to the app (44
 
 ## Camera lab (development)
 `infra/lab/camera-sim.yml` runs a second MediaMTX on port 18554. Publishing an ffmpeg test pattern to it
-(`ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=25 -c:v libx264 -f rtsp rtsp://127.0.0.1:18554/Streaming/Channels/101`)
+(`ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=25 -c:v libx264 -bf 0 -f rtsp rtsp://127.0.0.1:18554/Streaming/Channels/101`)
 gives a fake "Hikvision" camera for the wizard, the Edge agent and `e2e/cameras.cjs`. It is a test
 pattern, not a camera feed.
+
+For the AI lab, publish a looped clip that contains a person instead
+(`ffmpeg -re -stream_loop -1 -i clip.mp4 -c:v copy -f rtsp …/Channels/101` and `…/102`).
+- Encode it as H.264 **without B-frames** (`-bf 0`); browsers cannot play B-frames over WebRTC.
+- Keep main at 1280×720 and sub at 640×360 so `e2e/cameras.cjs` still passes.
+- Run the AI service from `services/ai`:
+  `AI_SERVICE_TOKEN=… .venv/bin/uvicorn lensmon_ai.app:app --port 8100`.
+- Then run `e2e/ai-alerts.cjs`. The clip used for the recorded run is described in `docs/ai-evaluation.md` §4.
 
 ## Updating
 ```bash

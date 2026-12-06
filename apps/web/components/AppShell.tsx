@@ -10,7 +10,7 @@ import { useSession } from "@/lib/session";
 export type NavItem = { href: string; label: string; icon: LucideIcon; soon?: string; show?: boolean };
 
 /** Sidebar layout shared by the Super Admin console and the client app. */
-export function AppShell({ nav, children, areaLabel }: { nav: NavItem[]; children: ReactNode; areaLabel: string }) {
+export function AppShell({ nav, children, areaLabel, headerExtra }: { nav: NavItem[]; children: ReactNode; areaLabel: string; headerExtra?: ReactNode }) {
   const { me, logout } = useSession();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -85,6 +85,7 @@ export function AppShell({ nav, children, areaLabel }: { nav: NavItem[]; childre
               Demo mode
             </span>
           )}
+          {headerExtra}
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>

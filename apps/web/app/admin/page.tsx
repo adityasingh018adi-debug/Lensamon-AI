@@ -70,16 +70,16 @@ export default function AdminOverview() {
               ["Database", health?.checks.database ?? "checking"],
               ["Redis (queue & rate limits)", health?.checks.redis ?? "checking"],
               ["Video gateway (MediaMTX)", health?.checks.media_gateway ?? "checking"],
-              ["AI inference service", "not_configured"],
+              ["AI inference service", health?.checks.ai_service ?? "checking"],
               ["Email delivery", "not_configured"],
             ].map(([k, v]) => (
               <li key={k} className="flex items-center justify-between px-5 py-2.5">
                 <span className="text-ink-200">{k}</span>
-                <Badge tone={v === "ok" ? "good" : v === "down" ? "critical" : "neutral"} dot>{v === "ok" ? "Healthy" : v === "down" ? "Down" : v === "checking" ? "Checking" : "Not set up"}</Badge>
+                <Badge tone={v === "ok" ? "good" : v === "down" ? "critical" : "neutral"} dot>{v === "ok" ? "Healthy" : v === "down" ? "Down" : v === "checking" ? "Checking" : v === "unknown" ? "On (not checked)" : "Not set up"}</Badge>
               </li>
             ))}
           </ul>
-          <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">The AI inference service arrives in Phase 4; email needs provider credentials.</p>
+          <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">AI is checked through AI_SERVICE_URL when set; email needs provider credentials.</p>
         </Card>
       </div>
 

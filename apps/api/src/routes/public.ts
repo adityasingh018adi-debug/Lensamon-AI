@@ -3,11 +3,11 @@ import { z } from "zod";
 import { ANON_CONTEXT } from "../db.js";
 
 export default async function publicRoutes(app: FastifyInstance) {
-  const { db, redis, gateway } = app.deps;
+  const { db, redis, gateway, config } = app.deps;
 
   /** Liveness + dependency health. Reports real checks only. */
   app.get("/api/health", { config: { rateLimit: false } }, async (_req, reply) => {
-    const checks: Record<string, "ok" | "down" | "not_configured"> = {};
+    const checks: Record<string, "ok" | "down" | "not_configured" | "unknown"> = {};
     try {
       await db.pool.query("SELECT 1");
       checks.database = "ok";
@@ -22,6 +22,10 @@ export default async function publicRoutes(app: FastifyInstance) {
       gateway.listConfiguredPaths("cam/").then(() => "ok" as const, () => "down" as const),
       new Promise<"down">((r) => setTimeout(() => r("down"), 2000).unref()),
     ]);
+    if (!config.AI_SERVICE_TOKEN) checks.ai_service = "not_configured";
+    else if (!config.AI_SERVICE_URL) checks.ai_service = "unknown"; // AI on, but no URL to check it
+    else checks.ai_service = await fetch(`${config.AI_SERVICE_URL.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(2000) })
+      .then((r) => (r.ok ? "ok" as const : "down" as const), () => "down" as const);
     const healthy = checks.database === "ok" && checks.redis !== "down";
     reply.status(healthy ? 200 : 503);
     return { status: healthy ? "ok" : "degraded", checks, time: new Date().toISOString() };

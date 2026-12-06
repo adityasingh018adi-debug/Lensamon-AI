@@ -5,6 +5,7 @@ import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
 import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Spinner } from "@/components/ui";
 import { ChangePasswordCard } from "@/components/ChangePasswordCard";
+import { AlertEmailCard } from "@/components/AlertEmailCard";
 
 type Profile = Record<string, string | null> & { name: string; slug: string };
 
@@ -41,7 +42,7 @@ export default function SettingsPage() {
             {edit ? <Button disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button> : <p className="text-xs text-ink-400">Only Client Admins can edit the company profile.</p>}
           </form>
         </Card>
-        <ChangePasswordCard />
+        <div className="space-y-6"><ChangePasswordCard /><AlertEmailCard /></div>
       </div>
     </>
   );

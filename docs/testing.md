@@ -16,9 +16,29 @@ pnpm test
 | `cameras.test.ts` | Camera CRUD, plan limit (incl. concurrent adds), inactive subscription, SSRF refusal, credentials never returned, AAD binding, viewer grants, playback tokens, gateway hook (read/publish/API/deny-by-default, revoked grant, suspended tenant), Edge enrolment/config/health/revoke, tenant isolation for cameras and Edge devices |
 | `probe.test.ts` | Digest auth known answers, SDP + H.264 SPS parsing, vendor templates, RTSP URL parsing; probing the lab simulator (needs `MEDIAMTX_BIN`) |
 | `health-worker.test.ts` | Status rules (unstable → offline, auth failed, error, flapping), silent Edge devices, gateway reconciliation, pruning |
+| `ai.test.ts` | AI on/off rules (service installed, plan, subscription), zone and rule validation, plan-gated rule types and email, viewer restrictions, internal API token, model licence allow-list, assignments (AI on, active tenant, plan), status and frame metering, gateway read access for the AI user, alert creation and notifications, **duplicate suppression** (retried event ids), **grouping** within the window and a new alert after a quiet period, refused events (disabled rule, suspended tenant), alert emails (send, retry with backoff, per-user preference), alert visibility per camera grant, cross-tenant isolation of alerts and snapshots (API and RLS), alert workflow (acknowledge, resolve, false alarm, reopen), notifications read state, snapshot retention, rule deletion keeping alerts |
 | `security-units.test.ts` | Credential vault (round trip, AAD binding, tamper detection, key rotation), SSRF guard (private/reserved ranges, DNS tricks, ports), Argon2id + policy, billing period maths |
 
-Latest result: **116 / 116 passing** (with `MEDIAMTX_BIN` set; without it 5 lab tests are skipped).
+Latest result: **149 / 149 passing** (with `MEDIAMTX_BIN` set; without it 5 lab tests are skipped).
+
+## AI service tests (`services/ai/tests`, pytest)
+```bash
+cd services/ai && python -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+sh scripts/fetch_models.sh yolox_tiny     # downloads the model and checks its SHA-256
+.venv/bin/python -m pytest -q
+```
+Covers:
+- the detector against the official YOLOX demo image, and refusal of unregistered models;
+- JPEG stream splitting and credential redaction;
+- the worker turning a detection into an event with a snapshot;
+- the manager following assignments and frame metering;
+- the rule engine: sightings, cooldown, minimum duration with gap tolerance, thresholds, vehicle
+  filters, zones using the feet point, ignore zones, loitering, schedules, tamper rules, rule updates;
+- the tamper analyser: normal frames and lighting changes, covered, defocused, moved, obstructed, a real photo.
+
+Latest result: **20 / 20 passing**.
+
+Detector accuracy is measured separately with `services/ai/eval/evaluate.py`; see `docs/ai-evaluation.md`.
 
 ## Browser smoke test (`e2e/smoke.cjs`, Playwright)
 Drives the real UI against a running stack: public site, pricing from the API, demo request,
@@ -47,6 +67,26 @@ E2E_DEMO_PASSWORD=… node e2e/cameras.cjs
 Latest result: **11 / 11 passing**. Screenshots in `docs/screenshots/phase3` carry a "Lab test" label
 because the video is a test pattern.
 
+## AI browser test (`e2e/ai-alerts.cjs`, Playwright)
+Needs the camera lab plus the AI service (`uvicorn lensmon_ai.app:app --port 8100` in `services/ai`, with
+`AI_SERVICE_TOKEN` set for both the API and the service). The lab simulator must publish a clip with a person
+in it; see `docs/ai-evaluation.md` §4. The test covers:
+- AI set-up showing plan features and the registered model;
+- drawing a zone on the live picture, adding an intrusion rule and turning AI on;
+- the AI service reporting that it is analysing;
+- a **real alert** from the AI service appearing in the alerts centre with its snapshot, and in the notification bell;
+- a repeat detection grouped into the same alert;
+- acknowledge, confirm, comment and resolve, with the activity log;
+- the email preference;
+- a viewer without a grant seeing none of it.
+
+```bash
+E2E_DEMO_PASSWORD=… node e2e/ai-alerts.cjs
+```
+
+Latest result: **12 / 12 passing**. Screenshots are in `docs/screenshots/phase4`; the picture is a
+COCO photo, not a customer camera.
+
 ## Manual test checklist (before each release)
 - [ ] Sign in/out as each role; session expires after idle timeout
 - [ ] Password reset email arrives (real provider) and link works once
@@ -54,9 +94,19 @@ because the video is a test pattern.
 - [ ] Suspend a client → its open browser tabs return to sign-in
 - [ ] Plan price change appears on /pricing; existing subscriptions unchanged
 - [ ] Mobile: navigation drawer, tables scroll horizontally
+- [ ] Alert email arrives from the real provider, with a working link to the alert
+- [ ] An AI rule on a real camera fires at night (IR) and on a busy day; false alarms marked in the app
 
 ## Not yet tested
-Real cameras and NVRs from each vendor (blocked on owner hardware), WebRTC over the public internet
-with TURN, Docker image builds, AI events, cooldown, duplicate suppression, alerts, Razorpay success/failure/duplicate
-webhook/expiry/renewal/cancellation, and load tests. These are listed with their phases in
-`docs/03-roadmap.md`.
+- Real cameras and NVRs from each vendor (blocked on owner hardware).
+- WebRTC over the public internet with TURN.
+- Alert email through a real provider.
+- AI accuracy on real CCTV footage (blocked on owner footage; see `docs/ai-evaluation.md` §5).
+- The vehicle, loitering and tamper rules end to end in the lab (unit tested only).
+- The AI image's ffmpeg layer: Debian mirrors are blocked in the build sandbox. The rest of the AI
+  image was built and started.
+- The web, API and Edge images were not rebuilt this phase.
+- Razorpay success, failure, duplicate webhook, expiry, renewal and cancellation.
+- Load tests.
+
+These are listed with their phases in `docs/03-roadmap.md`.

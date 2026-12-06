@@ -1,4 +1,4 @@
-# Lensmon AI — API Reference (v0.3, Phase 3)
+# Lensmon AI — API Reference (v0.4, Phase 4)
 
 Base path `/api`. JSON in and out. The web app reaches the API same-origin through the Next.js
 `/api` proxy.
@@ -16,7 +16,7 @@ the request.
 ## Public
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/health` | `{status, checks:{database, redis}}`; 503 when degraded |
+| GET | `/health` | `{status, checks:{database, redis, media_gateway, ai_service}}`; each check is `ok`, `down`, `not_configured` or `unknown`; 503 when degraded |
 | GET | `/public/plans` | Active public plans |
 | POST | `/public/demo-requests` | `{fullName, company, email, phone?, cameraCount?, message?}` (5/hour/IP) |
 
@@ -86,6 +86,38 @@ the request.
 | POST | `/edge-devices/:id/enrollment-code` | cameras.manage · new code (invalidates the current token) |
 | POST | `/edge-devices/:id/revoke` | cameras.manage · token invalidated immediately |
 
+### AI set-up (`/tenant`, permission `cameras.manage`)
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/ai/overview` | Plan's AI features, whether AI is installed, the active model, every camera's AI status, active rules and alerts in the last 7 days |
+| GET | `/cameras/:id/ai` | Camera AI status, zones, rules, rule types with `allowed` (from the plan) and defaults, `emailDelivery` |
+| PUT | `/cameras/:id/ai` | `{enabled}`. Turning on needs the AI service (503 `ai_unavailable`), an active subscription (403 `subscription_inactive`) and AI in the plan (403 `plan_no_ai`) |
+| POST | `/cameras/:id/zones` | `{name, kind: include\|exclude, polygon: [[x,y]…]}`. Coordinates are normalised 0–1, 3–32 points, at most 20 zones per camera |
+| PATCH / DELETE | `/zones/:id` | A zone used by a rule cannot be deleted (409 `zone_in_use`) or turned into an ignore zone |
+| POST | `/cameras/:id/rules` | See "Rule body" below. At most 20 rules per camera. A type outside the plan returns 403 `rule_type_not_in_plan`; email without the plan feature returns 403 `email_not_in_plan` |
+| PATCH | `/rules/:id` | Partial update, merged and validated as a whole |
+| DELETE | `/rules/:id` | Soft delete; its alerts are kept |
+
+**Rule body.**
+`{name, detectionType: person|vehicle|intrusion|loitering|tamper|obstruction, zoneId?, objectClasses?: [car|motorcycle|bus|truck], confidenceThreshold: 0.2–0.95, minDurationSec: 0–3600, cooldownSec: 10–86400, priority: critical|high|medium|low, notifyChannels: [in_app, email?], schedule?: {tz, windows:[{days:[1–7, Monday = 1], start:"HH:MM", end:"HH:MM"}]} | null, params?: {dwellSec?}, isEnabled}`
+
+Rules for these fields:
+- Intrusion needs a zone.
+- Tamper and obstruction cannot have one.
+- Vehicle types apply only to vehicle rules.
+- A window that ends before it starts runs overnight and belongs to its start day.
+
+### Alerts and notifications (`/tenant`)
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/alerts` | `alerts.view`. Only cameras the user can see. Filters: `status` (active\|resolved\|dismissed\|all), `priority`, `type`, `cameraId`, `branchId`, `verification`, `from`, `to`; paging with `before` + `limit` (≤100) → `{alerts, counts, nextBefore, canManage}` |
+| GET | `/alerts/:id` | Alert, up to 100 detections (with model and inference time), activity. Marks the user's notifications for it as read. `snapshot_expired` is true once retention deleted the snapshot |
+| POST | `/alerts/:id/actions` | `alerts.manage`. `{action, note?}` where action is `acknowledge`, `resolve`, `dismiss`, `confirm`, `false_positive` (also closes the alert), `comment` (needs `note`) or `reopen` (a reopened alert no longer absorbs new detections) |
+| GET | `/media/snapshots/:file` | `alerts.view`. Evidence JPEG; only for visible cameras and before expiry; `cache-control: private` |
+| GET | `/notifications` | The signed-in user's in-app notifications and unread count |
+| POST | `/notifications/read` | `{ids?}`: marks those, or all, as read |
+| GET / PUT | `/notification-preferences` | `{alertEmailMinPriority: critical\|high\|medium\|low\|none}` (the user's own) |
+
 ## Edge agent (`/edge/v1`, `Authorization: Bearer lmedge_…`)
 | Method | Path | Notes |
 |---|---|---|
@@ -96,7 +128,16 @@ the request.
 
 ## Internal (never exposed publicly)
 `POST /api/internal/media/auth?key=<MEDIA_HOOK_SECRET>`: MediaMTX auth hook. It is not proxied by the web
-app, and the reverse proxy must not route it.
+app, and the reverse proxy must not route it. User `ai` with the AI token may read only cameras with AI turned on.
+
+**AI service** (`/api/internal/ai`, `Authorization: Bearer <AI_SERVICE_TOKEN>`, private network only)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/models` | Registers `{name, version, licence, task, sha256?, sourceUrl?, labels}`. Licence must be on the allow-list (Apache-2.0, MIT, BSD-3-Clause, Proprietary-Owned, Commercial-Licensed) |
+| GET | `/assignments` | AI-enabled cameras of active tenants, with their enabled, plan-allowed rules, zones, ignore zones and stream path |
+| POST | `/status` | `{cameras:[{id, status: active\|error, message?, fps?, inferenceMs?, frames?}]}`. `frames` (analysed since the last report) is added to the tenant's daily `ai_frames` usage |
+| POST | `/events` | `{eventId (UUID), cameraId, ruleId, detectionType, label?, confidence, bbox?, objectCount, trackId?, message, frameTs, inferenceMs?, modelId?, snapshotJpeg? (base64, ≤1.5 MB)}` → `{duplicate, alertId, newAlert, notified}`. A repeated `eventId` returns `duplicate: true`. Returns 409 `camera_not_analysed` or `rule_inactive` when AI or the rule is off |
 
 Viewer extra permissions a Client Admin may grant: `alerts.manage`, `cameras.manage`,
 `billing.manage`, `support.manage`.

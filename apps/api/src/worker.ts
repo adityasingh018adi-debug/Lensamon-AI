@@ -1,5 +1,6 @@
 /**
- * Background worker: camera health checks and media gateway reconciliation (BullMQ on Redis).
+ * Background worker (BullMQ on Redis): camera health checks, media gateway reconciliation,
+ * alert email delivery and AI data retention.
  * Run one or more instances next to the API:  pnpm --filter @lensmon/api worker
  * Checks are queued per camera, so adding worker instances scales checks horizontally.
  */
@@ -11,6 +12,9 @@ import { CredentialVault } from "./security/credentials.js";
 import { DisabledGateway, MediaMtxGateway } from "./media/gateway.js";
 import { probeCamera } from "./cameras/probe.js";
 import { checkCameraEndpoint } from "./security/ssrf.js";
+import { createMailer } from "./lib/mailer.js";
+import { SettingsStore } from "./lib/settings.js";
+import { pruneAiData, sendDueEmails } from "./workers/notifications.js";
 import { checkCamera, dueDirectCameras, markSilentEdgeCameras, pruneHealth, reconcileGateway, type HealthDeps } from "./workers/health.js";
 
 const config = loadConfig();
@@ -62,15 +66,35 @@ const worker = new Worker(QUEUE, async (job) => {
   if (job.name === "check") return checkCamera(deps, job.data.cameraId);
 }, { connection, concurrency: Number(process.env.HEALTH_CONCURRENCY ?? 20) });
 
+// Alert emails (every 15 s) and AI retention (hourly).
+const mailer = createMailer(config, log as never);
+const settings = new SettingsStore(deps.db);
+const NQUEUE = "notifications";
+const nqueue = new Queue(NQUEUE, { connection });
+let nCount = 0;
+const nworker = new Worker(NQUEUE, async (job) => {
+  if (job.name !== "deliver") return;
+  const r = await sendDueEmails(deps.db, mailer, log);
+  if (r.sent || r.failed) log.info(r, "alert emails");
+  if (nCount++ % 240 === 0) {
+    const s = await settings.get();
+    log.info(await pruneAiData(deps.db, s["ai.event_retention_days"]), "AI data retention");
+  }
+}, { connection, concurrency: 1 });
+nworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "notification job failed"));
+
 worker.on("failed", (job, err) => log.warn({ job: job?.name, id: job?.id, err: err.message }, "job failed"));
 
+await nqueue.upsertJobScheduler("deliver-notifications", { every: 15_000 }, { name: "deliver", opts: { removeOnComplete: 50, removeOnFail: 50 } });
 await queue.upsertJobScheduler("health-sweep", { every: 60_000 }, { name: "sweep", opts: { removeOnComplete: 100, removeOnFail: 100 } });
 log.info({ gateway: deps.gateway.enabled }, "worker started");
 
 const shutdown = async () => {
   log.info("worker stopping");
   await worker.close();
+  await nworker.close();
   await queue.close();
+  await nqueue.close();
   await deps.db.close();
   process.exit(0);
 };

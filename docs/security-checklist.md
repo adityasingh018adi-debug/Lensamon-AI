@@ -54,6 +54,22 @@
 - ⬜ RTSPS for Edge → gateway ingest and HTTPS/TURN for WebRTC in production (Phase 8; config documented)
 - ⬜ Option for Edge devices to keep camera passwords on site only (future)
 
+## AI analysis & evidence (Phase 4)
+- ✅ AI service authenticated to the API with a shared Bearer token (≥24 chars, constant-time comparison); `/api/internal/ai/*` refuses requests without it (tested) and is never proxied by the web app
+- ✅ The AI service reads video through the gateway as user `ai`, and the hook allows it only for cameras with AI turned on in active tenants (tested). Camera passwords are never sent to the AI service
+- ✅ Stream URLs with credentials are redacted from AI service logs and status messages (unit tested)
+- ✅ The AI service cannot choose a tenant. The API finds the camera's tenant and works in that tenant's RLS context, and events for disabled rules, rule types outside the plan or suspended tenants are refused (tested)
+- ✅ Idempotent event ingestion (unique client event id) and grouping under an advisory lock, so retries cannot duplicate alerts or notifications (tested)
+- ✅ Evidence snapshots are stored in `media_objects` under forced RLS. They are served only to users who can see that camera, only before expiry, with `cache-control: private` and `nosniff`. Other tenants get 404 at the API and zero rows at the DB level (tested)
+- ✅ Snapshots are checked to be JPEG (magic bytes) and ≤1.5 MB; request body ≤3 MB
+- ✅ Viewers see alerts only for cameras granted to them. Acting on alerts needs `alerts.manage`, and changing AI set-up needs `cameras.manage` (tested)
+- ✅ Retention: snapshots expire (`evidence.default_snapshot_retention_days`) and raw AI events are pruned (`ai.event_retention_days`) by the worker (tested)
+- ✅ Only models with an allow-listed licence are registered or loaded. Model files are verified against pinned SHA-256 checksums when downloaded
+- ✅ No facial recognition or biometric identification anywhere in the product
+- ✅ AI service container runs as a non-root user and is not published to the host in `docker-compose.yml`
+- 🟡 The AI service's `/health` and `/metrics` are unauthenticated (they show camera ids and counts only); keep the service on the private network
+- ⬜ Move evidence to object storage with per-tenant prefixes and signed URLs when volume requires it (later phase)
+
 ## Billing data
 - ✅ Tenants can read but never write subscriptions, invoices and payments (RLS write policies are platform-only, migration 0008)
 

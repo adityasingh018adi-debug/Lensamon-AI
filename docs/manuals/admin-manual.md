@@ -34,7 +34,30 @@ follow up, then create the client.
 
 ## Platform settings
 Trial length, grace period, data retention after expiry, restore window, session timeouts, lockout
-rules and evidence retention. Changes apply within 30 seconds.
+rules and evidence retention. Changes apply within 30 seconds. AI-related settings:
+- **Alert grouping window** (`alerts.grouping_window_minutes`, default 30): new detections join the
+  open alert unless it has been quiet this long.
+- **AI event retention** (`ai.event_retention_days`, default 90): raw detections are deleted after
+  this. Alerts are kept.
+- **Snapshot retention** (`evidence.default_snapshot_retention_days`): how long evidence snapshots are kept.
+
+## AI features in plans
+Which AI rules a client can use comes from the plan's feature list (Plans & pricing):
+
+| Feature | Rule types it allows |
+|---|---|
+| `ai_person_detection` | person |
+| `ai_vehicle_detection` | vehicle |
+| `ai_intrusion` | intrusion |
+| `ai_loitering` | loitering |
+| `ai_tamper` | tamper and view blocked |
+| `email_alerts` | email on alert rules |
+| `everything_in_business`, `custom_ai_rules` or `ai_all` | all of the above |
+
+Removing a feature stops those rules within a minute. The rules are kept, marked "Not in plan".
+
+**Platform health** on the Overview shows whether the AI service is reachable. "Not set up" means
+`AI_SERVICE_TOKEN` is not configured; see `operations/deployment.md`.
 
 ## Audit log
 Every sign-in and administrative action, with actor, client and IP. Entries cannot be edited or deleted.

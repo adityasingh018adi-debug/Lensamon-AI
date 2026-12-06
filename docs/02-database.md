@@ -30,23 +30,24 @@ The source of truth is the SQL in `apps/api/migrations/`. This document explains
 | 6 | `camera_credentials` | ✅ | AES-256-GCM ciphertext, nonce, key version. **Never selected by list endpoints** | ✅ schema |
 | 7 | `camera_streams` | ✅ | Main/sub stream paths, gateway node, codec, resolution, fps | ✅ schema |
 | 8 | `camera_health` | ✅ | Time series of health checks (status, latency, error code) | ✅ schema |
-| 9 | `ai_models` | — (platform) | Model name, version, licence, task, file checksum | ✅ schema |
-| 10 | `ai_rules` | ✅ | Per-camera rule: type, threshold, schedule, min duration, cooldown, priority | ✅ schema |
-| 11 | `detection_zones` | ✅ | Polygons (normalised 0–1 coords) per camera | ✅ schema |
-| 12 | `ai_events` | ✅ | Raw detections: confidence, bbox, model version, snapshot key | ✅ schema |
-| 13 | `alerts` | ✅ | Grouped episodes: priority, status workflow, ack/resolve history | ✅ schema |
-| 13a | `alert_actions` | ✅ | Acknowledgement and verification history | ✅ schema |
+| 9 | `ai_models` | — (platform) | Model name, version, licence, task, file checksum | ✅ Phase 4 (registered by the AI service) |
+| 10 | `ai_rules` | ✅ | Per-camera rule: type, threshold, schedule, min duration, cooldown, priority, channels; soft delete | ✅ Phase 4 |
+| 11 | `detection_zones` | ✅ | Polygons (normalised 0–1 coords) per camera; include / ignore | ✅ Phase 4 |
+| 12 | `ai_events` | ✅ | Raw detections: confidence, bbox, model, snapshot key, unique client event id (idempotency) | ✅ Phase 4 |
+| 13 | `alerts` | ✅ | Grouped episodes (dedup key camera:rule): priority, status workflow, verification | ✅ Phase 4 |
+| 13a | `alert_actions` | ✅ | Acknowledgement, verification, comments, notifications sent | ✅ Phase 4 |
+| 13b | `media_objects` | ✅ | Evidence snapshots (bytea), expiry; served only for visible cameras | ✅ Phase 4 (migration 0009) |
 | 14 | `recordings_metadata` | ✅ | Snapshot and clip objects, size, retention expiry | ✅ schema |
 | 15 | `subscriptions` | ✅ | Plan, billing cycle, status, period dates, camera limit, Razorpay IDs | ✅ Phase 2 (manual assignment) |
 | 16 | `subscription_plans` | — (platform) | Editable plans and prices (seeded from the brief) | ✅ Phase 2 |
 | 17 | `payments` | ✅ | Razorpay payment records, status, amounts | ✅ schema |
 | 18 | `invoices` | ✅ | Invoice number series, GST breakdown, PDF key | ✅ schema |
 | 18a | `webhook_events` | — | Idempotency store for Razorpay webhooks | ✅ schema |
-| 19 | `notifications` | ✅ | Channel, template, delivery status, retries | ✅ schema |
+| 19 | `notifications` | ✅ | In-app and email; delivery status, attempts, next retry | ✅ Phase 4 |
 | 20 | `audit_logs` | ✅ (NULL for platform actions) | Actor, action, target, IP, metadata. Append-only (no UPDATE/DELETE grant) | ✅ Phase 2 |
 | 21 | `support_tickets` | ✅ | Ticket and messages | ✅ schema |
 | 22 | `system_settings` | — (platform) | Key/value platform config (trial days, grace days, retention) | ✅ Phase 2 |
-| 23 | `usage_records` | ✅ | Daily rollups: cameras, AI frames, storage bytes, stream minutes | ✅ schema |
+| 23 | `usage_records` | ✅ | Daily rollups: cameras, AI frames, storage bytes, stream minutes | ✅ schema; `ai_frames` written from Phase 4 |
 
 "✅ schema" means the table, constraints, indexes and RLS policy exist and are tested for
 isolation, but the feature logic arrives in the phase named.

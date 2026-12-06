@@ -13,9 +13,9 @@
 | PostgreSQL | PostgreSQL licence | ✅ |
 | Redis 7.0.x | BSD-3 (7.4+ is RSALv2/SSPL; use 7.2, Valkey or a managed Redis) | ✅ with care |
 | MediaMTX | MIT | ✅ |
-| FFmpeg | LGPL-2.1 (if built without GPL components) | ✅ if dynamically linked and LGPL build |
+| FFmpeg | LGPL-2.1 (if built without GPL components) | ✅ Run as a separate program, not linked. The Debian `ffmpeg` package in the AI and Edge images is a **GPL build**. On our own servers (AI image) that is not distribution. The **Edge image is given to customers**, so include FFmpeg's licence and a source offer, or switch to an LGPL-only build. **Legal check needed before selling Edge devices.** |
 | FastAPI, ONNX Runtime, OpenCV | MIT / MIT / Apache-2.0 | ✅ |
-| **YOLOX** (Megvii), **RT-DETR** (original repo) | Apache-2.0 | ✅ **recommended detectors** |
+| **YOLOX** (Megvii), **RT-DETR** (original repo) | Apache-2.0 | ✅ **YOLOX Nano/Tiny/S 0.1.1rc0 ONNX in use** (checksums pinned) |
 | Ultralytics YOLOv5/v8/v11 | **AGPL-3.0** | ❌ unless an Ultralytics Enterprise licence is bought |
 | COCO-pretrained weights | Model licence follows the repo; COCO images are CC-BY | ✅ generally, but get legal confirmation |
 

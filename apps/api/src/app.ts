@@ -7,7 +7,7 @@ import { ZodError } from "zod";
 import type { Config } from "./config.js";
 import { createDb, type Db } from "./db.js";
 import { HttpError } from "./lib/errors.js";
-import { ConsoleMailer, SmtpMailer, UnconfiguredMailer, type Mailer } from "./lib/mailer.js";
+import { createMailer, type Mailer } from "./lib/mailer.js";
 import { SettingsStore } from "./lib/settings.js";
 import { CredentialVault } from "./security/credentials.js";
 import authPlugin from "./auth/plugin.js";
@@ -18,6 +18,8 @@ import publicRoutes from "./routes/public.js";
 import cameraRoutes from "./routes/cameras.js";
 import edgeRoutes from "./routes/edge.js";
 import mediaHookRoutes from "./routes/media-hook.js";
+import aiRoutes from "./routes/ai.js";
+import aiInternalRoutes from "./routes/ai-internal.js";
 import { DisabledGateway, MediaMtxGateway, type Gateway } from "./media/gateway.js";
 import { probeCamera, type ProbeInput, type ProbeOptions, type ProbeReport } from "./cameras/probe.js";
 import { checkCameraEndpoint, type EndpointCheck } from "./security/ssrf.js";
@@ -59,10 +61,7 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   const db = overrides.db ?? createDb(config.DATABASE_URL);
   const redis = overrides.redis !== undefined ? overrides.redis
     : config.REDIS_URL ? new Redis(config.REDIS_URL, { lazyConnect: false, maxRetriesPerRequest: 2 }) : null;
-  const mailer = overrides.mailer ?? (
-    config.EMAIL_PROVIDER === "smtp" && config.SMTP_URL ? new SmtpMailer(config.SMTP_URL, config.EMAIL_FROM)
-    : config.EMAIL_PROVIDER === "console" ? new ConsoleMailer(app.log)
-    : new UnconfiguredMailer(app.log));
+  const mailer = overrides.mailer ?? createMailer(config, app.log);
 
   app.decorate("deps", {
     config,
@@ -133,5 +132,7 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(cameraRoutes, { prefix: "/api/tenant" });
   await app.register(edgeRoutes, { prefix: "/api/edge/v1" });
   await app.register(mediaHookRoutes, { prefix: "/api/internal/media" });
+  await app.register(aiRoutes, { prefix: "/api/tenant" });
+  await app.register(aiInternalRoutes, { prefix: "/api/internal/ai" });
   return app;
 }

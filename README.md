@@ -6,19 +6,28 @@ Multi-tenant AI camera monitoring SaaS. Each subscribing company gets its own se
 for cameras, AI alerts, reports and billing. The platform owner manages clients, plans and
 revenue from a Super Admin console.
 
-> **Status: Phase 2 of 8 (Commercial Foundation) complete and tested.** Camera connection,
-> live video, AI detection and online payments are designed but **not built yet**. See
-> [`PROGRESS.md`](PROGRESS.md) for exactly what works and what doesn't.
+> **Status: Phase 4 of 8 (AI engine) complete and lab-tested.** Built so far:
+> - commercial foundation;
+> - cameras, live video and the Edge agent;
+> - AI detection with rules, alerts and notifications.
+>
+> Online payments (Phase 5), reports (Phase 6) and production hardening are **not built yet**.
+> AI accuracy on real CCTV footage **has not been measured yet**; see
+> [`docs/ai-evaluation.md`](docs/ai-evaluation.md). [`PROGRESS.md`](PROGRESS.md) says exactly
+> what works and what doesn't.
 
 ## What's in the box
 
 | Path | What |
 |---|---|
 | `apps/api` | Node.js 22 + Fastify + TypeScript API, PostgreSQL migrations with row-level security, tests |
-| `apps/web` | Next.js 16 + React 19 + Tailwind 4: public website, Super Admin console, client app |
-| `infra/` | Postgres role bootstrap |
-| `docs/` | Architecture, database design, roadmap, costs, security checklist, operations, manuals |
-| `docker-compose.yml` | Postgres, Redis, API, web |
+| `apps/web` | Next.js 16 + React 19 + Tailwind 4: public website, Super Admin console, client app (cameras, live view, AI set-up, alerts) |
+| `apps/edge` | Lensmon Edge agent: relays on-site cameras to the gateway |
+| `services/ai` | Python AI service: FastAPI + ONNX Runtime, YOLOX (Apache-2.0), tracker, rule engine, tamper analyser |
+| `infra/` | Postgres role bootstrap, MediaMTX gateway config, camera lab simulator |
+| `e2e/` | Playwright browser tests |
+| `docs/` | Architecture, database design, roadmap, costs, security checklist, AI evaluation, operations, manuals |
+| `docker-compose.yml` | Postgres, Redis, API, worker, MediaMTX gateway, web; `ai` and `edge` profiles |
 
 ## Quick start (local development)
 
@@ -61,6 +70,18 @@ pnpm dev:web
 
 Open http://localhost:3000 and sign in at `/login`. The Super Admin lands on `/admin`, client users on `/app`.
 
+Live video needs the MediaMTX gateway and the worker. AI needs the AI service (Python 3.12+, ffmpeg):
+
+```bash
+cd services/ai && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && sh scripts/fetch_models.sh
+```
+
+```bash
+AI_SERVICE_TOKEN=<same value as in .env> .venv/bin/uvicorn lensmon_ai.app:app --port 8100
+```
+
+See [`docs/operations/deployment.md`](docs/operations/deployment.md).
+
 ### Optional: demo data
 
 With `DEMO_MODE=true` and `DEMO_PASSWORD=…` in `.env`:
@@ -83,6 +104,7 @@ pnpm test
 ```
 
 Override the connection with `TEST_DATABASE_URL` / `TEST_DATABASE_MIGRATOR_URL`.
+AI service tests: `cd services/ai && .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m pytest`.
 See [`docs/testing.md`](docs/testing.md).
 
 ## Documentation
@@ -91,7 +113,8 @@ See [`docs/testing.md`](docs/testing.md).
 * [Database](docs/02-database.md): entities, RLS, backups
 * [Roadmap](docs/03-roadmap.md): the eight phases and what each needs from you
 * [Dependencies & costs](docs/04-dependencies-and-costs.md): licences, services, running costs, pricing risk
-* [API reference](docs/api.md)
+* [Cameras and video](docs/cameras-and-video.md) · [AI evaluation](docs/ai-evaluation.md)
+* [API reference](docs/api.md) · [Testing](docs/testing.md)
 * [Security checklist](docs/security-checklist.md)
 * [Deployment](docs/operations/deployment.md) · [Backup & recovery](docs/operations/backup-recovery.md)
 * [Admin manual](docs/manuals/admin-manual.md) · [User manual](docs/manuals/user-manual.md)

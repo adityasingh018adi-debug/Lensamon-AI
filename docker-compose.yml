@@ -38,6 +38,7 @@ services:
       REDIS_URL: redis://redis:6379
       TRUST_PROXY: "true"
       MEDIAMTX_API_URL: http://mediamtx:9997
+      AI_SERVICE_URL: http://ai:8100
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
@@ -70,6 +71,22 @@ services:
       MTX_WEBRTCADDITIONALHOSTS: ${MEDIA_PUBLIC_HOST:-}
     ports: ["8554:8554", "8889:8889", "8189:8189/udp"]
     depends_on: [api]
+    restart: unless-stopped
+
+  # AI inference service (FastAPI + ONNX Runtime, YOLOX Apache-2.0). Reads the cameras' sub-streams from the
+  # gateway and posts rule triggers to the API's internal endpoints. Needs AI_SERVICE_TOKEN (same value as the API).
+  # Not published to the host. CPU sizing: see docs/ai-evaluation.md.  Start with:  docker compose --profile ai up -d
+  ai:
+    profiles: ["ai"]
+    build: { context: services/ai, args: { LENSMON_MODELS: "${AI_MODELS:-yolox_tiny}" } }
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}   # the service refuses to start without it
+      LENSMON_API_URL: http://api:4000
+      MEDIA_RTSP_READ_URL: rtsp://mediamtx:8554
+      LENSMON_MODEL: /app/models/${AI_MODEL:-yolox_tiny}.onnx
+      AI_SAMPLE_FPS: ${AI_SAMPLE_FPS:-2}
+      AI_MAX_CAMERAS: ${AI_MAX_CAMERAS:-32}
+    depends_on: [api, mediamtx]
     restart: unless-stopped
 
   web:

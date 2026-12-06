@@ -1,0 +1,74 @@
+"""FastAPI entry point: runs the analysis manager and exposes health, metrics and a detect endpoint.
+
+Run:  uvicorn lensmon_ai.app:app --host 0.0.0.0 --port 8090
+Keep this port on the private network; /v1/detect requires the service token.
+"""
+from __future__ import annotations
+
+import hmac
+import logging
+from contextlib import asynccontextmanager
+
+import cv2
+import numpy as np
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import PlainTextResponse
+
+from .config import Settings
+from .manager import Manager
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+state: dict = {}
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    s = Settings.from_env()
+    m = Manager(s)
+    state["settings"], state["manager"] = s, m
+    m.start()
+    yield
+    m.stop()
+
+
+app = FastAPI(title="Lensmon AI inference service", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
+
+
+@app.get("/health")
+def health():
+    return state["manager"].health()
+
+
+@app.get("/metrics", response_class=PlainTextResponse)
+def metrics():
+    m: Manager = state["manager"]
+    lines = [
+        "# TYPE lensmon_ai_cameras gauge", f"lensmon_ai_cameras {len(m.workers)}",
+        "# TYPE lensmon_ai_events_sent_total counter", f"lensmon_ai_events_sent_total {m.api.sent}",
+        "# TYPE lensmon_ai_events_dropped_total counter", f"lensmon_ai_events_dropped_total {m.api.dropped}",
+        "# TYPE lensmon_ai_event_queue gauge", f"lensmon_ai_event_queue {len(m.api.queue)}",
+        "# TYPE lensmon_ai_camera_fps gauge", "# TYPE lensmon_ai_inference_ms gauge",
+    ]
+    for w in m.workers.values():
+        s = w.status()
+        lines.append(f'lensmon_ai_camera_fps{{camera="{w.cam_id}"}} {s["fps"]}')
+        if s["inferenceMs"]:
+            lines.append(f'lensmon_ai_inference_ms{{camera="{w.cam_id}"}} {s["inferenceMs"]}')
+    return "\n".join(lines) + "\n"
+
+
+@app.post("/v1/detect")
+async def detect(request: Request):
+    """Runs the detector on one JPEG/PNG (request body). For evaluation and support, not for cameras."""
+    s: Settings = state["settings"]
+    auth = request.headers.get("authorization", "")
+    if not hmac.compare_digest(auth.encode(), f"Bearer {s.token}".encode()):
+        raise HTTPException(401, "unauthorised")
+    body = await request.body()
+    if len(body) > 8 << 20:
+        raise HTTPException(413, "image too large")
+    img = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise HTTPException(400, "not an image")
+    dets, ms = state["manager"].detector.detect(img)
+    return {"inferenceMs": round(ms, 1), "detections": [{"label": d.label, "confidence": round(d.confidence, 4), "box": d.box} for d in dets]}

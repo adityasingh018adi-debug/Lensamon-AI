@@ -1,0 +1,414 @@
+/**
+ * Client AI and alerts API (prefix /api/tenant):
+ *   AI set-up per camera (on/off, zones, rules)  -> cameras.manage
+ *   Alerts centre (list, detail, actions)       -> alerts.view to read (visible cameras only),
+ *                                                  alerts.manage to act
+ *   In-app notifications and email preference   -> the signed-in user
+ *   Evidence snapshots                          -> visible cameras only
+ * Tenant comes only from the session; RLS scopes every query.
+ */
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type pg from "pg";
+import { z } from "zod";
+import { dbContext, requireAuth, requireTenantPermission, type Auth } from "../auth/context.js";
+import { RULE_TYPES, tenantAiPlan } from "../ai/plan.js";
+import { RULE_DEFAULTS, ruleSchema, TYPE_LABEL, zoneSchema, type RuleInput } from "../ai/rules.js";
+import { audit } from "../lib/audit.js";
+import { badRequest, conflict, forbidden, HttpError, notFound } from "../lib/errors.js";
+
+const uuid = z.string().uuid();
+const idParam = z.object({ id: uuid });
+const ACTIVE = ["open", "notified", "acknowledged"];
+
+const RULE_COLS = `r.id, r.camera_id, r.zone_id, r.name, r.detection_type, r.object_classes, r.confidence_threshold::float AS confidence_threshold,
+  r.schedule, r.min_duration_sec, r.cooldown_sec, r.priority, r.notify_channels, r.params, r.is_enabled, r.created_at, r.updated_at`;
+
+export default async function aiRoutes(app: FastifyInstance) {
+  const { db, config, mailer } = app.deps;
+
+  app.addHook("preHandler", async (req) => {
+    const a = requireAuth(req);
+    if (!a.tenantId || a.role === "super_admin") throw forbidden("This area is only available inside a client account");
+  });
+
+  const meta = (req: FastifyRequest, a: Auth) => ({
+    tenantId: a.tenantId, actorUserId: a.userId, actorRole: a.role, ip: req.ip, userAgent: req.headers["user-agent"] ?? null,
+  });
+  // Same rule as cameras: camera managers see every camera, everyone else only cameras granted to them.
+  // a.userId comes from the server-side session, never from input.
+  const visible = (a: Auth, col: string) =>
+    !a.permissions.has("cameras.manage") ? `AND ${col} IN (SELECT camera_id FROM user_camera_grants WHERE user_id = '${a.userId}'::uuid)` : "";
+  const snapUrl = (key: string | null) => (key ? `/api/tenant/media/${key}` : null);
+
+  async function camera(c: pg.PoolClient, id: string) {
+    const cam = (await c.query(
+      `SELECT id, name, branch_id, ai_enabled, ai_status, ai_status_message, ai_last_seen_at, ai_fps::float AS ai_fps, rtsp_sub_path IS NOT NULL AS has_sub
+       FROM cameras WHERE id = $1 AND deleted_at IS NULL`, [id])).rows[0];
+    if (!cam) throw notFound("Camera not found");
+    return cam;
+  }
+
+  // ------------------------------------------------------------------ AI overview + per-camera set-up
+  app.get("/ai/overview", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    return db.tx(dbContext(a), async (c) => {
+      const plan = await tenantAiPlan(c);
+      const cameras = (await c.query(`
+        SELECT cam.id, cam.name, b.name AS branch_name, cam.status, cam.ai_enabled, cam.ai_status, cam.ai_status_message, cam.ai_last_seen_at,
+               (SELECT count(*)::int FROM ai_rules r WHERE r.camera_id = cam.id AND r.deleted_at IS NULL AND r.is_enabled) AS active_rules,
+               (SELECT count(*)::int FROM alerts al WHERE al.camera_id = cam.id AND al.first_seen_at > now() - interval '7 days') AS alerts_7d
+        FROM cameras cam JOIN branches b ON b.id = cam.branch_id WHERE cam.deleted_at IS NULL ORDER BY b.name, cam.name`)).rows;
+      const model = (await c.query(`SELECT name, version, licence FROM ai_models WHERE task = 'detection' AND is_active ORDER BY created_at DESC LIMIT 1`)).rows[0] ?? null;
+      return { plan, aiAvailable: !!config.AI_SERVICE_TOKEN, model, cameras };
+    });
+  });
+
+  app.get("/cameras/:id/ai", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    return db.tx(dbContext(a), async (c) => {
+      const cam = await camera(c, id);
+      const plan = await tenantAiPlan(c);
+      const zones = (await c.query("SELECT id, name, kind, polygon, created_at FROM detection_zones WHERE camera_id = $1 ORDER BY created_at", [id])).rows;
+      const rules = (await c.query(`SELECT ${RULE_COLS} FROM ai_rules r WHERE r.camera_id = $1 AND r.deleted_at IS NULL ORDER BY r.created_at`, [id])).rows;
+      return {
+        camera: cam, plan, zones, rules, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers,
+        ruleTypes: RULE_TYPES.map((t) => ({ type: t, label: TYPE_LABEL[t], allowed: plan.types.includes(t), defaults: RULE_DEFAULTS[t] })),
+      };
+    });
+  });
+
+  app.put("/cameras/:id/ai", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const { enabled } = z.object({ enabled: z.boolean() }).parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      await camera(c, id);
+      if (enabled) {
+        if (!config.AI_SERVICE_TOKEN) throw new HttpError(503, "ai_unavailable", "AI analysis is not set up on this Lensmon AI installation yet.");
+        const plan = await tenantAiPlan(c);
+        if (!plan.active) throw forbidden(`Your subscription is ${plan.status ?? "missing"}. Renew it to use AI analysis.`, "subscription_inactive");
+        if (!plan.types.length) throw forbidden("Your plan does not include AI analysis. Upgrade your plan to turn it on.", "plan_no_ai");
+      }
+      const cam = (await c.query(
+        `UPDATE cameras SET ai_enabled = $2, ai_status = CASE WHEN $2 THEN 'pending' ELSE 'disabled' END, ai_status_message = NULL, ai_fps = NULL
+         WHERE id = $1 RETURNING id, ai_enabled, ai_status`, [id, enabled])).rows[0];
+      await audit(c, { ...meta(req, a), action: enabled ? "camera.ai_enabled" : "camera.ai_disabled", targetType: "camera", targetId: id });
+      return { camera: cam };
+    });
+  });
+
+  // ------------------------------------------------------------------ zones
+  app.post("/cameras/:id/zones", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const b = zoneSchema.parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      await camera(c, id);
+      const n = (await c.query("SELECT count(*)::int AS n FROM detection_zones WHERE camera_id = $1", [id])).rows[0].n;
+      if (n >= 20) throw conflict("A camera can have at most 20 zones");
+      const zone = (await c.query(
+        `INSERT INTO detection_zones (tenant_id, camera_id, name, kind, polygon) VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, name, kind, polygon, created_at`, [a.tenantId, id, b.name, b.kind, JSON.stringify(b.polygon)])).rows[0];
+      await audit(c, { ...meta(req, a), action: "zone.created", targetType: "camera", targetId: id, metadata: { zoneId: zone.id, name: b.name, kind: b.kind } });
+      return { zone };
+    });
+  });
+
+  app.patch("/zones/:id", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const b = zoneSchema.partial().parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      const cur = (await c.query("SELECT * FROM detection_zones WHERE id = $1", [id])).rows[0];
+      if (!cur) throw notFound("Zone not found");
+      if (b.kind === "exclude" && cur.kind !== "exclude") {
+        const used = (await c.query("SELECT 1 FROM ai_rules WHERE zone_id = $1 AND deleted_at IS NULL", [id])).rowCount;
+        if (used) throw conflict("This zone is used by a rule, so it cannot become an ignore zone");
+      }
+      const zone = (await c.query(
+        `UPDATE detection_zones SET name = coalesce($2, name), kind = coalesce($3, kind), polygon = coalesce($4, polygon), updated_at = now()
+         WHERE id = $1 RETURNING id, name, kind, polygon, created_at`,
+        [id, b.name ?? null, b.kind ?? null, b.polygon ? JSON.stringify(b.polygon) : null])).rows[0];
+      await audit(c, { ...meta(req, a), action: "zone.updated", targetType: "camera", targetId: cur.camera_id, metadata: { zoneId: id } });
+      return { zone };
+    });
+  });
+
+  app.delete("/zones/:id", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    return db.tx(dbContext(a), async (c) => {
+      const cur = (await c.query("SELECT camera_id, name FROM detection_zones WHERE id = $1", [id])).rows[0];
+      if (!cur) throw notFound("Zone not found");
+      const used = (await c.query("SELECT name FROM ai_rules WHERE zone_id = $1 AND deleted_at IS NULL", [id])).rows;
+      if (used.length) throw conflict(`This zone is used by ${used.map((r) => `"${r.name}"`).join(", ")}. Change or delete those rules first.`, "zone_in_use");
+      // Deleted rules may still reference it; detach them so history is kept.
+      await c.query("UPDATE ai_rules SET zone_id = NULL WHERE zone_id = $1", [id]);
+      await c.query("DELETE FROM detection_zones WHERE id = $1", [id]);
+      await audit(c, { ...meta(req, a), action: "zone.deleted", targetType: "camera", targetId: cur.camera_id, metadata: { zoneId: id, name: cur.name } });
+      return { ok: true };
+    });
+  });
+
+  // ------------------------------------------------------------------ rules
+  async function checkRule(c: pg.PoolClient, cameraId: string, r: RuleInput) {
+    const plan = await tenantAiPlan(c);
+    if (!plan.types.includes(r.detectionType)) {
+      throw forbidden(`${TYPE_LABEL[r.detectionType]} is not included in your plan.`, "rule_type_not_in_plan");
+    }
+    if (r.zoneId) {
+      const z = (await c.query("SELECT kind FROM detection_zones WHERE id = $1 AND camera_id = $2", [r.zoneId, cameraId])).rows[0];
+      if (!z) throw badRequest("Choose a zone drawn on this camera", "bad_zone");
+      if (z.kind !== "include") throw badRequest("Ignore zones cannot be used as a rule's area", "bad_zone");
+    }
+    if (r.notifyChannels.includes("email") && !plan.email) throw forbidden("Email alerts are not included in your plan.", "email_not_in_plan");
+  }
+  const ruleValues = (r: RuleInput) => [r.name, r.detectionType, r.zoneId, r.objectClasses, r.confidenceThreshold, r.schedule ? JSON.stringify(r.schedule) : null,
+    r.minDurationSec, r.cooldownSec, r.priority, r.notifyChannels, JSON.stringify(r.params), r.isEnabled];
+
+  app.post("/cameras/:id/rules", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const b = ruleSchema.parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      await camera(c, id);
+      const n = (await c.query("SELECT count(*)::int AS n FROM ai_rules WHERE camera_id = $1 AND deleted_at IS NULL", [id])).rows[0].n;
+      if (n >= 20) throw conflict("A camera can have at most 20 rules");
+      await checkRule(c, id, b);
+      const rule = (await c.query(
+        `INSERT INTO ai_rules (tenant_id, camera_id, name, detection_type, zone_id, object_classes, confidence_threshold, schedule,
+                               min_duration_sec, cooldown_sec, priority, notify_channels, params, is_enabled)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+        [a.tenantId, id, ...ruleValues(b)])).rows[0];
+      await audit(c, { ...meta(req, a), action: "ai_rule.created", targetType: "camera", targetId: id, metadata: { ruleId: rule.id, type: b.detectionType, name: b.name } });
+      return { rule: (await c.query(`SELECT ${RULE_COLS} FROM ai_rules r WHERE r.id = $1`, [rule.id])).rows[0] };
+    });
+  });
+
+  app.patch("/rules/:id", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    return db.tx(dbContext(a), async (c) => {
+      const cur = (await c.query(`SELECT ${RULE_COLS} FROM ai_rules r WHERE r.id = $1 AND r.deleted_at IS NULL`, [id])).rows[0];
+      if (!cur) throw notFound("Rule not found");
+      // Merge onto the current rule, then validate the whole thing (cross-field checks need it).
+      const merged = ruleSchema.parse({
+        name: cur.name, detectionType: cur.detection_type, zoneId: cur.zone_id, objectClasses: cur.object_classes,
+        confidenceThreshold: cur.confidence_threshold, minDurationSec: cur.min_duration_sec, cooldownSec: cur.cooldown_sec,
+        priority: cur.priority, notifyChannels: cur.notify_channels, schedule: cur.schedule, params: cur.params, isEnabled: cur.is_enabled,
+        ...(req.body as object),
+      });
+      if (merged.isEnabled) await checkRule(c, cur.camera_id, merged);
+      await c.query(
+        `UPDATE ai_rules SET name = $2, detection_type = $3, zone_id = $4, object_classes = $5, confidence_threshold = $6, schedule = $7,
+                min_duration_sec = $8, cooldown_sec = $9, priority = $10, notify_channels = $11, params = $12, is_enabled = $13
+         WHERE id = $1`, [id, ...ruleValues(merged)]);
+      await audit(c, { ...meta(req, a), action: "ai_rule.updated", targetType: "camera", targetId: cur.camera_id, metadata: { ruleId: id } });
+      return { rule: (await c.query(`SELECT ${RULE_COLS} FROM ai_rules r WHERE r.id = $1`, [id])).rows[0] };
+    });
+  });
+
+  app.delete("/rules/:id", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    return db.tx(dbContext(a), async (c) => {
+      const r = (await c.query("UPDATE ai_rules SET deleted_at = now(), is_enabled = false WHERE id = $1 AND deleted_at IS NULL RETURNING camera_id, name", [id])).rows[0];
+      if (!r) throw notFound("Rule not found");
+      await audit(c, { ...meta(req, a), action: "ai_rule.deleted", targetType: "camera", targetId: r.camera_id, metadata: { ruleId: id, name: r.name } });
+      return { ok: true };
+    });
+  });
+
+  // ------------------------------------------------------------------ alerts centre
+  const alertList = z.object({
+    status: z.enum(["active", "resolved", "dismissed", "all"]).default("active"),
+    priority: z.enum(["critical", "high", "medium", "low"]).optional(),
+    type: z.enum(RULE_TYPES).optional(),
+    cameraId: uuid.optional(),
+    branchId: uuid.optional(),
+    verification: z.enum(["unverified", "confirmed", "false_positive"]).optional(),
+    from: z.string().datetime({ offset: true }).optional(),
+    to: z.string().datetime({ offset: true }).optional(),
+    before: z.string().datetime({ offset: true }).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  });
+
+  app.get("/alerts", async (req) => {
+    const a = requireTenantPermission(req, "alerts.view");
+    const q = alertList.parse(req.query);
+    const where: string[] = [];
+    const args: unknown[] = [];
+    const add = (sql: string, v: unknown) => { args.push(v); where.push(sql.replace("?", `$${args.length}`)); };
+    if (q.status === "active") where.push(`al.status IN ('open','notified','acknowledged')`);
+    else if (q.status !== "all") add("al.status = ?", q.status);
+    if (q.priority) add("al.priority = ?", q.priority);
+    if (q.type) add("al.detection_type = ?", q.type);
+    if (q.cameraId) add("al.camera_id = ?", q.cameraId);
+    if (q.branchId) add("al.branch_id = ?", q.branchId);
+    if (q.verification) add("al.verification = ?", q.verification);
+    if (q.from) add("al.last_seen_at >= ?", q.from);
+    if (q.to) add("al.first_seen_at <= ?", q.to);
+    if (q.before) add("al.first_seen_at < ?", q.before);
+    return db.tx(dbContext(a), async (c) => {
+      const rows = (await c.query(`
+        SELECT al.id, al.camera_id, cam.name AS camera_name, b.name AS branch_name, al.rule_id, r.name AS rule_name, al.detection_type,
+               al.priority, al.status, al.verification, al.title, al.description, al.first_seen_at, al.last_seen_at, al.event_count,
+               al.max_confidence::float AS max_confidence, al.snapshot_object_key, al.acknowledged_at, al.resolved_at
+        FROM alerts al JOIN cameras cam ON cam.id = al.camera_id LEFT JOIN branches b ON b.id = al.branch_id LEFT JOIN ai_rules r ON r.id = al.rule_id
+        WHERE true ${where.length ? "AND " + where.join(" AND ") : ""} ${visible(a, "al.camera_id")}
+        ORDER BY al.first_seen_at DESC, al.id DESC LIMIT ${q.limit + 1}`, args)).rows;
+      const more = rows.length > q.limit;
+      const alerts = rows.slice(0, q.limit).map(({ snapshot_object_key, ...r }) => ({ ...r, snapshot_url: snapUrl(snapshot_object_key) }));
+      const counts = (await c.query(`
+        SELECT count(*) FILTER (WHERE status IN ('open','notified'))::int AS needs_action,
+               count(*) FILTER (WHERE status = 'acknowledged')::int AS acknowledged,
+               count(*) FILTER (WHERE status IN ('open','notified','acknowledged') AND priority = 'critical')::int AS critical,
+               count(*) FILTER (WHERE status IN ('open','notified','acknowledged') AND priority = 'high')::int AS high,
+               count(*) FILTER (WHERE first_seen_at > date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today,
+               count(*) FILTER (WHERE verification = 'false_positive' AND first_seen_at > now() - interval '30 days')::int AS false_positive_30d,
+               count(*) FILTER (WHERE verification <> 'unverified' AND first_seen_at > now() - interval '30 days')::int AS verified_30d
+        FROM alerts al WHERE true ${visible(a, "al.camera_id")}`)).rows[0];
+      return { alerts, counts, nextBefore: more ? alerts[alerts.length - 1]!.first_seen_at : null, canManage: a.permissions.has("alerts.manage") };
+    });
+  });
+
+  app.get("/alerts/:id", async (req) => {
+    const a = requireTenantPermission(req, "alerts.view");
+    const { id } = idParam.parse(req.params);
+    return db.tx(dbContext(a), async (c) => {
+      const al = (await c.query(`
+        SELECT al.*, al.max_confidence::float AS max_confidence, cam.name AS camera_name, b.name AS branch_name, r.name AS rule_name,
+               r.zone_id, z.name AS zone_name, z.polygon AS zone_polygon, ua.full_name AS acknowledged_by_name, ur.full_name AS resolved_by_name
+        FROM alerts al JOIN cameras cam ON cam.id = al.camera_id LEFT JOIN branches b ON b.id = al.branch_id
+        LEFT JOIN ai_rules r ON r.id = al.rule_id LEFT JOIN detection_zones z ON z.id = r.zone_id
+        LEFT JOIN tenant_users ua ON ua.id = al.acknowledged_by LEFT JOIN tenant_users ur ON ur.id = al.resolved_by
+        WHERE al.id = $1 ${visible(a, "al.camera_id")}`, [id])).rows[0];
+      if (!al) throw notFound("Alert not found");
+      const events = (await c.query(`
+        SELECT e.id, e.label, e.confidence::float AS confidence, e.bbox, e.frame_ts, e.message, e.object_count, e.inference_ms,
+               e.snapshot_object_key, m.name AS model_name, m.version AS model_version, (mo.key IS NOT NULL) AS snapshot_available
+        FROM ai_events e LEFT JOIN ai_models m ON m.id = e.model_id LEFT JOIN media_objects mo ON mo.key = e.snapshot_object_key
+        WHERE e.alert_id = $1 ORDER BY e.frame_ts DESC LIMIT 100`, [id])).rows
+        .map(({ snapshot_object_key, ...e }) => ({ ...e, snapshot_url: e.snapshot_available ? snapUrl(snapshot_object_key) : null }));
+      const actions = (await c.query(`
+        SELECT x.id, x.action, x.note, x.created_at, u.full_name AS actor_name FROM alert_actions x LEFT JOIN tenant_users u ON u.id = x.actor_user_id
+        WHERE x.alert_id = $1 ORDER BY x.created_at`, [id])).rows;
+      const snapOk = al.snapshot_object_key ? !!(await c.query("SELECT 1 FROM media_objects WHERE key = $1", [al.snapshot_object_key])).rowCount : false;
+      await c.query("UPDATE notifications SET status = 'read', read_at = now() WHERE alert_id = $1 AND user_id = $2 AND channel = 'in_app' AND read_at IS NULL", [id, a.userId]);
+      const { snapshot_object_key, dedup_key: _d, ...rest } = al;
+      return { alert: { ...rest, snapshot_url: snapOk ? snapUrl(snapshot_object_key) : null, snapshot_expired: !!snapshot_object_key && !snapOk },
+               events, actions, canManage: a.permissions.has("alerts.manage") };
+    });
+  });
+
+  const actionBody = z.object({
+    action: z.enum(["acknowledge", "resolve", "dismiss", "confirm", "false_positive", "comment", "reopen"]),
+    note: z.string().trim().max(1000).optional(),
+  });
+
+  app.post("/alerts/:id/actions", async (req) => {
+    const a = requireTenantPermission(req, "alerts.manage");
+    const { id } = idParam.parse(req.params);
+    const b = actionBody.parse(req.body);
+    if (b.action === "comment" && !b.note) throw badRequest("Write a comment first");
+    return db.tx(dbContext(a), async (c) => {
+      const al = (await c.query(`SELECT al.id, al.status, al.camera_id, al.rule_id FROM alerts al WHERE al.id = $1 ${visible(a, "al.camera_id")} FOR UPDATE`, [id])).rows[0];
+      if (!al) throw notFound("Alert not found");
+      const active = ACTIVE.includes(al.status);
+      let logged: string = b.action;
+      switch (b.action) {
+        case "acknowledge":
+          if (!["open", "notified"].includes(al.status)) throw conflict("Only new alerts can be acknowledged");
+          await c.query("UPDATE alerts SET status = 'acknowledged', acknowledged_by = $2, acknowledged_at = now() WHERE id = $1", [id, a.userId]);
+          logged = "acknowledged"; break;
+        case "resolve":
+        case "dismiss":
+          if (!active) throw conflict("This alert is already closed");
+          await c.query(`UPDATE alerts SET status = $3, resolved_by = $2, resolved_at = now(), resolution_note = $4 WHERE id = $1`,
+            [id, a.userId, b.action === "resolve" ? "resolved" : "dismissed", b.note ?? null]);
+          logged = b.action === "resolve" ? "resolved" : "dismissed"; break;
+        case "confirm":
+          await c.query("UPDATE alerts SET verification = 'confirmed' WHERE id = $1", [id]);
+          logged = "confirmed"; break;
+        case "false_positive":
+          // A false alarm is also closed, so it stops asking for attention.
+          await c.query(`UPDATE alerts SET verification = 'false_positive',
+                           status = CASE WHEN status IN ('open','notified','acknowledged') THEN 'dismissed' ELSE status END,
+                           resolved_by = CASE WHEN status IN ('open','notified','acknowledged') THEN $2 ELSE resolved_by END,
+                           resolved_at = CASE WHEN status IN ('open','notified','acknowledged') THEN now() ELSE resolved_at END,
+                           resolution_note = coalesce($3, resolution_note) WHERE id = $1`, [id, a.userId, b.note ?? null]);
+          break;
+        case "reopen":
+          if (active) throw conflict("This alert is already open");
+          // A reopened alert no longer absorbs new detections (they open a new alert instead).
+          await c.query(`UPDATE alerts SET status = 'acknowledged', acknowledged_by = $2, acknowledged_at = now(), resolved_by = NULL,
+                           resolved_at = NULL, dedup_key = camera_id::text || ':' || coalesce(rule_id::text, '-') || ':' || id::text WHERE id = $1`, [id, a.userId]);
+          logged = "reopened"; break;
+        case "comment":
+          break;
+      }
+      await c.query("INSERT INTO alert_actions (tenant_id, alert_id, actor_user_id, action, note) VALUES ($1, $2, $3, $4, $5)",
+        [a.tenantId, id, a.userId, logged, b.note ?? null]);
+      await c.query("UPDATE notifications SET status = 'read', read_at = now() WHERE alert_id = $1 AND user_id = $2 AND channel = 'in_app' AND read_at IS NULL", [id, a.userId]);
+      await audit(c, { ...meta(req, a), action: `alert.${logged}`, targetType: "alert", targetId: id });
+      const updated = (await c.query("SELECT id, status, verification, acknowledged_at, resolved_at, resolution_note FROM alerts WHERE id = $1", [id])).rows[0];
+      return { alert: updated };
+    });
+  });
+
+  // ------------------------------------------------------------------ evidence snapshots
+  app.get("/media/snapshots/:file", async (req, reply) => {
+    const a = requireTenantPermission(req, "alerts.view");
+    const { file } = z.object({ file: z.string().regex(/^[0-9a-f-]{36}\.jpg$/) }).parse(req.params);
+    const obj = await db.tx(dbContext(a), async (c) => (await c.query(
+      `SELECT data, content_type FROM media_objects WHERE key = $1 AND expires_at > now() ${visible(a, "camera_id")}`, [`snapshots/${file}`])).rows[0]);
+    if (!obj) throw notFound("Snapshot not found or deleted after the retention period");
+    return reply.header("content-type", obj.content_type).header("cache-control", "private, max-age=3600")
+      .header("x-content-type-options", "nosniff").header("content-disposition", "inline").send(obj.data);
+  });
+
+  // ------------------------------------------------------------------ notifications (current user)
+  app.get("/notifications", async (req) => {
+    const a = requireAuth(req);
+    const q = z.object({ limit: z.coerce.number().int().min(1).max(50).default(20) }).parse(req.query);
+    return db.tx(dbContext(a), async (c) => {
+      const notifications = (await c.query(`
+        SELECT n.id, n.alert_id, n.subject, n.body, n.created_at, n.read_at, al.priority, al.status AS alert_status
+        FROM notifications n LEFT JOIN alerts al ON al.id = n.alert_id
+        WHERE n.user_id = $1 AND n.channel = 'in_app' ORDER BY n.created_at DESC LIMIT $2`, [a.userId, q.limit])).rows;
+      const unread = (await c.query("SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND channel = 'in_app' AND read_at IS NULL", [a.userId])).rows[0].n;
+      return { notifications, unread };
+    });
+  });
+
+  app.post("/notifications/read", async (req) => {
+    const a = requireAuth(req);
+    const { ids } = z.object({ ids: z.array(uuid).max(100).optional() }).parse(req.body ?? {});
+    return db.tx(dbContext(a), async (c) => {
+      const r = await c.query(
+        `UPDATE notifications SET status = 'read', read_at = now() WHERE user_id = $1 AND channel = 'in_app' AND read_at IS NULL
+         ${ids ? "AND id = ANY($2)" : ""}`, ids ? [a.userId, ids] : [a.userId]);
+      return { marked: r.rowCount };
+    });
+  });
+
+  app.get("/notification-preferences", async (req) => {
+    const a = requireAuth(req);
+    return db.tx(dbContext(a), async (c) => {
+      const u = (await c.query("SELECT alert_email_min_priority FROM tenant_users WHERE id = $1", [a.userId])).rows[0];
+      const plan = await tenantAiPlan(c);
+      return { alertEmailMinPriority: u?.alert_email_min_priority ?? "high", emailDelivery: mailer.delivers, emailInPlan: plan.email };
+    });
+  });
+
+  app.put("/notification-preferences", async (req) => {
+    const a = requireAuth(req);
+    const b = z.object({ alertEmailMinPriority: z.enum(["critical", "high", "medium", "low", "none"]) }).parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      await c.query("UPDATE tenant_users SET alert_email_min_priority = $2 WHERE id = $1", [a.userId, b.alertEmailMinPriority]);
+      await audit(c, { ...meta(req, a), action: "user.notification_preferences_updated", targetType: "user", targetId: a.userId, metadata: b });
+      return { alertEmailMinPriority: b.alertEmailMinPriority };
+    });
+  });
+}

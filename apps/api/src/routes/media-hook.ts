@@ -3,6 +3,7 @@
  * pushing a camera) or API call. Nothing is allowed by default.
  *
  * - read:    a valid playback token for exactly this path, issued to a user who still has access
+ * - read:    user "ai" + AI_SERVICE_TOKEN, only for cameras with AI analysis turned on
  * - publish: user "edge" + the device token of the Edge device that owns this camera
  * - api:     the internal API service credentials
  *
@@ -47,6 +48,14 @@ export default async function mediaHookRoutes(app: FastifyInstance) {
 
     if (b.action === "read") {
       if (isService) return reply.status(200).send(); // health worker reading through the gateway
+      if (b.user === "ai") {
+        // AI inference service: only cameras whose owner turned AI on, in an active tenant.
+        if (!config.AI_SERVICE_TOKEN || !b.password || !safeEqual(b.password, config.AI_SERVICE_TOKEN)) return deny("bad ai token");
+        const ok = await db.tx(SYSTEM_CONTEXT, async (c) => (await c.query(`
+          SELECT 1 FROM cameras cam JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
+          WHERE cam.id = $1 AND cam.ai_enabled AND cam.deleted_at IS NULL`, [target.cameraId])).rowCount);
+        return ok ? reply.status(200).send() : deny("ai not enabled for camera");
+      }
       if (!config.MEDIA_TOKEN_SECRET) return deny("no token secret");
       const claims = verifyPlayback(config.MEDIA_TOKEN_SECRET, b.token, b.path);
       if (!claims) return deny("bad token");

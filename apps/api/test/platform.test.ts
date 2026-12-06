@@ -101,6 +101,15 @@ describe("plans, settings and overview", () => {
     expect(pub.find((p: { code: string }) => p.code === "growth").price_quarterly_paise).toBe(499900);
   });
 
+  it("refuses retention and grouping values that would delete evidence or break grouping", async () => {
+    for (const [key, value] of [["ai.event_retention_days", 0], ["evidence.default_snapshot_retention_days", 0], ["alerts.grouping_window_minutes", 2000]] as const) {
+      const r = await owner.put(`/api/platform/settings/${key}`, { value });
+      expect(r.statusCode).toBe(400);
+      expect(r.json().error.code).toBe("out_of_range");
+    }
+    expect((await owner.put("/api/platform/settings/alerts.grouping_window_minutes", { value: 30 })).statusCode).toBe(200);
+  });
+
   it("updates a platform setting", async () => {
     expect((await owner.put("/api/platform/settings/billing.grace_period_days", { value: 10 })).statusCode).toBe(200);
     const s = (await owner.get("/api/platform/settings")).json().settings;
@@ -119,7 +128,8 @@ describe("plans, settings and overview", () => {
     expect(o.subscriptions.arr_paise).toBe(o.subscriptions.mrr_paise * 12);
     expect(o.cameras.total).toBeGreaterThanOrEqual(Math.min(before, after));
     expect(o.cameras.total).toBeLessThanOrEqual(Math.max(before, after));
-    expect(o.aiEvents.last_30d).toBe(0);
+    expect(typeof o.aiEvents.last_30d).toBe("number");
+    expect(o.aiEvents.last_30d).toBeGreaterThanOrEqual(0);
   });
 
   it("records the actions in the audit log", async () => {

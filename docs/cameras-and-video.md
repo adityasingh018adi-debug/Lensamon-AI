@@ -123,6 +123,13 @@ docker run -d --name lensmon-edge --restart unless-stopped --network host \
 * Node.js 20+ and ffmpeg without Docker: `node lensmon-edge.mjs enroll --api … --code …`, then
   `node lensmon-edge.mjs run`.
 
+## Camera encoder settings
+- **Turn off B-frames** (sometimes called "smart codec", "H.264+", or a "high" profile with
+  B-frames) on the stream used for live view. Browsers cannot play H.264 with B-frames over WebRTC:
+  the gateway closes the session and the player keeps reconnecting.
+- The sub-stream is also what AI analyses. 640×360 to 704×576 at 10–15 fps is plenty.
+- H.265 cameras: live view needs a browser with H.265 WebRTC support. Use H.264 for the sub-stream.
+
 ## What was verified, and what was not
 
 Verified in the lab (MediaMTX built from source, an ffmpeg test-pattern "camera" served by a

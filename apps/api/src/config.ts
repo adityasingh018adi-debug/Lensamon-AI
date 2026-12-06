@@ -37,6 +37,11 @@ const schema = z.object({
   MEDIA_PUBLIC_WEBRTC_URL: z.string().url().default("http://localhost:8889"),
   /** RTSP URL where Edge devices publish and the health worker reads, e.g. rtsps://media.lensmon.ai:8322 */
   MEDIA_RTSP_INGEST_URL: z.string().default("rtsp://127.0.0.1:8554"),
+  // --- AI inference service ---------------------------------------------------------------------
+  /** Shared secret the AI service sends to /api/internal/ai/* and uses to read streams. Unset = AI off. */
+  AI_SERVICE_TOKEN: z.string().optional(),
+  /** Where the API reaches the AI service's /health (internal network), for the status page. */
+  AI_SERVICE_URL: z.string().url().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
@@ -58,6 +63,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     for (const k of ["MEDIAMTX_API_PASSWORD", "MEDIA_HOOK_SECRET", "MEDIA_TOKEN_SECRET"] as const) {
       if (!c[k] || c[k]!.length < 24) throw new Error(`${k} (at least 24 characters) is required when MEDIA_GATEWAY_ENABLED=true`);
     }
+  }
+  if (c.AI_SERVICE_TOKEN !== undefined && c.AI_SERVICE_TOKEN.length < 24) {
+    throw new Error("AI_SERVICE_TOKEN must be at least 24 characters");
   }
   return { ...c, cookieSecure: c.COOKIE_SECURE ?? c.NODE_ENV === "production" };
 }

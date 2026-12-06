@@ -11,6 +11,8 @@ export type PlatformSettings = {
   "security.max_failed_logins": number;
   "security.lockout_minutes": number;
   "evidence.default_snapshot_retention_days": number;
+  "alerts.grouping_window_minutes": number;
+  "ai.event_retention_days": number;
 };
 
 const DEFAULTS: PlatformSettings = {
@@ -23,6 +25,8 @@ const DEFAULTS: PlatformSettings = {
   "security.max_failed_logins": 5,
   "security.lockout_minutes": 15,
   "evidence.default_snapshot_retention_days": 30,
+  "alerts.grouping_window_minutes": 30,
+  "ai.event_retention_days": 90,
 };
 
 /** Small in-process cache (30 s) so settings don't cost a query per request. */

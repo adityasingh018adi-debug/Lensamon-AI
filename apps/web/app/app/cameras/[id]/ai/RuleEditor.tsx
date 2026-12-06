@@ -1,0 +1,173 @@
+"use client";
+import { useState } from "react";
+import { Plus, X } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
+import { Alert, Button, Field, Input, Modal, Select } from "@/components/ui";
+import { PRIORITIES, TYPE_HELP, priorityLabel } from "@/components/ai";
+import type { AiSetup } from "./page";
+
+export type Schedule = { tz: string; windows: { days: number[]; start: string; end: string }[] } | null;
+export type Rule = {
+  id: string; camera_id: string; zone_id: string | null; name: string; detection_type: string; object_classes: string[];
+  confidence_threshold: number; schedule: Schedule; min_duration_sec: number; cooldown_sec: number; priority: string;
+  notify_channels: string[]; params: { dwellSec?: number; minHits?: number }; is_enabled: boolean;
+};
+export type RuleType = { type: string; label: string; allowed: boolean; defaults: Partial<{ minDurationSec: number; cooldownSec: number; priority: string; params: { dwellSec?: number } }> };
+
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const VEHICLES = [["car", "Cars"], ["motorcycle", "Motorcycles"], ["bus", "Buses"], ["truck", "Trucks"]] as const;
+const NO_ZONE = new Set(["tamper", "obstruction"]);
+
+type Form = {
+  name: string; type: string; zoneId: string; classes: string[]; confidence: number; minDuration: number; dwell: number;
+  cooldown: number; priority: string; email: boolean; scheduled: boolean; windows: { days: number[]; start: string; end: string }[]; enabled: boolean;
+};
+
+export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
+  cameraId: string; setup: AiSetup; rule: Rule | null; onClose: () => void; onSaved: (msg: string) => void;
+}) {
+  const firstType = setup.ruleTypes.find((t) => t.allowed)?.type ?? "person";
+  const fromType = (type: string): Partial<Form> => {
+    const d = setup.ruleTypes.find((t) => t.type === type)?.defaults ?? {};
+    return { minDuration: d.minDurationSec ?? 0, cooldown: d.cooldownSec ?? 300, priority: d.priority ?? "medium", dwell: d.params?.dwellSec ?? 60 };
+  };
+  const [f, setF] = useState<Form>(() => rule ? {
+    name: rule.name, type: rule.detection_type, zoneId: rule.zone_id ?? "", classes: rule.object_classes, confidence: rule.confidence_threshold,
+    minDuration: rule.min_duration_sec, dwell: rule.params.dwellSec ?? 60, cooldown: rule.cooldown_sec, priority: rule.priority,
+    email: rule.notify_channels.includes("email"), scheduled: !!rule.schedule, windows: rule.schedule?.windows ?? [{ days: [1, 2, 3, 4, 5, 6, 7], start: "22:00", end: "06:00" }],
+    enabled: rule.is_enabled,
+  } : {
+    name: "", type: firstType, zoneId: "", classes: [], confidence: 0.5, minDuration: 0, dwell: 60, cooldown: 300, priority: "medium", email: false,
+    scheduled: false, windows: [{ days: [1, 2, 3, 4, 5, 6, 7], start: "22:00", end: "06:00" }], enabled: true, ...fromType(firstType),
+  });
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (p: Partial<Form>) => setF((x) => ({ ...x, ...p }));
+  const includeZones = setup.zones.filter((z) => z.kind === "include");
+  const typeInfo = setup.ruleTypes.find((t) => t.type === f.type);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    if (f.scheduled && f.windows.some((w) => !w.days.length)) return setErr("Each time window needs at least one day.");
+    const body = {
+      name: f.name.trim(), detectionType: f.type, zoneId: NO_ZONE.has(f.type) ? null : f.zoneId || null,
+      objectClasses: f.type === "vehicle" ? f.classes : [], confidenceThreshold: f.confidence,
+      minDurationSec: f.type === "loitering" ? 0 : f.minDuration, cooldownSec: f.cooldown, priority: f.priority,
+      notifyChannels: f.email ? ["in_app", "email"] : ["in_app"],
+      schedule: f.scheduled ? { tz: "Asia/Kolkata", windows: f.windows } : null,
+      params: f.type === "loitering" ? { dwellSec: f.dwell } : {}, isEnabled: f.enabled,
+    };
+    setBusy(true);
+    try {
+      if (rule) await api(`/tenant/rules/${rule.id}`, { method: "PATCH", body });
+      else await api(`/tenant/cameras/${cameraId}/rules`, { method: "POST", body });
+      onSaved(rule ? "Rule updated." : "Rule added. The AI service picks it up within a minute.");
+    } catch (x) { setErr(errorMessage(x)); } finally { setBusy(false); }
+  };
+
+  return (
+    <Modal open title={rule ? "Edit rule" : "Add rule"} onClose={onClose} width="max-w-2xl">
+      <form onSubmit={submit} className="space-y-4">
+        {err && <Alert tone="critical">{err}</Alert>}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="What to detect" hint={TYPE_HELP[f.type]}>
+            <Select value={f.type} onChange={(e) => set({ type: e.target.value, ...(rule ? {} : fromType(e.target.value)) })}>
+              {setup.ruleTypes.map((t) => <option key={t.type} value={t.type} disabled={!t.allowed}>{t.label}{t.allowed ? "" : " (not in your plan)"}</option>)}
+            </Select>
+          </Field>
+          <Field label="Rule name"><Input required maxLength={120} value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder={`e.g. ${typeInfo?.label ?? "Alert"} at night`} /></Field>
+        </div>
+
+        {!NO_ZONE.has(f.type) && (
+          <Field label={f.type === "intrusion" ? "Restricted zone (required)" : "Zone"}
+            hint={includeZones.length ? "Only people or vehicles whose feet/base are inside the zone count." : "Draw a zone on the camera picture first."}>
+            <Select value={f.zoneId} onChange={(e) => set({ zoneId: e.target.value })} required={f.type === "intrusion"}>
+              <option value="">{f.type === "intrusion" ? "Choose a zone…" : "Whole picture"}</option>
+              {includeZones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+            </Select>
+          </Field>
+        )}
+
+        {f.type === "vehicle" && (
+          <fieldset>
+            <legend className="mb-1.5 text-xs font-medium text-ink-200">Vehicle types (none ticked = all)</legend>
+            <div className="flex flex-wrap gap-4 text-sm text-ink-200">
+              {VEHICLES.map(([v, label]) => (
+                <label key={v} className="flex items-center gap-2"><input type="checkbox" checked={f.classes.includes(v)}
+                  onChange={(e) => set({ classes: e.target.checked ? [...f.classes, v] : f.classes.filter((x) => x !== v) })} /> {label}</label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          {f.type === "loitering" ? (
+            <Field label="Alert after staying (seconds)"><Input type="number" min={5} max={3600} required value={f.dwell} onChange={(e) => set({ dwell: Number(e.target.value) })} /></Field>
+          ) : (
+            <Field label="Must last (seconds)" hint="0 = alert at once"><Input type="number" min={0} max={3600} required value={f.minDuration} onChange={(e) => set({ minDuration: Number(e.target.value) })} /></Field>
+          )}
+          <Field label="Quiet time after an alert (s)" hint="No new alert from this rule during this time">
+            <Input type="number" min={10} max={86400} required value={f.cooldown} onChange={(e) => set({ cooldown: Number(e.target.value) })} />
+          </Field>
+          <Field label="Priority">
+            <Select value={f.priority} onChange={(e) => set({ priority: e.target.value })}>
+              {PRIORITIES.map((p) => <option key={p} value={p}>{priorityLabel(p)}</option>)}
+            </Select>
+          </Field>
+        </div>
+
+        {!NO_ZONE.has(f.type) && (
+          <Field label={`Minimum confidence: ${Math.round(f.confidence * 100)}%`} hint="Higher means fewer false alarms but more missed detections.">
+            <input type="range" min={0.2} max={0.95} step={0.05} value={f.confidence} onChange={(e) => set({ confidence: Number(e.target.value) })} className="w-full accent-[#3b9eff]" />
+          </Field>
+        )}
+
+        <fieldset className="rounded-lg border border-ink-700 p-3">
+          <legend className="px-1 text-xs font-medium text-ink-200">When</legend>
+          <div className="flex gap-4 text-sm text-ink-200">
+            <label className="flex items-center gap-2"><input type="radio" checked={!f.scheduled} onChange={() => set({ scheduled: false })} /> Always</label>
+            <label className="flex items-center gap-2"><input type="radio" checked={f.scheduled} onChange={() => set({ scheduled: true })} /> Only at these times (India time)</label>
+          </div>
+          {f.scheduled && (
+            <div className="mt-3 space-y-3">
+              {f.windows.map((w, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-2 rounded-md bg-ink-900 p-2">
+                  <div className="flex gap-1">
+                    {DAYS.map((d, di) => {
+                      const day = di + 1, on = w.days.includes(day);
+                      return <button type="button" key={d} aria-pressed={on} onClick={() => set({ windows: f.windows.map((x, j) => j !== i ? x : { ...x, days: on ? x.days.filter((y) => y !== day) : [...x.days, day].sort() }) })}
+                        className={on ? "rounded px-2 py-1 text-xs bg-accent-500/20 text-accent-200 ring-1 ring-accent-500/40" : "rounded px-2 py-1 text-xs text-ink-400 ring-1 ring-ink-600"}>{d}</button>;
+                    })}
+                  </div>
+                  <Input type="time" aria-label="From" className="w-28" required value={w.start} onChange={(e) => set({ windows: f.windows.map((x, j) => j === i ? { ...x, start: e.target.value } : x) })} />
+                  <span className="text-xs text-ink-400">to</span>
+                  <Input type="time" aria-label="To" className="w-28" required value={w.end} onChange={(e) => set({ windows: f.windows.map((x, j) => j === i ? { ...x, end: e.target.value } : x) })} />
+                  {f.windows.length > 1 && <button type="button" aria-label="Remove time window" className="p-1 text-ink-400 hover:text-white" onClick={() => set({ windows: f.windows.filter((_, j) => j !== i) })}><X className="size-4" /></button>}
+                </div>
+              ))}
+              <p className="text-xs text-ink-400">A window that ends before it starts (e.g. 22:00 to 06:00) runs overnight and belongs to the day it starts.</p>
+              {f.windows.length < 14 && <Button type="button" variant="ghost" onClick={() => set({ windows: [...f.windows, { days: [1, 2, 3, 4, 5], start: "09:00", end: "18:00" }] })}><Plus className="size-4" /> Add time window</Button>}
+            </div>
+          )}
+        </fieldset>
+
+        <div className="flex flex-wrap gap-6 text-sm text-ink-200">
+          <label className="flex items-center gap-2"><input type="checkbox" checked disabled /> In-app notification</label>
+          <label className="flex items-center gap-2" title={setup.plan.email ? undefined : "Email alerts are not included in your plan"}>
+            <input type="checkbox" checked={f.email} disabled={!setup.plan.email} onChange={(e) => set({ email: e.target.checked })} /> Email
+            {!setup.plan.email && <span className="text-xs text-ink-400">(not in plan)</span>}
+          </label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={f.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Rule is active</label>
+        </div>
+        {f.email && !setup.emailDelivery && <Alert tone="warning">Email delivery is not configured on this installation, so emails are only logged by the server for now.</Alert>}
+        <p className="text-xs text-ink-400">Who is emailed: users who can see this camera and whose email setting covers this priority (Settings → Alert emails).</p>
+
+        <div className="flex justify-end gap-2 border-t border-ink-700 pt-4">
+          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button disabled={busy}>{busy ? "Saving…" : rule ? "Save rule" : "Add rule"}</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

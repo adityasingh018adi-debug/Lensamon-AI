@@ -1,6 +1,6 @@
 # Lensmon AI — Progress Checklist
 
-Last updated: 2026-12-05 · Current phase: **3 complete (lab-verified; field test blocked on owner cameras) → next: Phase 4 (AI engine)**
+Last updated: 2026-12-06 · Current phase: **4 complete (lab-verified; field accuracy blocked on owner footage) → next: Phase 5 (SaaS billing)**
 
 Legend: ✅ done and tested · 🟡 built, not fully tested · ⬜ not started · ⛔ blocked on owner input
 
@@ -19,7 +19,7 @@ Legend: ✅ done and tested · 🟡 built, not fully tested · ⬜ not started �
 - ✅ Tests: 68 API tests (incl. tenant isolation at API and DB level) + 18-step browser smoke test, all passing
 - ✅ Docker (API, web, Postgres, Redis), `.env.example`, README, API docs, security checklist, testing, deployment, backup/recovery, admin & user manuals
 - 🟡 SMTP email provider: implemented, **not tested against a real provider** (needs credentials)
-- 🟡 Docker images: Dockerfiles and compose written, **not built in this session**
+- ✅ Docker images: the API and web images were built and started on 2026-12-06. The API passed health and migrations and ran as a non-root user; the web image proxies `/api` and refuses `/api/internal`. A root `.dockerignore` keeps `.env` and host build output out of images. The Edge image is not built (needs Debian mirrors, blocked in the build sandbox)
 
 ### Known limitations of Phase 2
 - Self-service sign-up creates a *trial request*; the Super Admin creates the account. This is deliberate until Phase 5 payments exist.
@@ -49,11 +49,65 @@ Details: `docs/cameras-and-video.md`.
 - No recording or playback of past footage yet; live view only.
 - Direct cameras need a public address; most installations should use an Edge device.
 
-## Phase 4 — AI engine ⬜
-- ⬜ FastAPI + ONNX Runtime service (YOLOX / RT-DETR, Apache-2.0), frame sampler, Redis streams
-- ⬜ Person, vehicle, intrusion zones, loitering, tamper/obstruction; rule engine with schedule, min duration, cooldown
-- ⬜ Alerts centre with grouping/dedup, acknowledge/resolve/verify, in-app + email notifications
-- ⛔ Evaluation footage (with consent) from the owner for measured precision/recall
+## Phase 4 — AI engine ✅ (lab-verified)
+Details: `docs/ai-evaluation.md`, architecture §6.
+- ✅ AI service (`services/ai`), Python FastAPI + ONNX Runtime:
+  - YOLOX Nano/Tiny/S (Apache-2.0), SHA-256 pinned;
+  - unregistered or non-allow-listed models refused;
+  - frame sampler keeps only the newest frame (about 2 fps), so a slow model never builds a backlog;
+  - IoU tracker; `/health` and `/metrics`.
+- ✅ Rule engine:
+  - person, vehicle (type filter), intrusion (zone), loitering (dwell per person), camera tampering
+    and view blocked (classical CV, no learned model);
+  - zones use the feet point; ignore zones;
+  - minimum sightings, minimum duration with gap tolerance, cooldown, schedules (overnight, time zone).
+- ✅ API:
+  - zones and rules CRUD, gated by plan features (no hard-coded limits);
+  - AI on/off per camera, with honest "not set up" and "not in plan" states;
+  - internal AI endpoints with a service token;
+  - the gateway lets the AI user read only cameras with AI on;
+  - frames analysed are metered per tenant.
+- ✅ Alerts:
+  - idempotent events (duplicate suppression);
+  - grouping per camera and rule within a configurable window;
+  - evidence snapshots under RLS, with retention;
+  - acknowledge, resolve, dismiss, confirm, false alarm, comment, reopen, with an activity log.
+- ✅ Notifications:
+  - in-app bell for everyone who can see the camera;
+  - email queue with retries and a per-user priority preference.
+- ✅ Web:
+  - AI set-up overview;
+  - per-camera zone drawing on the live picture and a rule editor (schedules, email, priority);
+  - alerts centre (filters, counts, false-alarm rate) and alert detail with snapshot, detections and actions;
+  - notification bell and the email preference in Settings;
+  - Super Admin health shows the AI service.
+- ✅ Tests:
+  - 149 API tests (33 new for AI, alerts and settings ranges);
+  - 20 AI service tests;
+  - `e2e/ai-alerts.cjs` 12/12: a real alert from the AI service in the lab, grouped repeat detection,
+    actions, viewer isolation;
+  - Phase 3 browser test still 11/11.
+- ✅ AI image: built and started (non-root, model checksum verified, registers with the API). Its
+  `apt-get install ffmpeg` layer could not run in the build sandbox, because Debian mirrors are blocked.
+- ✅ CPU: about 15% of one core per camera at 2 fps with YOLOX-Tiny (lab, one camera). Turning off
+  ONNX Runtime thread spinning cut this from about 40%.
+- 🟡 Alert email through a real provider: not tested (needs SMTP credentials).
+- 🟡 Vehicle, loitering and tamper rules end to end: unit tested only, not run in the lab.
+- ⛔ **Accuracy on real CCTV footage: not measured.** Needs 2–4 h of consented footage from the
+  owner (day and night) to label; see `docs/ai-evaluation.md` §5. Until then, no accuracy figures
+  may be published.
+- Change from the original design: no Redis stream for frames. Each camera's newest frame is
+  analysed in-process, and events go over HTTPS with ids and retries (architecture §6).
+
+### Known limitations of Phase 4
+- Small or distant people are often missed (coco128 sanity check, all sizes: 53% recall for Tiny at 0.5).
+  Night/IR has not been evaluated.
+- One AI host. Splitting cameras across several hosts is not built (`AI_MAX_CAMERAS` caps one host).
+- Cameras sending H.264 with B-frames cannot be watched live in browsers. AI still works. The
+  camera doc says how to fix it.
+- The Edge image bundles Debian's GPL build of FFmpeg. Get a legal check before giving Edge devices
+  to customers (`docs/04-dependencies-and-costs.md`).
+- Smoke and fire detection are not offered (no licensed, evaluated model).
 
 ## Phase 5 — SaaS billing ⬜
 - ⬜ Razorpay orders/subscriptions, signature + webhook verification, idempotency, invoices with GST, coupons, upgrades/downgrades, extra cameras, grace/suspension worker, renewal reminders, reconciliation
@@ -64,5 +118,6 @@ See `docs/03-roadmap.md`.
 
 ## How to resume
 1. `pnpm install`, then start Postgres and Redis and create `.env` (see README).
-2. `pnpm migrate && pnpm test` should show 111 passing tests (116 with `MEDIAMTX_BIN` pointing to a MediaMTX binary).
+2. `pnpm migrate && pnpm test` should show 144 passing tests (149 with `MEDIAMTX_BIN` pointing to a MediaMTX binary).
+   `services/ai`: `.venv/bin/python -m pytest` shows 20 passing.
 3. Continue with the first unchecked item of the current phase above.

@@ -20,7 +20,7 @@ worth keeping can then be ported module by module.
 | Auth | Own session auth: Argon2id hashes, opaque session tokens in `HttpOnly; Secure; SameSite=Lax` cookies, stored hashed server-side | No vendor lock-in or per-user fees, and sessions can be revoked instantly (suspend a client and their sessions end). Can be swapped for a managed IdP later. |
 | Video | **MediaMTX** (MIT licence) as RTSP → WebRTC gateway; on-site **Edge agent** for cameras on private networks | Browsers cannot play RTSP. Most CCTV sits behind NAT on `192.168.x.x`, which a cloud server cannot and must not reach (SSRF). |
 | AI | Python **FastAPI + ONNX Runtime**, models with Apache-2.0/MIT licences (YOLOX, RT-DETR) | Runs on CPU or GPU (CUDA/TensorRT execution providers). **Ultralytics YOLOv5/v8/v11 are AGPL-3.0** and must not ship in a closed commercial SaaS without buying an Ultralytics Enterprise licence. |
-| Queue/cache | **Redis** + BullMQ (Node) / Redis Streams (Python) | Rate limiting, background jobs, the AI frame queue. |
+| Queue/cache | **Redis** + BullMQ (Node) | Rate limiting and background jobs (health checks, alert emails). The AI service keeps only each camera's newest frame in memory, so it needs no frame queue (see §6). |
 | Storage | S3-compatible object storage (AWS S3, Cloudflare R2, or MinIO self-hosted) | Snapshots, clips, invoices, report exports. Only short-lived signed URLs reach the browser. |
 | Payments | **Razorpay** Orders + Subscriptions, server-side only, verified webhooks | As specified. |
 
@@ -62,8 +62,8 @@ worth keeping can then be ported module by module.
 | `platform` (Super Admin) | `tenants`, `subscription_plans`, `system_settings` | Client lifecycle, plans, platform metrics |
 | `tenant` (Client Admin) | `branches`, `tenant_users`, `user_roles` | Company profile, branches, users, permissions |
 | `cameras` *(Phase 3)* | `cameras`, `camera_credentials`, `camera_streams`, `camera_health` | CRUD, connection wizard, health, limits |
-| `ai` *(Phase 4)* | `ai_models`, `ai_rules`, `detection_zones`, `ai_events` | Rule config; receives events from `services/ai` |
-| `alerts` *(Phase 4)* | `alerts`, `notifications` | Workflow, dedup/cooldown, delivery |
+| `ai` | `ai_models`, `ai_rules`, `detection_zones`, `ai_events` | Rule config; receives events from `services/ai` |
+| `alerts` | `alerts`, `notifications` | Workflow, dedup/cooldown, delivery |
 | `billing` *(Phase 5)* | `subscriptions`, `payments`, `invoices`, `coupons`, `webhook_events` | Razorpay, invoices with GST, renewals, grace period |
 | `reports` *(Phase 6)* | `usage_records`, read models | PDF/XLSX/CSV exports |
 | `audit` | `audit_logs` | Append-only log of security-relevant actions |
@@ -114,24 +114,56 @@ login needs. The app role never gets general cross-tenant read access.
   status** and **Cloud recording**. Each is shown as available only when that camera and
   plan actually support it.
 
-## 6. AI pipeline *(Phase 4)*
+## 6. AI pipeline *(Phase 4, built; evaluation in `ai-evaluation.md`)*
 
 ```
-MediaMTX (substream) ─▶ sampler (1–2 fps, keyframe-first) ─▶ Redis stream "frames:{cam}"
-     ─▶ inference workers (ONNX Runtime CPU/GPU, batched) ─▶ rule engine (zones, dwell,
-        min duration, cooldown, schedules) ─▶ POST /internal/ai/events (HMAC-signed)
-     ─▶ alerts module: dedup by (camera, rule, open episode) ─▶ notifications
+API ── GET /api/internal/ai/assignments (every 30 s) ──▶ services/ai  (FastAPI, one process per host)
+                                                          │ one CameraWorker per AI-enabled camera:
+MediaMTX  rtsp://ai:<token>@gateway/cam/<id>/sub ──────▶ │  ffmpeg → latest JPEG only (≈2 fps, no backlog)
+ (hook allows user "ai" only for AI-enabled cameras)      │  → YOLOX ONNX (person, vehicle) → IoU tracker
+                                                          │  → tamper analyser (classical CV)
+                                                          │  → rule engine: zones (feet point), ignore zones,
+                                                          │    min hits, min duration, dwell, cooldown, schedule
+                                                          ▼
+                     POST /api/internal/ai/events (Bearer AI_SERVICE_TOKEN, event id, JPEG snapshot)
+                                                          │  in-memory queue, retries with backoff
+API: plan check → idempotent insert (unique client_event_id) → group into the open alert for
+     (camera, rule) unless quiet for alerts.grouping_window_minutes → in-app notifications to everyone
+     who can see the camera → email rows for users whose preference covers the priority
+Worker: "notifications" queue every 15 s sends due emails (SKIP LOCKED, retries 1/5/15/60 min);
+        prunes expired snapshots and old AI events.
 ```
 
-* Model versions are tracked in `ai_models`, and every event records `model_id` and `model_version`.
-* Metrics: per-stage latency, queue depth and dropped frames, exported for Prometheus.
-* Tampering and obstruction are handled with classical CV (frame-difference, blur/variance,
-  histogram), which needs no learned model.
-* Smoke and fire need a dedicated model trained on a licensed dataset. They stay **disabled
-  and marked "experimental"** until evaluated on test footage, with false-positive rates published.
-* Each event stores its confidence. The UI says *"possible person detected (0.82)"* and offers
-  **Verify / Mark false positive**. A detection is never presented as proof of wrongdoing.
+* **Pull, not push, for configuration.** The AI service asks the API what to analyse. Rules are
+  filtered by plan features at that point, so a downgrade takes effect within a sync interval.
+  Turning AI off removes the camera at the next sync, and the gateway hook also stops letting the
+  service read it.
+* **No Redis stream for frames.** This differs from the original design. Each camera keeps only its
+  newest frame, which is analysed by the same process. A slow model therefore drops frames instead of
+  building a backlog, and there is no frame queue to size or lose. Horizontal scaling (later) splits
+  cameras between AI hosts by camera id. It does not share a queue.
+* **Event delivery:** the API's internal endpoints are authenticated with a shared Bearer token,
+  compared in constant time, and only on the private network. They are never proxied by the web app.
+  Every event has a client-generated UUID, so retries cannot duplicate alerts.
+* **Evidence:** a snapshot JPEG with the zone and boxes drawn on is stored in `media_objects`.
+  That table is in PostgreSQL with RLS, like every other table. Snapshots expire after
+  `evidence.default_snapshot_retention_days`, and raw AI events after `ai.event_retention_days`.
+  Alerts are kept.
+* **Models:** each model is registered in `ai_models` (name, version, licence, SHA-256) when the
+  service starts, and every event records `model_id`. Unregistered or non-allow-listed models are
+  refused by both the service and the API.
+* Tampering and obstruction use classical CV with no learned model:
+  * covered: low variance or dark frame;
+  * defocused: edge energy has collapsed;
+  * moved: edge-map correlation with the learned scene;
+  * obstructed: textured cells lost while the rest of the scene still matches.
+* Smoke and fire need a dedicated model trained on a licensed dataset. They are not offered and
+  stay "experimental" on the web site until evaluated on real footage.
+* Each event stores its confidence. Alerts offer **Yes, real event / False alarm**, and the alerts
+  centre shows the false-alarm rate. A detection is never presented as proof of wrongdoing.
 * No facial recognition or biometric matching.
+* Metrics: `/health` (JSON) and `/metrics` (Prometheus text) on the AI service, which is not
+  published to the internet. Frames analysed are metered daily per tenant (`usage_records.ai_frames`).
 
 ## 7. Billing *(Phase 5)*
 
@@ -162,7 +194,9 @@ queries) · secrets only in environment or secret manager.
 * MediaMTX: shard cameras across gateway nodes (`camera_streams.gateway_node`). Live viewing
   is on demand: streams are only pulled to the cloud while someone is watching, or when cloud
   AI is enabled for that camera.
-* AI: stateless inference workers scale on Redis queue depth. GPU and CPU pools are kept separate.
+* AI: about 15% of a CPU core per camera at 2 frames/s with YOLOX-Tiny (lab measurement, one camera;
+  see `ai-evaluation.md`). One AI host serves up to `AI_MAX_CAMERAS`. More hosts will split cameras by
+  id (not built yet; one host is enough at launch). GPU hosts can use the ONNX Runtime CUDA provider.
 * Partition `ai_events`, `alerts` and `camera_health` by month once volume justifies it.
 * **Capacity numbers are design targets only** until the Phase 8 load tests are run.
 
@@ -174,7 +208,7 @@ apps/
   web/        Next.js + Tailwind: public website + application UI
   worker/     background jobs (Phase 3+)
 services/
-  ai/         Python FastAPI inference service (Phase 4)
+  ai/         Python FastAPI inference service (YOLOX ONNX, tracker, rules, tamper analyser)
   gateway/    MediaMTX configuration (Phase 3)
   edge/       on-site edge agent (Phase 3)
 infra/        docker-compose, Postgres init, deployment notes

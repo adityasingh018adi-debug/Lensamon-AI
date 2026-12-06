@@ -31,6 +31,13 @@ const tenantFields = {
 const slugify = (s: string) =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "client";
 
+/** Settings where 0 or a huge value would silently delete data or break grouping. */
+const SETTING_RANGES: Record<string, [number, number]> = {
+  "alerts.grouping_window_minutes": [1, 1440],
+  "ai.event_retention_days": [1, 3650],
+  "evidence.default_snapshot_retention_days": [1, 3650],
+};
+
 export default async function platformRoutes(app: FastifyInstance) {
   const { db, settings, mailer, config } = app.deps;
 
@@ -459,6 +466,8 @@ export default async function platformRoutes(app: FastifyInstance) {
     const a = requireSuperAdmin(req);
     const { key } = z.object({ key: z.string().regex(/^[a-z0-9_.]{2,80}$/) }).parse(req.params);
     const { value } = z.object({ value: z.number().int().min(0).max(100000) }).parse(req.body);
+    const range = SETTING_RANGES[key];
+    if (range && (value < range[0] || value > range[1])) throw badRequest(`This setting must be between ${range[0]} and ${range[1]}`, "out_of_range");
     const out = await db.tx(dbContext(a), async (c) => {
       const r = await c.query("UPDATE system_settings SET value = to_jsonb($2::int), updated_by = $3, updated_at = now() WHERE key = $1 RETURNING key, value", [key, value, a.userId]);
       if (!r.rowCount) throw notFound("Unknown setting");
