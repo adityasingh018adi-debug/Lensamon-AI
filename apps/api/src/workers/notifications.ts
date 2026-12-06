@@ -20,14 +20,15 @@ export async function sendDueEmails(db: Db, mailer: Mailer, log: Logger, batch =
   let sent = 0, failed = 0;
   await db.tx(SYSTEM_CONTEXT, async (c: pg.PoolClient) => {
     const due = (await c.query(`
-      SELECT n.id, n.recipient, n.subject, n.body, n.attempts, u.status AS user_status, u.deleted_at AS user_deleted
+      SELECT n.id, n.user_id, n.recipient, n.subject, n.body, n.attempts, u.status AS user_status, u.deleted_at AS user_deleted
       FROM notifications n LEFT JOIN tenant_users u ON u.id = n.user_id
       WHERE n.channel = 'email' AND n.status IN ('pending', 'failed') AND n.attempts < $1
         AND coalesce(n.next_retry_at, n.created_at) <= now()
       ORDER BY n.created_at LIMIT $2 FOR UPDATE OF n SKIP LOCKED`, [MAX_ATTEMPTS, batch])).rows;
     for (const n of due) {
       const attempts = n.attempts + 1;
-      if (n.user_status !== "active" || n.user_deleted) {
+      // Platform-wide emails (e.g. support tickets to Super Admins) have no tenant user to check.
+      if (n.user_id && (n.user_status !== "active" || n.user_deleted)) {
         await c.query("UPDATE notifications SET status = 'failed', attempts = $2, last_error = 'Recipient no longer active', next_retry_at = NULL WHERE id = $1", [n.id, MAX_ATTEMPTS]);
         failed++;
         continue;

@@ -21,6 +21,8 @@ import mediaHookRoutes from "./routes/media-hook.js";
 import aiRoutes from "./routes/ai.js";
 import aiInternalRoutes from "./routes/ai-internal.js";
 import { billingTenantRoutes, billingPlatformRoutes, razorpayWebhookRoutes } from "./routes/billing.js";
+import { tenantReportRoutes, platformReportRoutes } from "./routes/reports.js";
+import { supportTenantRoutes, supportPlatformRoutes } from "./routes/support.js";
 import { HttpRazorpay, type RazorpayClient } from "./billing/razorpay.js";
 import { DisabledGateway, MediaMtxGateway, type Gateway } from "./media/gateway.js";
 import { probeCamera, type ProbeInput, type ProbeOptions, type ProbeReport } from "./cameras/probe.js";
@@ -143,5 +145,9 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(billingTenantRoutes, { prefix: "/api/tenant/billing" });
   await app.register(billingPlatformRoutes, { prefix: "/api/platform/billing" });
   await app.register(razorpayWebhookRoutes, { prefix: "/api/webhooks" });
+  await app.register(tenantReportRoutes, { prefix: "/api/tenant/reports" });
+  await app.register(platformReportRoutes, { prefix: "/api/platform/reports" });
+  await app.register(supportTenantRoutes, { prefix: "/api/tenant/support" });
+  await app.register(supportPlatformRoutes, { prefix: "/api/platform/support" });
   return app;
 }

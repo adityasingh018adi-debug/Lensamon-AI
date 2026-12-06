@@ -30,30 +30,31 @@ export function ChartEmpty({ children }: { children: ReactNode }) {
 }
 
 /** Single-series vertical bars (e.g. events per day). */
-export function BarChart({ data, unit, empty, height = 176 }: { data: Point[]; unit: string; empty: ReactNode; height?: number }) {
+export function BarChart({ data, unit, empty, height = 176, label }: { data: Point[]; unit: string; empty: ReactNode; height?: number; label?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const total = data.reduce((s, d) => s + d.value, 0);
   if (!data.length || total === 0) return <ChartEmpty>{empty}</ChartEmpty>;
   const W = 600, H = height, padL = 32, padB = 22, padT = 8;
   const max = niceMax(Math.max(...data.map((d) => d.value)));
   const step = (W - padL) / data.length;
-  const bw = Math.max(4, Math.min(28, step - 2));
+  // 2px surface gap between bars while there is room; very long ranges get hairline gaps.
+  const bw = Math.max(1, Math.min(28, step - (step > 6 ? 2 : step > 2 ? 1 : 0.4)));
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
   const ticks = [0, max / 2, max];
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Bar chart of ${unit}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={label ?? `Bar chart of ${unit}`}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={padL} x2={W} y1={y(t)} y2={y(t)} stroke="var(--color-ink-700)" strokeWidth={1} strokeDasharray={t === 0 ? undefined : "2 4"} />
-            <text x={padL - 6} y={y(t) + 3} textAnchor="end" className="fill-ink-400 text-[10px]">{Number.isInteger(t) ? t : t.toFixed(1)}</text>
+            <text x={padL - 6} y={y(t) + 3} textAnchor="end" className="fill-ink-400 text-[10px]">{Number.isInteger(t) ? t.toLocaleString("en-IN") : t.toFixed(1)}</text>
           </g>
         ))}
         {data.map((d, i) => {
           const x = padL + i * step + (step - bw) / 2;
           const top = y(d.value);
           const h = H - padB - top;
-          const r = Math.min(4, h / 2, bw / 2);
+          const r = bw >= 6 ? Math.min(4, h / 2, bw / 2) : 0;
           return (
             <g key={d.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <rect x={padL + i * step} y={padT} width={step} height={H - padT - padB} fill="transparent" />
@@ -61,8 +62,8 @@ export function BarChart({ data, unit, empty, height = 176 }: { data: Point[]; u
                 <path d={`M${x},${H - padB} V${top + r} q0,-${r} ${r},-${r} h${bw - 2 * r} q${r},0 ${r},${r} V${H - padB} Z`}
                   fill="var(--color-series-1)" opacity={hover === null || hover === i ? 1 : 0.45} />
               )}
-              {(i === 0 || i === data.length - 1 || i % Math.ceil(data.length / 7) === 0) && (
-                <text x={x + bw / 2} y={H - 6} textAnchor="middle" className="fill-ink-400 text-[10px]">{d.label}</text>
+              {(i === 0 || i === data.length - 1 || i % Math.ceil(data.length / 7) === 0) && (i === data.length - 1 || data.length - 1 - i >= Math.ceil(data.length / 7) / 2) && (
+                <text x={i === 0 ? Math.max(padL, x) : i === data.length - 1 ? Math.min(W, x + bw) : x + bw / 2} y={H - 6} textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"} className="fill-ink-400 text-[10px]">{d.label}</text>
               )}
             </g>
           );
@@ -70,7 +71,7 @@ export function BarChart({ data, unit, empty, height = 176 }: { data: Point[]; u
       </svg>
       {hover !== null && data[hover] && (
         <Tooltip x={`${((padL + hover * step + step / 2) / W) * 100}%`} y={0}>
-          <span className="text-ink-300">{data[hover]!.hint ?? data[hover]!.label}</span> · <b className="tabular-nums">{data[hover]!.value}</b> {unit}
+          <b className="tabular-nums">{data[hover]!.value.toLocaleString("en-IN")}</b> {unit} <span className="text-ink-300">· {data[hover]!.hint ?? data[hover]!.label}</span>
         </Tooltip>
       )}
     </div>
@@ -131,35 +132,50 @@ export function StatusStack({ rows, empty }: { rows: { name: string; cameras: nu
   );
 }
 
-/** Single-series line on a 0–100 scale (e.g. uptime %). */
-export function PercentLine({ data, empty }: { data: Point[]; empty: ReactNode }) {
+/** Single-series line on a 0–100 scale (e.g. uptime %). A null value is a day with no data: the line breaks there. */
+export function PercentLine({ data, empty, label = "Uptime percentage line chart" }: { data: { label: string; value: number | null; hint?: string }[]; empty: ReactNode; label?: string }) {
   const [hover, setHover] = useState<number | null>(null);
-  if (data.length < 2) return <ChartEmpty>{empty}</ChartEmpty>;
+  if (data.filter((d) => d.value !== null).length < 1 || data.length < 2) return <ChartEmpty>{empty}</ChartEmpty>;
   const W = 600, H = 176, padL = 32, padB = 22, padT = 8;
   const x = (i: number) => padL + ((W - padL - 8) * i) / (data.length - 1);
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / 100);
-  const path = data.map((d, i) => `${i ? "L" : "M"}${x(i)},${y(d.value)}`).join(" ");
+  let path = "", pen = false;
+  data.forEach((d, i) => {
+    if (d.value === null) { pen = false; return; }
+    path += `${pen ? "L" : "M"}${x(i)},${y(d.value)} `;
+    pen = true;
+  });
+  const every = Math.ceil(data.length / 7);
+  const showDots = data.length <= 45;
+  const slot = (W - padL - 8) / (data.length - 1);
+  const h = hover !== null ? data[hover] : null;
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Uptime percentage line chart">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={label}>
         {[0, 50, 100].map((t) => (
           <g key={t}>
             <line x1={padL} x2={W} y1={y(t)} y2={y(t)} stroke="var(--color-ink-700)" strokeDasharray={t ? "2 4" : undefined} />
             <text x={padL - 6} y={y(t) + 3} textAnchor="end" className="fill-ink-400 text-[10px]">{t}%</text>
           </g>
         ))}
-        <path d={path} fill="none" stroke="var(--color-series-1)" strokeWidth={2} strokeLinejoin="round" />
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={padT} y2={H - padB} stroke="var(--color-ink-400)" strokeWidth={1} />}
+        <path d={path} fill="none" stroke="var(--color-series-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {data.map((d, i) => (
           <g key={d.label} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-            <rect x={x(i) - 14} y={padT} width={28} height={H - padT - padB} fill="transparent" />
-            <circle cx={x(i)} cy={y(d.value)} r={hover === i ? 5 : 4} fill="var(--color-series-1)" stroke="var(--color-ink-800)" strokeWidth={2} />
-            <text x={x(i)} y={H - 6} textAnchor="middle" className="fill-ink-400 text-[10px]">{d.label}</text>
+            <rect x={x(i) - Math.max(slot, 8) / 2} y={padT} width={Math.max(slot, 8)} height={H - padT - padB} fill="transparent" />
+            {d.value !== null && (showDots || hover === i || (i > 0 && data[i - 1]!.value === null && (data[i + 1]?.value ?? null) === null)) && (
+              <circle cx={x(i)} cy={y(d.value)} r={hover === i ? 5 : 4} fill="var(--color-series-1)" stroke="var(--color-ink-800)" strokeWidth={2} />
+            )}
+            {(i === 0 || i === data.length - 1 || i % every === 0) && (i === data.length - 1 || data.length - 1 - i >= every / 2) && (
+              <text x={x(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"} className="fill-ink-400 text-[10px]">{d.label}</text>
+            )}
           </g>
         ))}
       </svg>
-      {hover !== null && data[hover] && (
-        <Tooltip x={`${(x(hover) / W) * 100}%`} y={y(data[hover]!.value) * 0.85}>
-          {data[hover]!.hint ?? data[hover]!.label} · <b className="tabular-nums">{data[hover]!.value}%</b>
+      {h && (
+        <Tooltip x={`${(x(hover!) / W) * 100}%`} y={h.value === null ? padT + 20 : y(h.value) * 0.85}>
+          {h.value === null ? <span className="text-ink-300">{h.hint ?? h.label} · no health checks</span>
+            : <><b className="tabular-nums">{h.value}%</b> <span className="text-ink-300">· {h.hint ?? h.label}</span></>}
         </Tooltip>
       )}
     </div>

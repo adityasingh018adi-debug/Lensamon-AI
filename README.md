@@ -6,22 +6,24 @@ Multi-tenant AI camera monitoring SaaS. Each subscribing company gets its own se
 for cameras, AI alerts, reports and billing. The platform owner manages clients, plans and
 revenue from a Super Admin console.
 
-> **Status: Phase 4 of 8 (AI engine) complete and lab-tested.** Built so far:
+> **Status: Phase 6 of 8 (reporting) complete and lab-tested.** Built so far:
 > - commercial foundation;
 > - cameras, live video and the Edge agent;
-> - AI detection with rules, alerts and notifications.
+> - AI detection with rules, alerts and notifications;
+> - SaaS billing with Razorpay and GST invoices (tested against a local Razorpay stand-in);
+> - reports with charts, PDF/Excel/CSV exports, branch and camera history, usage rollups and support tickets.
 >
-> Online payments (Phase 5), reports (Phase 6) and production hardening are **not built yet**.
+> Security hardening (Phase 7) and production deployment (Phase 8) are **not done yet**.
 > AI accuracy on real CCTV footage **has not been measured yet**; see
-> [`docs/ai-evaluation.md`](docs/ai-evaluation.md). [`PROGRESS.md`](PROGRESS.md) says exactly
-> what works and what doesn't.
+> [`docs/ai-evaluation.md`](docs/ai-evaluation.md). Real Razorpay keys have not been used yet.
+> [`PROGRESS.md`](PROGRESS.md) says exactly what works and what doesn't.
 
 ## What's in the box
 
 | Path | What |
 |---|---|
 | `apps/api` | Node.js 22 + Fastify + TypeScript API, PostgreSQL migrations with row-level security, tests |
-| `apps/web` | Next.js 16 + React 19 + Tailwind 4: public website, Super Admin console, client app (cameras, live view, AI set-up, alerts) |
+| `apps/web` | Next.js 16 + React 19 + Tailwind 4: public website, Super Admin console, client app (cameras, live view, AI set-up, alerts, billing, reports, support) |
 | `apps/edge` | Lensmon Edge agent: relays on-site cameras to the gateway |
 | `services/ai` | Python AI service: FastAPI + ONNX Runtime, YOLOX (Apache-2.0), tracker, rule engine, tamper analyser |
 | `infra/` | Postgres role bootstrap, MediaMTX gateway config, camera lab simulator |

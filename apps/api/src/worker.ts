@@ -1,6 +1,6 @@
 /**
  * Background worker (BullMQ on Redis): camera health checks, media gateway reconciliation,
- * alert email delivery, AI data retention and billing (grace/suspension, reminders, Razorpay reconciliation).
+ * alert email delivery, AI data retention, report rollups and billing (grace/suspension, reminders, Razorpay reconciliation).
  * Run one or more instances next to the API:  pnpm --filter @lensmon/api worker
  * Checks are queued per camera, so adding worker instances scales checks horizontally.
  */
@@ -15,9 +15,10 @@ import { checkCameraEndpoint } from "./security/ssrf.js";
 import { createMailer } from "./lib/mailer.js";
 import { SettingsStore } from "./lib/settings.js";
 import { pruneAiData, sendDueEmails } from "./workers/notifications.js";
+import { backfillDays, backfillMissing, runRollup } from "./workers/rollup.js";
 import { queueReminders, reconcileOrders, runLifecycle } from "./workers/billing.js";
 import { HttpRazorpay } from "./billing/razorpay.js";
-import { checkCamera, dueDirectCameras, markSilentEdgeCameras, pruneHealth, reconcileGateway, type HealthDeps } from "./workers/health.js";
+import { checkCamera, dueDirectCameras, HEALTH_RETENTION_DAYS, markSilentEdgeCameras, pruneHealth, reconcileGateway, type HealthDeps } from "./workers/health.js";
 
 const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL, name: "lensmon-worker" });
@@ -105,6 +106,23 @@ const bworker = new Worker(BQUEUE, async (job) => {
 }, { connection, concurrency: 1 });
 bworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "billing job failed"));
 
+// Report rollups (every 10 minutes); fills missing past days once at start.
+const RQUEUE = "reports";
+const rqueue = new Queue(RQUEUE, { connection });
+let backfilled = false;
+const rworker = new Worker(RQUEUE, async (job) => {
+  if (job.name !== "rollup") return;
+  if (!backfilled) {
+    const s = await settings.get();
+    const rows = await backfillMissing(deps.db, backfillDays(s["ai.event_retention_days"], HEALTH_RETENTION_DAYS));
+    backfilled = true;
+    if (rows) log.info({ rows }, "report rollup backfill");
+  }
+  await runRollup(deps.db);
+}, { connection, concurrency: 1 });
+rworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "report rollup failed"));
+
+await rqueue.upsertJobScheduler("rollup", { every: 600_000 }, { name: "rollup", opts: { removeOnComplete: 20, removeOnFail: 20 } });
 await nqueue.upsertJobScheduler("deliver-notifications", { every: 15_000 }, { name: "deliver", opts: { removeOnComplete: 50, removeOnFail: 50 } });
 await bqueue.upsertJobScheduler("billing", { every: 60_000 }, { name: "billing", opts: { removeOnComplete: 50, removeOnFail: 50 } });
 await queue.upsertJobScheduler("health-sweep", { every: 60_000 }, { name: "sweep", opts: { removeOnComplete: 100, removeOnFail: 100 } });
@@ -116,6 +134,8 @@ const shutdown = async () => {
   await nworker.close();
   await bworker.close();
   await bqueue.close();
+  await rworker.close();
+  await rqueue.close();
   await queue.close();
   await nqueue.close();
   await deps.db.close();

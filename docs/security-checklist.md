@@ -84,6 +84,17 @@
 - ✅ New billing tables: tenants read only their own orders; profile, invoice counter, coupons, redemptions and reminders are platform-only (RLS, migration 0010)
 - 🟡 Tested against a local Razorpay stand-in only; repeat the checks with real test keys (`docs/billing.md` §7)
 
+## Reports and support (Phase 6)
+- [x] Reports take the tenant from the session; RLS scopes every query; viewers limited to granted cameras in figures, charts, tables and exports
+- [x] Out-of-scope or foreign branch/camera ids answer 404 (tested), never an empty report
+- [x] Company-wide usage hidden from users without `billing.manage`
+- [x] CSV cells that would run as spreadsheet formulas are prefixed with `'` (tested)
+- [x] Exports: `no-store`, rate limited (20/min per IP), audited with dataset, format, period, filters and row count
+- [x] Rollup tables are read-only to clients (RLS); only the platform-context worker writes them
+- [x] Support: internal notes hidden from clients by RLS; client contexts cannot add staff/internal messages, assign tickets or change priority (trigger); clients never delete tickets or messages
+- [x] Staff names are not shown to clients; ticket creation rate limited; 50 open tickets per company
+- [ ] Attachments are not built. If added, scan uploads and serve them with `Content-Disposition: attachment`
+
 ## Operations
 - ⬜ HTTPS everywhere with HSTS (reverse proxy / platform, Phase 8)
 - ⬜ Automated backups + restore drill (see operations/backup-recovery.md)

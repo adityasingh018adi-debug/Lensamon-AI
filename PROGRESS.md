@@ -1,6 +1,6 @@
 # Lensmon AI — Progress Checklist
 
-Last updated: 2026-12-06 · Current phase: **5 complete (tested against a local Razorpay stand-in; real Razorpay keys and GST details needed from owner) → next: Phase 6 (reporting)**
+Last updated: 2026-12-06 · Current phase: **6 complete (lab-tested) → next: Phase 7 (security hardening)**. Phase 5 still needs the owner's real Razorpay keys and GST details
 
 Legend: ✅ done and tested · 🟡 built, not fully tested · ⬜ not started · ⛔ blocked on owner input
 
@@ -158,11 +158,50 @@ Details: `docs/billing.md`.
 - A limited coupon can go one use over its limit if two clients pay at the same moment.
 - Self-service sign-up with immediate payment is not built.
 
-## Phase 6 — Reporting ⬜ · Phase 7 — Security hardening ⬜ · Phase 8 — Production deployment ⬜
+## Phase 6 — Reporting ✅ (lab-tested)
+Details: `docs/reports.md`.
+- ✅ Usage rollups (worker, every 10 min):
+  - per-camera daily stats (health checks by result, outages, AI events);
+  - per-company usage (cameras connected, AI events, notifications sent, evidence storage);
+  - past days are filled once and never overwritten from partly-pruned raw data.
+- ✅ Client reports:
+  - period, branch and camera filters;
+  - key figures, charts (alerts, uptime, AI events per day; alerts by type) with hover details and a table view;
+  - branch and camera tables;
+  - branch history and camera history (with status changes).
+- ✅ Permissions: tenant from the session plus RLS. Viewers see only granted cameras, everywhere
+  including exports. Out-of-scope ids answer 404. Usage is shown only with the billing permission.
+- ✅ Exports:
+  - summary, alert log and camera uptime as PDF (pdfkit), XLSX (own writer on fflate) and CSV;
+  - CSV formula injection neutralised;
+  - rate limited and audited.
+- ✅ Platform report: money received net of refunds, clients, support response times and per-client
+  usage, with exports.
+- ✅ Support tickets:
+  - client open, reply and close;
+  - Super Admin queue, replies, internal notes, assignment, priority and status;
+  - emails through the queue;
+  - internal notes and staff-only fields enforced in the database.
+- ✅ Tests:
+  - 214 API tests, 34 of them new (21 reports, 13 support);
+  - `e2e/reports.cjs` 11/11 in the browser.
+- 🟡 Report screenshots use synthetic, clearly labelled demo history (`apps/api/test/lab-history.ts`);
+  there is no real multi-week camera data in the lab.
+- 🟡 Support and report emails through a real provider: not tested (needs SMTP).
+
+### Known limitations of Phase 6
+- PDF uses a Latin-only font: names in other scripts show as "?" in PDFs (CSV/XLSX keep them).
+- No scheduled or emailed reports; no custom report builder.
+- Support: no attachments, SLA timers, canned replies or reply-by-email.
+- Stream minutes are not measured.
+- Branch figures follow a camera's current branch.
+- Uptime is sample-based: the share of health checks that found the camera online.
+
+## Phase 7 — Security hardening ⬜ · Phase 8 — Production deployment ⬜
 See `docs/03-roadmap.md`.
 
 ## How to resume
 1. `pnpm install`, then start Postgres and Redis and create `.env` (see README).
-2. `pnpm migrate && pnpm test` should show 180 passing tests (185 with `MEDIAMTX_BIN` pointing to a MediaMTX binary).
+2. `pnpm migrate && pnpm test` should show 214 passing tests (219 with `MEDIAMTX_BIN` pointing to a MediaMTX binary).
    `services/ai`: `.venv/bin/python -m pytest` shows 20 passing.
 3. Continue with the first unchecked item of the current phase above.

@@ -53,6 +53,17 @@ the request.
 | GET | `/demo-requests` · PATCH `/demo-requests/:id` `{status}` | |
 | GET | `/payments` | All payment attempts (Razorpay incl. failed, and manual) with invoice links |
 
+### Reports and support (`/platform/reports`, `/platform/support`, role `super_admin`)
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/reports/summary?from&to` | Revenue (net of refunds), clients, support figures, per-client usage table |
+| GET | `/reports/export?format=pdf\|xlsx\|csv&from&to` | Platform report file; audited |
+| GET | `/support/staff` | Active Super Admins (assignees) |
+| GET | `/support/tickets?status&assigned=any\|me\|unassigned&tenantId&q&page` | Queue (waiting on staff first, then priority) and counts |
+| GET | `/support/tickets/:id` | Ticket, client and plan, all messages including internal notes |
+| POST | `/support/tickets/:id/messages` | `{body, internal?, status?: open\|pending\|resolved}`; replies email the client; notes do not change status |
+| PATCH | `/support/tickets/:id` | `{status?, priority?, assignedTo?: Super Admin id or null}` |
+
 ### Billing (`/platform/billing`, role `super_admin`; see `docs/billing.md`)
 | Method | Path | Purpose |
 |---|---|---|
@@ -87,6 +98,24 @@ the request.
 | POST | `/cancel` | `{cancelAtPeriodEnd}` |
 | PATCH | `/details` | `{legalName, gstin, addressLine, city, state, pincode}` |
 | GET | `/invoices/:id` | Invoice (with seller/buyer copies) and its payments |
+
+### Reports (`/tenant/reports`, permission `reports.view`; see `docs/reports.md`)
+Query on every call: `from`, `to` (YYYY-MM-DD, India days, at most 366, default last 30), optional `branchId`, `cameraId`. Viewers are limited to granted cameras; an out-of-scope branch or camera is 404.
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/filters` | Branches and cameras in the caller's scope, `today` (India) |
+| GET | `/summary` | `{range, scope, totals, daily[], byType[], byBranch[], cameras[], usage (billing.manage only, else null), rollupUpdatedAt}` |
+| GET | `/cameras/:id/timeline` | Camera details (no connection details) and status episodes from raw health checks (30 days) |
+| GET | `/export?dataset=summary\|alerts\|cameras&format=pdf\|xlsx\|csv` | File download; 20/min per IP; audited |
+
+### Support (`/tenant/support`, permission `support.manage`)
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/tickets?status=active\|open\|pending\|resolved\|closed\|all&page` | Tickets and counts |
+| POST | `/tickets` | `{subject, category, priority, body}` → 201 `{ticket}`; emails Super Admins |
+| GET | `/tickets/:id` | Ticket and messages (internal notes never included; staff shown as "Lensmon AI support") |
+| POST | `/tickets/:id/messages` | `{body}`; reopens a resolved ticket; 409 when closed |
+| POST | `/tickets/:id/close` | Close |
 
 ## Webhooks (`/webhooks`, no session)
 | Method | Path | Purpose |

@@ -18,9 +18,11 @@ pnpm test
 | `health-worker.test.ts` | Status rules (unstable → offline, auth failed, error, flapping), silent Edge devices, gateway reconciliation, pruning |
 | `ai.test.ts` | AI on/off rules (service installed, plan, subscription), zone and rule validation, plan-gated rule types and email, viewer restrictions, internal API token, model licence allow-list, assignments (AI on, active tenant, plan), status and frame metering, gateway read access for the AI user, alert creation and notifications, **duplicate suppression** (retried event ids), **grouping** within the window and a new alert after a quiet period, refused events (disabled rule, suspended tenant), alert emails (send, retry with backoff, per-user preference), alert visibility per camera grant, cross-tenant isolation of alerts and snapshots (API and RLS), alert workflow (acknowledge, resolve, false alarm, reopen), notifications read state, snapshot retention, rule deletion keeping alerts |
 | `billing.test.ts` | GST split and place of supply, invoice numbers per financial year, honest "not set up" states, seller profile validation, server-side Razorpay orders (local HTTP stand-in, real HMAC signatures), checkout idempotency, forged Checkout signature, amount mismatch, capturing authorized payments, invoice contents, repeat confirmation, webhook-only activation, duplicate and forged webhooks, failed payments, tenant isolation, upgrade credit, scheduled downgrade, camera-count check, coupons, reconciliation, order expiry, past due → suspended, reminder emails once per period, scheduled change at period end, cancellation, manual payments, refunds, RLS write lock |
+| `reports.test.ts` | Rollup maths (uptime checks, outages, AI events, usage), backfill never overwriting a finished day, RLS write lock on rollup tables, admin vs viewer scope, out-of-scope branch/camera 404s, cross-tenant isolation, branch and camera filters, status timeline, period validation, CSV (BOM, formula neutralising), XLSX (sheets, numeric cells), PDF (text extracted from the file), viewer exports, export audit, platform report and exports |
+| `support.test.ts` | Ticket creation and Super Admin email (delivered by the worker), validation, viewer permission, cross-tenant 404s, role separation, internal notes hidden (API and database), staff reply → waiting on client and client email, client reply → reopened and assignee email, assignment limited to Super Admins, database guards on staff-only fields, resolve email, close, audit |
 | `security-units.test.ts` | Credential vault (round trip, AAD binding, tamper detection, key rotation), SSRF guard (private/reserved ranges, DNS tricks, ports), Argon2id + policy, billing period maths |
 
-Latest result: **180 passing, 5 skipped** without `MEDIAMTX_BIN` (185 with it). Phase 5 added 36 billing tests.
+Latest result: **214 passing, 5 skipped** without `MEDIAMTX_BIN` (219 with it). Phase 5 added 36 billing tests; Phase 6 added 34 (21 reports, 13 support).
 
 ## AI service tests (`services/ai/tests`, pytest)
 ```bash
@@ -110,6 +112,27 @@ Result on 2026-12-06: **11/11 passed**. The run covers:
 
 Screenshots: `docs/screenshots/phase5/`.
 
+## Reports and support browser test (`e2e/reports.cjs`, Playwright)
+Runs against the lab stack (API, worker, web). The report screenshots use **synthetic demo history**
+loaded by `apps/api/test/lab-history.ts` (DEMO_MODE only; every camera and alert it creates says
+"demo history").
+
+```bash
+cd apps/api && DEMO_MODE=true npx tsx --env-file=../../.env test/lab-history.ts
+E2E_DEMO_PASSWORD=… E2E_OWNER_EMAIL=… E2E_OWNER_PASSWORD=… node e2e/reports.cjs
+```
+Result on 2026-12-06: **11/11 passed**. The run covers:
+- reports with key figures, charts, hover breakdown and table view;
+- PDF, Excel and CSV downloads, checked for content;
+- camera history (status changes) and branch history;
+- a viewer limited to the camera granted to them, with another camera's history and export refused;
+- a support ticket from the client, then the Super Admin's internal note, assignment, reply and resolution;
+- the client seeing the reply but not the note;
+- the platform report with an Excel export;
+- the phone layout (no sideways scrolling).
+
+Screenshots: `docs/screenshots/phase6/`.
+
 ## Manual test checklist (before each release)
 - [ ] Sign in/out as each role; session expires after idle timeout
 - [ ] Password reset email arrives (real provider) and link works once
@@ -121,6 +144,8 @@ Screenshots: `docs/screenshots/phase5/`.
 - [ ] Invoice format, SAC code and GST rate confirmed by an accountant
 - [ ] Alert email arrives from the real provider, with a working link to the alert
 - [ ] An AI rule on a real camera fires at night (IR) and on a busy day; false alarms marked in the app
+- [ ] Open a PDF, XLSX and CSV export in Adobe Reader, Excel and Google Sheets; numbers and dates read correctly
+- [ ] Support ticket emails arrive from the real provider (Super Admin and client)
 
 ## Not yet tested
 - Real cameras and NVRs from each vendor (blocked on owner hardware).
@@ -128,6 +153,10 @@ Screenshots: `docs/screenshots/phase5/`.
 - Alert email through a real provider.
 - Payments against real Razorpay (test or live). Only the local stand-in has been used; needs the owner's keys.
 - Billing reminder emails through a real provider.
+- Support ticket emails through a real provider.
+- Exports opened in desktop Excel / Adobe Reader (the files were checked by parsing them, and the
+  XLSX with openpyxl).
+- Reports over months of real data (performance of the 366-day range at scale).
 - AI accuracy on real CCTV footage (blocked on owner footage; see `docs/ai-evaluation.md` §5).
 - The vehicle, loitering and tamper rules end to end in the lab (unit tested only).
 - The AI image's ffmpeg layer: Debian mirrors are blocked in the build sandbox. The rest of the AI

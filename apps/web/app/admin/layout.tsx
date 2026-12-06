@@ -1,5 +1,5 @@
 "use client";
-import { Activity, Building2, CreditCard, Inbox, Receipt, LayoutDashboard, LifeBuoy, ScrollText, Settings, Tags } from "lucide-react";
+import { Activity, Building2, ChartColumn, CreditCard, Inbox, Receipt, LayoutDashboard, LifeBuoy, ScrollText, Settings, Tags } from "lucide-react";
 import { AppShell, type NavItem } from "@/components/AppShell";
 import { SessionProvider } from "@/lib/session";
 
@@ -9,10 +9,12 @@ const nav: NavItem[] = [
   { href: "/admin/plans", label: "Plans & pricing", icon: Tags },
   { href: "/admin/billing", label: "Billing", icon: Receipt },
   { href: "/admin/payments", label: "Payments", icon: CreditCard },
+  { href: "/admin/reports", label: "Reports", icon: ChartColumn },
+  { href: "/admin/support", label: "Support tickets", icon: LifeBuoy },
   { href: "/admin/requests", label: "Demo requests", icon: Inbox },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText },
   { href: "/admin/settings", label: "Platform settings", icon: Settings },
-  { href: "/admin/support", label: "Support tickets", icon: LifeBuoy, soon: "Phase 6" },
+
   { href: "/admin/resources", label: "Resource usage", icon: Activity, soon: "Phase 8" },
 ];
 

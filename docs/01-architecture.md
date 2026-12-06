@@ -65,9 +65,9 @@ worth keeping can then be ported module by module.
 | `ai` | `ai_models`, `ai_rules`, `detection_zones`, `ai_events` | Rule config; receives events from `services/ai` |
 | `alerts` | `alerts`, `notifications` | Workflow, dedup/cooldown, delivery |
 | `billing` (`src/billing`, `routes/billing.ts`, `workers/billing.ts`) | `subscriptions`, `billing_orders`, `payments`, `invoices`, `invoice_series`, `coupons`, `coupon_redemptions`, `billing_profile`, `billing_reminders`, `webhook_events` | Razorpay, GST invoices, upgrades, renewals, grace period, reminders, reconciliation |
-| `reports` *(Phase 6)* | `usage_records`, read models | PDF/XLSX/CSV exports |
+| `reports` *(Phase 6, built)* | `camera_daily_stats`, `usage_records` (rollup job every 10 min) | Summaries, branch/camera history, PDF/XLSX/CSV exports (`docs/reports.md`) |
 | `audit` | `audit_logs` | Append-only log of security-relevant actions |
-| `support` *(Phase 6)* | `support_tickets` | Tickets between clients and platform |
+| `support` *(Phase 6, built)* | `support_tickets`, `support_ticket_messages` | Tickets between clients and platform, internal notes, emails |
 
 ## 4. Tenant isolation — how it actually works
 

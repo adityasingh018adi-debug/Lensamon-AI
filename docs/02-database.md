@@ -50,9 +50,10 @@ The source of truth is the SQL in `apps/api/migrations/`. This document explains
 | 18f | `billing_reminders` | — (platform) | One row per reminder email kind and period | ✅ Phase 5 |
 | 19 | `notifications` | ✅ | In-app and email; delivery status, attempts, next retry | ✅ Phase 4 |
 | 20 | `audit_logs` | ✅ (NULL for platform actions) | Actor, action, target, IP, metadata. Append-only (no UPDATE/DELETE grant) | ✅ Phase 2 |
-| 21 | `support_tickets` | ✅ | Ticket and messages | ✅ schema |
+| 21 | `support_tickets` · `support_ticket_messages` | ✅ | Tickets (number, category, priority, status, assignee, first-response and resolution times) and messages (client, staff or internal note). Internal notes hidden from clients by RLS; a trigger stops client contexts changing staff-only fields | ✅ Phase 6 (migration 0011) |
 | 22 | `system_settings` | — (platform) | Key/value platform config (trial days, grace days, retention) | ✅ Phase 2 |
-| 23 | `usage_records` | ✅ | Daily rollups: cameras, AI frames, storage bytes, stream minutes | ✅ schema; `ai_frames` written from Phase 4 |
+| 23 | `usage_records` | ✅ (read) | Daily per-company usage: cameras connected, AI frames, AI events, notifications sent, evidence storage. Written by the rollup job (platform context); clients may only add `ai_frames` (AI ingest). `stream_minutes` not measured | ✅ Phase 6 |
+| 23a | `camera_daily_stats` | ✅ (read) | Daily per-camera read model for reports: health checks by result, outages, AI events. Keeps history after raw checks and events are pruned | ✅ Phase 6 (migration 0011) |
 
 "✅ schema" means the table, constraints, indexes and RLS policy exist and are tested for
 isolation, but the feature logic arrives in the phase named.

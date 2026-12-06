@@ -149,6 +149,26 @@ The **bell** at the top shows new alerts for cameras you can see. Opening an ale
 - **Online payment not set up.** If the page says so, contact Lensmon AI; they can record a bank
   transfer for you.
 
-## Coming in later phases
-Reports and support tickets (Phase 6). These appear greyed
-out in the menu with their phase until they are available.
+## Reports
+- **Opening.** Menu → **Reports**. Choose a period (up to 12 months, or custom dates), and
+  optionally a branch or camera.
+- **What it shows.**
+  - Key figures: alerts, camera uptime, outages, AI events, how fast alerts are acknowledged, and
+    false alarms.
+  - Charts per day. Hover a bar for details, or press **Show table** for the numbers.
+- **Viewers** see only the cameras shared with them.
+- **Usage.** Company-wide usage is shown to Client Admins (and viewers with the billing permission).
+- **Uptime** is the share of health checks that found a camera online. An **outage** is a camera
+  going offline. Health and AI figures are updated every 10 minutes; alerts are always current.
+- **History.** Click a branch or camera name for its history. A camera's history also lists its
+  status changes for the last 30 days.
+- **Download** the summary, the alert log or camera uptime as **PDF**, **Excel** or **CSV**.
+  Times are India time. In the PDF, names written in non-Latin scripts show as "?"; Excel and CSV
+  keep them.
+
+## Support (Client Admin, or viewers given "Support")
+- **New ticket.** Menu → **Support** → **New ticket**. Pick a category and priority, and describe
+  the problem (camera, branch, when it started). Never send camera passwords.
+- **Replies.** Lensmon AI replies by email and on the ticket. "Waiting for your reply" means they
+  need something from you. Replying to a resolved ticket reopens it. **Close ticket** when done; a
+  closed ticket cannot be reopened, so open a new one instead.

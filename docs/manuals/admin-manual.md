@@ -79,5 +79,24 @@ Removing a feature stops those rules within a minute. The rules are kept, marked
 - **Grace period and reminders.** Platform settings → `billing.grace_period_days`,
   `billing.renewal_reminder_days`, `billing.checkout_expiry_hours`.
 
+## Reports (see `docs/reports.md`)
+**Reports** shows, for a period:
+- money received (net of refunds) and failed payments;
+- clients and their subscription state;
+- support response times;
+- a per-client table of cameras, AI usage, alerts, emails, storage, money received and open tickets.
+
+Download it as PDF, Excel or CSV. Amounts include GST; use invoices, not this report, for accounts.
+
+## Support tickets
+- **Queue.** Tickets waiting on Lensmon AI are listed first, then by priority. Filter by status,
+  assignee, or search by subject, client or `#number`.
+- **On a ticket:**
+  - **Reply to client** (emailed), then wait on the client, mark resolved, or keep open;
+  - **Internal note** (never shown to the client);
+  - set the assignee, priority and status.
+- **Emails.** New tickets and client replies are emailed to the assignee, or to every Super Admin
+  when nobody is assigned.
+
 ## Audit log
 Every sign-in and administrative action, with actor, client and IP. Entries cannot be edited or deleted.
