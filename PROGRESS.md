@@ -1,6 +1,6 @@
 # Lensmon AI — Progress Checklist
 
-Last updated: 2026-12-06 · Current phase: **4 complete (lab-verified; field accuracy blocked on owner footage) → next: Phase 5 (SaaS billing)**
+Last updated: 2026-12-06 · Current phase: **5 complete (tested against a local Razorpay stand-in; real Razorpay keys and GST details needed from owner) → next: Phase 6 (reporting)**
 
 Legend: ✅ done and tested · 🟡 built, not fully tested · ⬜ not started · ⛔ blocked on owner input
 
@@ -22,9 +22,8 @@ Legend: ✅ done and tested · 🟡 built, not fully tested · ⬜ not started �
 - ✅ Docker images: the API and web images were built and started on 2026-12-06. The API passed health and migrations and ran as a non-root user; the web image proxies `/api` and refuses `/api/internal`. A root `.dockerignore` keeps `.env` and host build output out of images. The Edge image is not built (needs Debian mirrors, blocked in the build sandbox)
 
 ### Known limitations of Phase 2
-- Self-service sign-up creates a *trial request*; the Super Admin creates the account. This is deliberate until Phase 5 payments exist.
-- Subscription expiry is computed when read (`effective_status`). The automatic grace period, suspension and reminder emails need the Phase 5 worker.
-- Client-side plan changes and online payment are not available yet; the UI says so.
+- Self-service sign-up creates a *trial request*; the Super Admin creates the account (still true after Phase 5).
+- ~~Grace period, suspension, reminders, client-side plan changes and online payment~~: built in Phase 5.
 
 ## Phase 3 — Camera system ✅ (lab-verified)
 Details: `docs/cameras-and-video.md`.
@@ -109,15 +108,61 @@ Details: `docs/ai-evaluation.md`, architecture §6.
   to customers (`docs/04-dependencies-and-costs.md`).
 - Smoke and fire detection are not offered (no licensed, evaluated model).
 
-## Phase 5 — SaaS billing ⬜
-- ⬜ Razorpay orders/subscriptions, signature + webhook verification, idempotency, invoices with GST, coupons, upgrades/downgrades, extra cameras, grace/suspension worker, renewal reminders, reconciliation
-- ⛔ Razorpay test/live keys, GSTIN and invoice details from the owner
+## Phase 5 — SaaS billing ✅ (tested against a local Razorpay stand-in)
+Details: `docs/billing.md`.
+- ✅ Razorpay Orders + Checkout:
+  - orders are created on the server, for amounts priced on the server;
+  - idempotent checkout key;
+  - Checkout signature check, then the payment is re-read from Razorpay;
+  - authorized payments are captured.
+- ✅ Webhooks:
+  - HMAC check on the raw body; forged events are not stored;
+  - de-duplicated by event id, retried on failure;
+  - handle payment captured/authorized/failed, order paid and refund processed.
+- ✅ Fulfilment exactly once (order row lock, amount check). A duplicate payment is flagged for refund.
+- ✅ Purchase, renewal (from the period end), upgrade with credit for unused days, extra cameras.
+  Smaller plans are scheduled for the period end. A trial's unused days are kept. Plans cannot be
+  smaller than the cameras in use.
+- ✅ GST invoices:
+  - CGST+SGST or IGST from the place of supply;
+  - gap-free numbers per financial year (≤16 characters);
+  - seller and buyer copies on each invoice;
+  - printable / save as PDF.
+- ✅ Coupons (percent or fixed, expiry, limit, once per client).
+- ✅ Billing worker:
+  - active → past due (grace; service continues) → suspended;
+  - trial and cancelled plans expire;
+  - scheduled changes applied;
+  - reminder emails once per period;
+  - reconciliation every 5 min; stale orders expire.
+- ✅ Super Admin:
+  - Billing page (status, seller details, orders, invoices, coupons, webhooks);
+  - refunds from Payments;
+  - **Record payment** for bank transfers, which also issues the invoice.
+- ✅ Client: subscription page with plan picker, live GST quote, Checkout, scheduled changes,
+  end at period end, billing details, invoices, payments. It honestly says when online payment is
+  not set up.
+- ✅ AI keeps running during the grace period (past due); live view already did.
+- ✅ Tests:
+  - 180 API tests, 36 of them new for billing;
+  - `e2e/billing.cjs` 11/11 with the lab stand-in;
+  - smoke test still 18/18.
+- ⛔ **Real Razorpay not tested.** Needs the owner's test keys, then live keys (`docs/billing.md` §7).
+- ⛔ The seller's GSTIN, legal name, address, SAC code and GST rate must come from the owner. An
+  accountant should confirm the invoice format.
+- 🟡 Reminder emails through a real provider: not tested (needs SMTP).
+
+### Known limitations of Phase 5
+- No auto-debit (Razorpay Subscriptions / UPI AutoPay). Plans are prepaid, with reminders.
+- Refunds do not create GST credit notes. No e-invoicing (IRN). No server-side PDF files.
+- A limited coupon can go one use over its limit if two clients pay at the same moment.
+- Self-service sign-up with immediate payment is not built.
 
 ## Phase 6 — Reporting ⬜ · Phase 7 — Security hardening ⬜ · Phase 8 — Production deployment ⬜
 See `docs/03-roadmap.md`.
 
 ## How to resume
 1. `pnpm install`, then start Postgres and Redis and create `.env` (see README).
-2. `pnpm migrate && pnpm test` should show 144 passing tests (149 with `MEDIAMTX_BIN` pointing to a MediaMTX binary).
+2. `pnpm migrate && pnpm test` should show 180 passing tests (185 with `MEDIAMTX_BIN` pointing to a MediaMTX binary).
    `services/ai`: `.venv/bin/python -m pytest` shows 20 passing.
 3. Continue with the first unchecked item of the current phase above.

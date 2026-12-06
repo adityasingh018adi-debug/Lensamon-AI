@@ -34,6 +34,6 @@ export function emailAlertsAllowed(features: unknown): boolean {
 export async function tenantAiPlan(c: pg.PoolClient) {
   const s = (await c.query(`
     SELECT cs.effective_status, p.features FROM current_subscriptions cs JOIN subscription_plans p ON p.id = cs.plan_id`)).rows[0];
-  const active = !!s && ["active", "trialing"].includes(s.effective_status);
+  const active = !!s && ["active", "trialing", "past_due"].includes(s.effective_status);
   return { active, status: s?.effective_status ?? null, types: active ? allowedRuleTypes(s.features) : [], email: active && emailAlertsAllowed(s?.features) };
 }

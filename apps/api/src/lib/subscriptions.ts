@@ -50,7 +50,7 @@ export function planPrice(plan: PlanRow, cycle: BillingCycle): number | null {
 export const subscriptionInput = z.object({
   planCode: z.string().min(2).max(40),
   billingCycle,
-  /** "trial" starts a trial; "active" records a paid/arranged subscription (manual, until Razorpay in Phase 5). */
+  /** "trial" starts a trial; "active" records a paid/arranged subscription agreed outside online checkout. */
   mode: z.enum(["trial", "active"]),
   trialDays: z.number().int().min(1).max(90).optional(),
   cameraLimit: z.number().int().min(0).max(10000).optional(),
@@ -72,6 +72,7 @@ export async function assignSubscription(
   input: SubscriptionInput,
   actorId: string | null,
   defaultTrialDays: number,
+  graceDays = 0,
 ): Promise<{ id: string }> {
   const plan = await getPlan(c, input.planCode);
   const cameraLimit = input.cameraLimit ?? plan.camera_limit;
@@ -101,9 +102,10 @@ export async function assignSubscription(
      WHERE tenant_id = $1 AND status IN ('trialing', 'active', 'past_due', 'suspended')`, [tenantId]);
   const r = await c.query(
     `INSERT INTO subscriptions (tenant_id, plan_id, status, billing_cycle, camera_limit, extra_cameras, price_paise,
-       trial_ends_at, current_period_start, current_period_end, notes, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+       trial_ends_at, current_period_start, current_period_end, grace_period_ends_at, notes, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
     [tenantId, plan.id, input.mode === "trial" ? "trialing" : "active", input.billingCycle, cameraLimit,
-     input.extraCameras ?? 0, price, trialEndsAt, start, end, input.notes ?? null, actorId]);
+     input.extraCameras ?? 0, price, trialEndsAt, start, end,
+     input.mode === "trial" || graceDays <= 0 ? null : new Date(end.getTime() + graceDays * 86_400_000), input.notes ?? null, actorId]);
   return r.rows[0];
 }

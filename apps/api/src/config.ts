@@ -42,6 +42,14 @@ const schema = z.object({
   AI_SERVICE_TOKEN: z.string().optional(),
   /** Where the API reaches the AI service's /health (internal network), for the status page. */
   AI_SERVICE_URL: z.string().url().optional(),
+  // --- Razorpay (online payments) ---------------------------------------------------------------
+  /** Public key id (rzp_test_… or rzp_live_…). Unset = online payment is off; the UI says so. */
+  RAZORPAY_KEY_ID: z.string().regex(/^rzp_(test|live)_[A-Za-z0-9]+$/, "RAZORPAY_KEY_ID must look like rzp_test_… or rzp_live_…").optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  /** Secret set on the Razorpay webhook (Dashboard → Webhooks). Required with the keys. */
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  /** Override only for tests / a local stub. */
+  RAZORPAY_API_URL: z.string().url().default("https://api.razorpay.com/v1"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
@@ -66,6 +74,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (c.AI_SERVICE_TOKEN !== undefined && c.AI_SERVICE_TOKEN.length < 24) {
     throw new Error("AI_SERVICE_TOKEN must be at least 24 characters");
+  }
+  if (c.RAZORPAY_KEY_ID) {
+    if (!c.RAZORPAY_KEY_SECRET || c.RAZORPAY_KEY_SECRET.length < 12) throw new Error("RAZORPAY_KEY_SECRET is required with RAZORPAY_KEY_ID");
+    if (!c.RAZORPAY_WEBHOOK_SECRET || c.RAZORPAY_WEBHOOK_SECRET.length < 12) throw new Error("RAZORPAY_WEBHOOK_SECRET (at least 12 characters) is required with RAZORPAY_KEY_ID");
+    if (c.NODE_ENV === "production" && c.RAZORPAY_API_URL !== "https://api.razorpay.com/v1") throw new Error("RAZORPAY_API_URL cannot be overridden in production");
   }
   return { ...c, cookieSecure: c.COOKIE_SECURE ?? c.NODE_ENV === "production" };
 }

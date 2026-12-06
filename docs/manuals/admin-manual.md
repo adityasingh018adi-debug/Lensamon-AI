@@ -11,7 +11,7 @@ payments, storage, renewals due in 14 days, the largest clients, platform health
 ## Onboarding a client
 1. **Clients → New client.** Enter the company, the administrator's name and email, and a subscription:
    - *Free trial*: length defaults to the plan's trial days.
-   - *Paid / arranged*: choose the billing cycle; the price defaults to the plan's list price, or enter an agreed price. Until Razorpay (Phase 5), record payments outside the system.
+   - *Paid / arranged*: choose the billing cycle; the price defaults to the plan's list price, or enter an agreed price. Payments made outside Razorpay are recorded with **Record payment** on the client's page (see Billing).
    - Camera limit defaults to the plan; Enterprise requires one.
 2. The administrator receives an invitation email. **If email is not configured**, the console shows a one-time link: send it securely. It expires in 7 days and can be resent from the client page.
 
@@ -58,6 +58,26 @@ Removing a feature stops those rules within a minute. The rules are kept, marked
 
 **Platform health** on the Overview shows whether the AI service is reachable. "Not set up" means
 `AI_SERVICE_TOKEN` is not configured; see `operations/deployment.md`.
+
+## Billing (see `docs/billing.md`)
+- **Billing → Set-up.** Enter the seller details printed on invoices: legal name, GSTIN, address,
+  state, SAC code, invoice prefix and GST rate. Online payment stays off until these are complete
+  *and* the Razorpay keys are configured. Have your accountant confirm the SAC code and the rate.
+- **Billing → Orders / Invoices / Webhooks.** Every checkout, every issued invoice, and every
+  verified Razorpay event with its result.
+- **Billing → Coupons.** A percentage or fixed discount (before GST), with an optional expiry,
+  maximum uses and once-per-client rule. Turn coupons off at any time.
+- **Payments.** All attempts, including failed ones with the bank's reason.
+  - **Refund** sends money back through Razorpay. It does not change the subscription, and does
+    not create a GST credit note; issue one from your accounts.
+  - A red banner on the Billing page means a client paid twice for one order; refund the
+    duplicate.
+- **Client → Record payment.** For a bank transfer, UPI to your account or a cheque.
+  - Choose the plan, cycle and extra cameras, and enter the UTR or cheque number.
+  - The amount shown (including GST) must be what you received.
+  - The plan is applied and a GST invoice is issued, as for an online payment.
+- **Grace period and reminders.** Platform settings → `billing.grace_period_days`,
+  `billing.renewal_reminder_days`, `billing.checkout_expiry_hours`.
 
 ## Audit log
 Every sign-in and administrative action, with actor, client and IP. Entries cannot be edited or deleted.

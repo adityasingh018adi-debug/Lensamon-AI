@@ -87,7 +87,7 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
         JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
         JOIN LATERAL (SELECT cs.effective_status, cs.plan_id FROM current_subscriptions cs WHERE cs.tenant_id = cam.tenant_id) s ON true
         JOIN subscription_plans p ON p.id = s.plan_id
-        WHERE cam.ai_enabled AND cam.deleted_at IS NULL AND s.effective_status IN ('active', 'trialing')
+        WHERE cam.ai_enabled AND cam.deleted_at IS NULL AND s.effective_status IN ('active', 'trialing', 'past_due')
         ORDER BY cam.created_at`)).rows;
       if (!cams.length) return { generatedAt: new Date().toISOString(), cameras: [] };
       const ids = cams.map((x) => x.id);
@@ -151,7 +151,7 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
       JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
       JOIN LATERAL (SELECT cs.effective_status, cs.plan_id FROM current_subscriptions cs WHERE cs.tenant_id = cam.tenant_id) s ON true
       JOIN subscription_plans p ON p.id = s.plan_id
-      WHERE cam.id = $1 AND cam.ai_enabled AND cam.deleted_at IS NULL AND s.effective_status IN ('active', 'trialing')`, [b.cameraId])).rows[0]);
+      WHERE cam.id = $1 AND cam.ai_enabled AND cam.deleted_at IS NULL AND s.effective_status IN ('active', 'trialing', 'past_due')`, [b.cameraId])).rows[0]);
     if (!owner) return reply.status(409).send({ error: { code: "camera_not_analysed", message: "Camera is not enabled for AI analysis" } });
 
     const s = await settings.get();

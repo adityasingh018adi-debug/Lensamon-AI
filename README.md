@@ -113,7 +113,7 @@ See [`docs/testing.md`](docs/testing.md).
 * [Database](docs/02-database.md): entities, RLS, backups
 * [Roadmap](docs/03-roadmap.md): the eight phases and what each needs from you
 * [Dependencies & costs](docs/04-dependencies-and-costs.md): licences, services, running costs, pricing risk
-* [Cameras and video](docs/cameras-and-video.md) · [AI evaluation](docs/ai-evaluation.md)
+* [Cameras and video](docs/cameras-and-video.md) · [AI evaluation](docs/ai-evaluation.md) · [Billing](docs/billing.md)
 * [API reference](docs/api.md) · [Testing](docs/testing.md)
 * [Security checklist](docs/security-checklist.md)
 * [Deployment](docs/operations/deployment.md) · [Backup & recovery](docs/operations/backup-recovery.md)

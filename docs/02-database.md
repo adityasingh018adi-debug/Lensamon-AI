@@ -38,11 +38,16 @@ The source of truth is the SQL in `apps/api/migrations/`. This document explains
 | 13a | `alert_actions` | ✅ | Acknowledgement, verification, comments, notifications sent | ✅ Phase 4 |
 | 13b | `media_objects` | ✅ | Evidence snapshots (bytea), expiry; served only for visible cameras | ✅ Phase 4 (migration 0009) |
 | 14 | `recordings_metadata` | ✅ | Snapshot and clip objects, size, retention expiry | ✅ schema |
-| 15 | `subscriptions` | ✅ | Plan, billing cycle, status, period dates, camera limit, Razorpay IDs | ✅ Phase 2 (manual assignment) |
+| 15 | `subscriptions` | ✅ | Plan, billing cycle, status, period dates, grace end, camera limit, scheduled change | ✅ Phase 2 (manual), Phase 5 (online, lifecycle) |
 | 16 | `subscription_plans` | — (platform) | Editable plans and prices (seeded from the brief) | ✅ Phase 2 |
-| 17 | `payments` | ✅ | Razorpay payment records, status, amounts | ✅ schema |
-| 18 | `invoices` | ✅ | Invoice number series, GST breakdown, PDF key | ✅ schema |
-| 18a | `webhook_events` | — | Idempotency store for Razorpay webhooks | ✅ schema |
+| 17 | `payments` | ✅ | Razorpay and manual payments (incl. failed attempts), refunds, order link, reference | ✅ Phase 5 |
+| 18 | `invoices` | ✅ | Invoice number, GST breakdown, credit/discount, seller and buyer copies, order link | ✅ Phase 5 |
+| 18a | `webhook_events` | — | Idempotency store for Razorpay webhooks (verified events only) | ✅ Phase 5 |
+| 18b | `billing_orders` | ✅ (read) | Checkout orders: kind, plan, cycle, cameras, priced amounts, GST, idempotency key, Razorpay order id, status, expiry | ✅ Phase 5 (migration 0010) |
+| 18c | `invoice_series` | — (platform) | Gap-free counter per financial year | ✅ Phase 5 |
+| 18d | `billing_profile` | — (platform) | Seller legal name, GSTIN, address, state, SAC, prefix, GST rate (one row) | ✅ Phase 5 |
+| 18e | `coupons` · `coupon_redemptions` | — (platform) | Coupons; one redemption row per paid order | ✅ Phase 5 |
+| 18f | `billing_reminders` | — (platform) | One row per reminder email kind and period | ✅ Phase 5 |
 | 19 | `notifications` | ✅ | In-app and email; delivery status, attempts, next retry | ✅ Phase 4 |
 | 20 | `audit_logs` | ✅ (NULL for platform actions) | Actor, action, target, IP, metadata. Append-only (no UPDATE/DELETE grant) | ✅ Phase 2 |
 | 21 | `support_tickets` | ✅ | Ticket and messages | ✅ schema |

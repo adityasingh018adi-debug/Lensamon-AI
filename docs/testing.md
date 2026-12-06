@@ -17,9 +17,10 @@ pnpm test
 | `probe.test.ts` | Digest auth known answers, SDP + H.264 SPS parsing, vendor templates, RTSP URL parsing; probing the lab simulator (needs `MEDIAMTX_BIN`) |
 | `health-worker.test.ts` | Status rules (unstable → offline, auth failed, error, flapping), silent Edge devices, gateway reconciliation, pruning |
 | `ai.test.ts` | AI on/off rules (service installed, plan, subscription), zone and rule validation, plan-gated rule types and email, viewer restrictions, internal API token, model licence allow-list, assignments (AI on, active tenant, plan), status and frame metering, gateway read access for the AI user, alert creation and notifications, **duplicate suppression** (retried event ids), **grouping** within the window and a new alert after a quiet period, refused events (disabled rule, suspended tenant), alert emails (send, retry with backoff, per-user preference), alert visibility per camera grant, cross-tenant isolation of alerts and snapshots (API and RLS), alert workflow (acknowledge, resolve, false alarm, reopen), notifications read state, snapshot retention, rule deletion keeping alerts |
+| `billing.test.ts` | GST split and place of supply, invoice numbers per financial year, honest "not set up" states, seller profile validation, server-side Razorpay orders (local HTTP stand-in, real HMAC signatures), checkout idempotency, forged Checkout signature, amount mismatch, capturing authorized payments, invoice contents, repeat confirmation, webhook-only activation, duplicate and forged webhooks, failed payments, tenant isolation, upgrade credit, scheduled downgrade, camera-count check, coupons, reconciliation, order expiry, past due → suspended, reminder emails once per period, scheduled change at period end, cancellation, manual payments, refunds, RLS write lock |
 | `security-units.test.ts` | Credential vault (round trip, AAD binding, tamper detection, key rotation), SSRF guard (private/reserved ranges, DNS tricks, ports), Argon2id + policy, billing period maths |
 
-Latest result: **149 / 149 passing** (with `MEDIAMTX_BIN` set; without it 5 lab tests are skipped).
+Latest result: **180 passing, 5 skipped** without `MEDIAMTX_BIN` (185 with it). Phase 5 added 36 billing tests.
 
 ## AI service tests (`services/ai/tests`, pytest)
 ```bash
@@ -87,6 +88,28 @@ E2E_DEMO_PASSWORD=… node e2e/ai-alerts.cjs
 Latest result: **12 / 12 passing**. Screenshots are in `docs/screenshots/phase4`; the picture is a
 COCO photo, not a customer camera.
 
+## Billing browser test (`e2e/billing.cjs`, Playwright)
+This runs against the lab stack. The API and worker point at the Razorpay **test stand-in**
+(`apps/api/test/lab-razorpay.ts`) instead of Razorpay. Only Checkout's script is replaced by a fake
+that pays through the stand-in; everything after the payment is the real code path.
+
+```bash
+cd apps/api && RAZORPAY_STUB_KEY_ID=rzp_test_LensmonLab01 RAZORPAY_STUB_KEY_SECRET=<random> npx tsx test/lab-razorpay.ts &
+# start the API and worker with RAZORPAY_KEY_ID/RAZORPAY_KEY_SECRET (same values), RAZORPAY_WEBHOOK_SECRET=<random>,
+# RAZORPAY_API_URL=http://127.0.0.1:4999/v1; clear the seller details first so step 1 sees "not set up"
+E2E_DEMO_PASSWORD=… E2E_OWNER_EMAIL=… E2E_OWNER_PASSWORD=… E2E_WEBHOOK_SECRET=<random> node e2e/billing.cjs
+```
+Result on 2026-12-06: **11/11 passed**. The run covers:
+- the honest "not set up" message, then the seller details being filled in;
+- a coupon, a GST quote and a paid checkout;
+- the printable tax invoice;
+- duplicate and forged webhooks;
+- a partial refund;
+- a manual bank-transfer payment;
+- viewer blocked; phone layout.
+
+Screenshots: `docs/screenshots/phase5/`.
+
 ## Manual test checklist (before each release)
 - [ ] Sign in/out as each role; session expires after idle timeout
 - [ ] Password reset email arrives (real provider) and link works once
@@ -94,6 +117,8 @@ COCO photo, not a customer camera.
 - [ ] Suspend a client → its open browser tabs return to sign-in
 - [ ] Plan price change appears on /pricing; existing subscriptions unchanged
 - [ ] Mobile: navigation drawer, tables scroll horizontally
+- [ ] Razorpay **test keys**: pay with a test card and a UPI test ID; the invoice, webhook (Billing → Webhooks) and a refund all appear; repeat with live keys for ₹1-level smoke payment and refund it
+- [ ] Invoice format, SAC code and GST rate confirmed by an accountant
 - [ ] Alert email arrives from the real provider, with a working link to the alert
 - [ ] An AI rule on a real camera fires at night (IR) and on a busy day; false alarms marked in the app
 
@@ -101,6 +126,8 @@ COCO photo, not a customer camera.
 - Real cameras and NVRs from each vendor (blocked on owner hardware).
 - WebRTC over the public internet with TURN.
 - Alert email through a real provider.
+- Payments against real Razorpay (test or live). Only the local stand-in has been used; needs the owner's keys.
+- Billing reminder emails through a real provider.
 - AI accuracy on real CCTV footage (blocked on owner footage; see `docs/ai-evaluation.md` §5).
 - The vehicle, loitering and tamper rules end to end in the lab (unit tested only).
 - The AI image's ffmpeg layer: Debian mirrors are blocked in the build sandbox. The rest of the AI

@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { bytes, date, dateTime, humanize, num, relative, rupees } from "@/lib/format";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Spinner, SubscriptionBadge, Table, Td, Th, Textarea } from "@/components/ui";
 import { InviteResult, SubscriptionFields, toSubscriptionBody, type Plan } from "../CreateClientModal";
+import { RecordPayment } from "./RecordPayment";
 
 type Detail = {
   tenant: Record<string, string | null> & { id: string; name: string; slug: string; status: string; deleted_at: string | null; purge_after: string | null; suspended_reason: string | null };
@@ -76,7 +77,8 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Subscription" action={!deleted && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              {plans && <RecordPayment tenantId={id} plans={plans.plans} onDone={reload} />}
               {s && <Button variant="secondary" onClick={() => open("extend")}><CalendarPlus className="size-4" /> Extend / limits</Button>}
               <Button variant="secondary" onClick={() => open("plan")}>{s ? "Change plan" : "Assign plan"}</Button>
             </div>
@@ -148,7 +150,7 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
         </Card>
 
         <Card>
-          <CardHeader title="Payments" description="Online payments arrive with Razorpay in Phase 5." />
+          <CardHeader title="Payments" description="Razorpay payments and payments recorded manually. Invoices are on the Billing page." />
           {data.payments.length === 0 ? <EmptyState title="No payments recorded" /> : (
             <ul className="divide-y divide-ink-700/60 text-sm">
               {data.payments.map((p) => <li key={p.id} className="flex justify-between px-5 py-2.5"><span>{dateTime(p.captured_at ?? p.created_at)}</span><span>{rupees(p.amount_paise)} · {p.status}</span></li>)}

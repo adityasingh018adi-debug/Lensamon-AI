@@ -42,6 +42,17 @@ The API refuses to start in production with demo mode, console email or insecure
    coturn or use a managed TURN service, and add it under `webrtcICEServers2` in the gateway config.
 6. Start the worker too (`docker compose up -d worker`). Without it, camera health is not checked.
 
+## Online payments (Razorpay)
+1. Follow `docs/billing.md` §7: create keys and a webhook pointing to
+   `https://<domain>/api/webhooks/razorpay`, with the events listed there.
+2. Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in `.env`. The API
+   **and the worker** both read them; the worker uses them for reconciliation. Restart both.
+3. Super Admin → Billing → Set-up: enter the seller invoice details.
+4. Make a test-mode payment, then check the invoice, Billing → Webhooks, and a refund. Then switch to
+   live keys and a live webhook.
+5. The worker must run: it moves unpaid subscriptions to past due and suspended, sends reminders
+   and reconciles payments.
+
 ## AI analysis (AI service)
 1. Generate a token (`openssl rand -base64 36`). Set it as `AI_SERVICE_TOKEN` in `.env`; the API and
    the AI service read the same value. Without it, AI stays off and the app says so.

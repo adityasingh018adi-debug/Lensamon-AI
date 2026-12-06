@@ -1,6 +1,6 @@
 /**
  * Background worker (BullMQ on Redis): camera health checks, media gateway reconciliation,
- * alert email delivery and AI data retention.
+ * alert email delivery, AI data retention and billing (grace/suspension, reminders, Razorpay reconciliation).
  * Run one or more instances next to the API:  pnpm --filter @lensmon/api worker
  * Checks are queued per camera, so adding worker instances scales checks horizontally.
  */
@@ -15,6 +15,8 @@ import { checkCameraEndpoint } from "./security/ssrf.js";
 import { createMailer } from "./lib/mailer.js";
 import { SettingsStore } from "./lib/settings.js";
 import { pruneAiData, sendDueEmails } from "./workers/notifications.js";
+import { queueReminders, reconcileOrders, runLifecycle } from "./workers/billing.js";
+import { HttpRazorpay } from "./billing/razorpay.js";
 import { checkCamera, dueDirectCameras, markSilentEdgeCameras, pruneHealth, reconcileGateway, type HealthDeps } from "./workers/health.js";
 
 const config = loadConfig();
@@ -85,7 +87,26 @@ nworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }
 
 worker.on("failed", (job, err) => log.warn({ job: job?.name, id: job?.id, err: err.message }, "job failed"));
 
+// Billing (every minute): lifecycle, reminders, and Razorpay reconciliation every 5 minutes.
+const razorpay = config.RAZORPAY_KEY_ID ? new HttpRazorpay(config.RAZORPAY_KEY_ID, config.RAZORPAY_KEY_SECRET!, config.RAZORPAY_API_URL) : null;
+const BQUEUE = "billing";
+const bqueue = new Queue(BQUEUE, { connection });
+let bCount = 0;
+const bworker = new Worker(BQUEUE, async (job) => {
+  if (job.name !== "billing") return;
+  const s = await settings.get();
+  const life = await runLifecycle(deps.db, s["billing.grace_period_days"]);
+  const rem = await queueReminders(deps.db, config.APP_ORIGIN, s["billing.renewal_reminder_days"]);
+  let rec = null;
+  if (bCount++ % 5 === 0) rec = await reconcileOrders(deps.db, razorpay, s["billing.grace_period_days"], log);
+  if (life.changed || life.pastDue || life.expired || life.suspended || rem.reminders || (rec && (rec.paid || rec.expired || rec.errors))) {
+    log.info({ ...life, ...rem, reconcile: rec }, "billing");
+  }
+}, { connection, concurrency: 1 });
+bworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "billing job failed"));
+
 await nqueue.upsertJobScheduler("deliver-notifications", { every: 15_000 }, { name: "deliver", opts: { removeOnComplete: 50, removeOnFail: 50 } });
+await bqueue.upsertJobScheduler("billing", { every: 60_000 }, { name: "billing", opts: { removeOnComplete: 50, removeOnFail: 50 } });
 await queue.upsertJobScheduler("health-sweep", { every: 60_000 }, { name: "sweep", opts: { removeOnComplete: 100, removeOnFail: 100 } });
 log.info({ gateway: deps.gateway.enabled }, "worker started");
 
@@ -93,6 +114,8 @@ const shutdown = async () => {
   log.info("worker stopping");
   await worker.close();
   await nworker.close();
+  await bworker.close();
+  await bqueue.close();
   await queue.close();
   await nqueue.close();
   await deps.db.close();

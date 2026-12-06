@@ -36,6 +36,9 @@ const SETTING_RANGES: Record<string, [number, number]> = {
   "alerts.grouping_window_minutes": [1, 1440],
   "ai.event_retention_days": [1, 3650],
   "evidence.default_snapshot_retention_days": [1, 3650],
+  "billing.grace_period_days": [0, 60],
+  "billing.checkout_expiry_hours": [1, 168],
+  "billing.renewal_reminder_days": [1, 60],
 };
 
 export default async function platformRoutes(app: FastifyInstance) {
@@ -189,7 +192,7 @@ export default async function platformRoutes(app: FastifyInstance) {
       const u = (await c.query(
         `INSERT INTO tenant_users (tenant_id, role, email, full_name, status) VALUES ($1, 'client_admin', $2, $3, 'invited') RETURNING id`,
         [t.id, body.admin.email, body.admin.fullName])).rows[0];
-      const sub = await assignSubscription(c, t.id, body.subscription, a.userId, s["billing.default_trial_days"]);
+      const sub = await assignSubscription(c, t.id, body.subscription, a.userId, s["billing.default_trial_days"], s["billing.grace_period_days"]);
       const token = await issueUserToken(c, { id: u.id, tenantId: t.id }, "invite");
       await audit(c, { ...meta(req, a), tenantId: t.id, action: "platform.tenant_created", targetType: "tenant", targetId: t.id,
         metadata: { plan: body.subscription.planCode, mode: body.subscription.mode } });
@@ -349,7 +352,7 @@ export default async function platformRoutes(app: FastifyInstance) {
     return db.tx(dbContext(a), async (c) => {
       const t = await c.query("SELECT 1 FROM tenants WHERE id = $1 AND deleted_at IS NULL", [id]);
       if (!t.rowCount) throw notFound("Client not found");
-      const sub = await assignSubscription(c, id, body, a.userId, s["billing.default_trial_days"]);
+      const sub = await assignSubscription(c, id, body, a.userId, s["billing.default_trial_days"], s["billing.grace_period_days"]);
       await audit(c, { ...meta(req, a), tenantId: id, action: "platform.subscription_assigned", targetType: "subscription", targetId: sub.id, metadata: body });
       return sub;
     });
@@ -378,9 +381,10 @@ export default async function platformRoutes(app: FastifyInstance) {
            camera_limit = coalesce($3, camera_limit), extra_cameras = coalesce($4, extra_cameras),
            status = coalesce($5, status), notes = coalesce($6, notes),
            cancelled_at = CASE WHEN $5 = 'cancelled' THEN now() ELSE cancelled_at END,
-           trial_ends_at = CASE WHEN status = 'trialing' THEN $2 ELSE trial_ends_at END
+           trial_ends_at = CASE WHEN status = 'trialing' THEN $2 ELSE trial_ends_at END,
+           grace_period_ends_at = CASE WHEN status = 'trialing' OR $7::int <= 0 THEN NULL ELSE $2::timestamptz + make_interval(days => $7::int) END
          WHERE id = $1 RETURNING id, status, current_period_end, camera_limit, extra_cameras`,
-        [sub.id, end, body.cameraLimit ?? null, body.extraCameras ?? null, body.status ?? null, body.notes ?? null]);
+        [sub.id, end, body.cameraLimit ?? null, body.extraCameras ?? null, body.status ?? null, body.notes ?? null, (await settings.get())["billing.grace_period_days"]]);
       await audit(c, { ...meta(req, a), tenantId: id, action: "platform.subscription_updated", targetType: "subscription", targetId: sub.id, metadata: body });
       return r.rows[0];
     });
@@ -513,8 +517,9 @@ export default async function platformRoutes(app: FastifyInstance) {
     const a = requireSuperAdmin(req);
     return db.tx(dbContext(a), async (c) => ({
       payments: (await c.query(`
-        SELECT p.id, t.name AS tenant_name, p.provider, p.amount_paise, p.currency, p.status, p.method, p.captured_at, p.created_at
-        FROM payments p JOIN tenants t ON t.id = p.tenant_id ORDER BY p.created_at DESC LIMIT 200`)).rows,
+        SELECT p.id, p.tenant_id, t.name AS tenant_name, p.provider, p.provider_payment_id, p.amount_paise, p.refunded_paise, p.currency, p.status,
+               p.method, p.reference, p.failure_reason, p.invoice_id, p.captured_at, p.created_at
+        FROM payments p JOIN tenants t ON t.id = p.tenant_id ORDER BY p.created_at DESC LIMIT 300`)).rows,
     }));
   });
 }

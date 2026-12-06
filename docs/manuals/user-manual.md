@@ -129,6 +129,26 @@ The **bell** at the top shows new alerts for cameras you can see. Opening an ale
 - the rule to have email turned on;
 - your company's plan to include email alerts.
 
+## Subscription & billing (Client Admin, or viewers given "View billing")
+- **Pay or renew.** Pick a plan and billing cycle (monthly, quarterly or yearly). Add extra cameras
+  if your plan offers them, and enter a coupon if you have one. Check the quote, which shows the GST,
+  then press **Pay**. Razorpay opens: pay by UPI, card or net banking. Lensmon AI never sees your
+  card details.
+- **No automatic renewal.** We email you 7 days and 1 day before your paid period ends. A renewal
+  starts where the current period ends, so paying early loses nothing.
+- **Upgrades** start at once, with credit for the unused days of your current plan.
+- **Smaller plans, fewer cameras, shorter cycles.** These are scheduled for the end of the period;
+  you can cancel a scheduled change.
+- **If a renewal is missed.**
+  - For a grace period (usually 7 days), live view and AI alerts keep working.
+  - After that, the service is suspended until you pay.
+  - Your cameras, settings and history are kept.
+- **Billing details.** Your legal name, GSTIN and state are printed on your invoices. Add your GSTIN
+  to claim input tax credit.
+- **Invoices.** Open one to print it or save it as PDF.
+- **Online payment not set up.** If the page says so, contact Lensmon AI; they can record a bank
+  transfer for you.
+
 ## Coming in later phases
-Online payment and invoices (Phase 5); reports and support tickets (Phase 6). These appear greyed
+Reports and support tickets (Phase 6). These appear greyed
 out in the menu with their phase until they are available.

@@ -20,6 +20,8 @@ import edgeRoutes from "./routes/edge.js";
 import mediaHookRoutes from "./routes/media-hook.js";
 import aiRoutes from "./routes/ai.js";
 import aiInternalRoutes from "./routes/ai-internal.js";
+import { billingTenantRoutes, billingPlatformRoutes, razorpayWebhookRoutes } from "./routes/billing.js";
+import { HttpRazorpay, type RazorpayClient } from "./billing/razorpay.js";
 import { DisabledGateway, MediaMtxGateway, type Gateway } from "./media/gateway.js";
 import { probeCamera, type ProbeInput, type ProbeOptions, type ProbeReport } from "./cameras/probe.js";
 import { checkCameraEndpoint, type EndpointCheck } from "./security/ssrf.js";
@@ -40,6 +42,8 @@ export type Deps = {
   redis: Redis | null;
   gateway: Gateway;
   cameraNet: CameraNet;
+  /** Null when Razorpay keys are not configured: checkout is then unavailable. */
+  razorpay: RazorpayClient | null;
 };
 
 declare module "fastify" {
@@ -73,6 +77,8 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
     gateway: overrides.gateway ?? (config.MEDIA_GATEWAY_ENABLED
       ? new MediaMtxGateway(config.MEDIAMTX_API_URL, config.MEDIAMTX_API_USER, config.MEDIAMTX_API_PASSWORD!)
       : new DisabledGateway()),
+    razorpay: overrides.razorpay !== undefined ? overrides.razorpay
+      : config.RAZORPAY_KEY_ID ? new HttpRazorpay(config.RAZORPAY_KEY_ID, config.RAZORPAY_KEY_SECRET!, config.RAZORPAY_API_URL) : null,
     cameraNet: overrides.cameraNet ?? {
       probe: (input, opts) => probeCamera(input, opts),
       checkEndpoint: (host, port) => checkCameraEndpoint(host, port),
@@ -134,5 +140,8 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(mediaHookRoutes, { prefix: "/api/internal/media" });
   await app.register(aiRoutes, { prefix: "/api/tenant" });
   await app.register(aiInternalRoutes, { prefix: "/api/internal/ai" });
+  await app.register(billingTenantRoutes, { prefix: "/api/tenant/billing" });
+  await app.register(billingPlatformRoutes, { prefix: "/api/platform/billing" });
+  await app.register(razorpayWebhookRoutes, { prefix: "/api/webhooks" });
   return app;
 }

@@ -21,3 +21,6 @@ export function bytes(n: number) {
   return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${u[i]}`;
 }
 export const humanize = (s: string) => s.replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+const inr2 = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Exact amount in rupees and paise, for invoices, quotes and payments. */
+export const money = (paise: number | null | undefined) => (paise === null || paise === undefined ? "—" : inr2.format(paise / 100));

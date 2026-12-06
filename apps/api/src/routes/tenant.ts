@@ -330,7 +330,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
         "SELECT id, invoice_number, status, total_paise, currency, issued_at, paid_at FROM invoices ORDER BY created_at DESC LIMIT 24")).rows;
       const payments = (await c.query(
         "SELECT id, amount_paise, currency, status, method, captured_at, created_at FROM payments ORDER BY created_at DESC LIMIT 24")).rows;
-      return { current, cameraCount, invoices, payments, onlinePaymentsAvailable: false };
+      return { current, cameraCount, invoices, payments, onlinePaymentsAvailable: !!app.deps.razorpay };
     });
   });
 

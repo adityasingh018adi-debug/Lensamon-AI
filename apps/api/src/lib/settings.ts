@@ -4,6 +4,8 @@ import { SYSTEM_CONTEXT } from "../db.js";
 export type PlatformSettings = {
   "billing.default_trial_days": number;
   "billing.grace_period_days": number;
+  "billing.checkout_expiry_hours": number;
+  "billing.renewal_reminder_days": number;
   "data.retention_days_after_expiry": number;
   "data.tenant_restore_window_days": number;
   "security.session_absolute_hours": number;
@@ -18,6 +20,8 @@ export type PlatformSettings = {
 const DEFAULTS: PlatformSettings = {
   "billing.default_trial_days": 14,
   "billing.grace_period_days": 7,
+  "billing.checkout_expiry_hours": 24,
+  "billing.renewal_reminder_days": 7,
   "data.retention_days_after_expiry": 90,
   "data.tenant_restore_window_days": 30,
   "security.session_absolute_hours": 12,

@@ -22,7 +22,7 @@ worth keeping can then be ported module by module.
 | AI | Python **FastAPI + ONNX Runtime**, models with Apache-2.0/MIT licences (YOLOX, RT-DETR) | Runs on CPU or GPU (CUDA/TensorRT execution providers). **Ultralytics YOLOv5/v8/v11 are AGPL-3.0** and must not ship in a closed commercial SaaS without buying an Ultralytics Enterprise licence. |
 | Queue/cache | **Redis** + BullMQ (Node) | Rate limiting and background jobs (health checks, alert emails). The AI service keeps only each camera's newest frame in memory, so it needs no frame queue (see §6). |
 | Storage | S3-compatible object storage (AWS S3, Cloudflare R2, or MinIO self-hosted) | Snapshots, clips, invoices, report exports. Only short-lived signed URLs reach the browser. |
-| Payments | **Razorpay** Orders + Subscriptions, server-side only, verified webhooks | As specified. |
+| Payments | **Razorpay** Orders + Checkout, server-side orders, verified callbacks and webhooks, reconciliation | Razorpay Subscriptions (auto-debit) deferred; plans are prepaid with reminders. |
 
 ## 2. Component diagram
 
@@ -64,7 +64,7 @@ worth keeping can then be ported module by module.
 | `cameras` *(Phase 3)* | `cameras`, `camera_credentials`, `camera_streams`, `camera_health` | CRUD, connection wizard, health, limits |
 | `ai` | `ai_models`, `ai_rules`, `detection_zones`, `ai_events` | Rule config; receives events from `services/ai` |
 | `alerts` | `alerts`, `notifications` | Workflow, dedup/cooldown, delivery |
-| `billing` *(Phase 5)* | `subscriptions`, `payments`, `invoices`, `coupons`, `webhook_events` | Razorpay, invoices with GST, renewals, grace period |
+| `billing` (`src/billing`, `routes/billing.ts`, `workers/billing.ts`) | `subscriptions`, `billing_orders`, `payments`, `invoices`, `invoice_series`, `coupons`, `coupon_redemptions`, `billing_profile`, `billing_reminders`, `webhook_events` | Razorpay, GST invoices, upgrades, renewals, grace period, reminders, reconciliation |
 | `reports` *(Phase 6)* | `usage_records`, read models | PDF/XLSX/CSV exports |
 | `audit` | `audit_logs` | Append-only log of security-relevant actions |
 | `support` *(Phase 6)* | `support_tickets` | Tickets between clients and platform |
@@ -165,17 +165,24 @@ Worker: "notifications" queue every 15 s sends due emails (SKIP LOCKED, retries 
 * Metrics: `/health` (JSON) and `/metrics` (Prometheus text) on the AI service, which is not
   published to the internet. Frames analysed are metered daily per tenant (`usage_records.ai_frames`).
 
-## 7. Billing *(Phase 5)*
+## 7. Billing *(Phase 5, built; details in `billing.md`)*
 
-* Plans live in `subscription_plans` (editable by Super Admin) and are seeded with the brief's
-  Starter, Growth, Professional, Business and Enterprise prices. Camera limits come from
-  `subscriptions.camera_limit` (the plan default plus add-ons). Nothing is hard-coded.
-* Checkout: the API creates a Razorpay order or subscription. The browser runs Razorpay
-  Checkout, then the API verifies `razorpay_signature` with HMAC-SHA256. **The subscription is
-  only activated by the verified webhook** (`X-Razorpay-Signature`). Every event is stored in
-  `webhook_events` with a unique `event_id`, which makes processing idempotent.
-* States: `trialing → active → past_due (grace period) → suspended → cancelled/expired`.
-  Data is kept for `system_settings.retention_days_after_expiry` before scheduled deletion.
+* Plans live in `subscription_plans` (editable by Super Admin). Camera limits come from
+  `subscriptions.camera_limit + extra_cameras`. Nothing is hard-coded.
+* **Prepaid Razorpay Orders.** The API prices every choice on the server, stores a
+  `billing_orders` row and creates the Razorpay order for that amount. The browser runs Checkout.
+  Activation is idempotent (the order row is locked). Three paths can trigger it:
+  - the signature-checked callback, after the payment is re-read from Razorpay;
+  - the HMAC-verified webhook (de-duplicated in `webhook_events`);
+  - the reconciliation job.
+* **Not using Razorpay Subscriptions.** Auto-debit mandates are not built. Plans renew by
+  payment, after reminder emails.
+* **GST invoices.** Issued in the paying transaction, with gap-free numbers per financial year.
+  Seller and buyer details are copied onto each invoice.
+* **States.** `trialing → active → past_due (grace, service continues) → suspended`;
+  trials and cancelled plans end as `expired`. The billing worker applies them every minute;
+  `current_subscriptions` computes them too, so they hold if the worker is late.
+  Data is kept for `data.retention_days_after_expiry` before scheduled deletion.
 
 ## 8. Security controls (summary; full checklist in `docs/security-checklist.md`)
 

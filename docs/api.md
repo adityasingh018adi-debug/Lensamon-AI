@@ -1,4 +1,4 @@
-# Lensmon AI — API Reference (v0.4, Phase 4)
+# Lensmon AI — API Reference (v0.5, Phase 5)
 
 Base path `/api`. JSON in and out. The web app reaches the API same-origin through the Next.js
 `/api` proxy.
@@ -51,7 +51,19 @@ the request.
 | GET | `/settings` · PUT `/settings/:key` `{value}` | Platform settings |
 | GET | `/audit-logs?tenantId&limit` | |
 | GET | `/demo-requests` · PATCH `/demo-requests/:id` `{status}` | |
-| GET | `/payments` | (populated from Phase 5) |
+| GET | `/payments` | All payment attempts (Razorpay incl. failed, and manual) with invoice links |
+
+### Billing (`/platform/billing`, role `super_admin`; see `docs/billing.md`)
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/overview` | Online status (off/test/live and why), paid orders 30 d, open checkouts, webhook health, duplicate payments to refund |
+| GET · PUT | `/profile` | Seller invoice details `{legalName, gstin, address, stateCode, email, phone, sacCode, invoicePrefix, gstRateBp}`; returns what is still missing |
+| GET | `/orders` · `/invoices?tenantId` · `/invoices/:id` · `/webhooks` | Lists and invoice detail |
+| GET · POST | `/coupons` | `{code, description, discountType: percent or fixed, discountValue (percent or paise), validFrom?, validUntil?, maxRedemptions?, applicablePlans[], oncePerTenant}` |
+| PATCH | `/coupons/:id` | `{isActive?, validUntil?, maxRedemptions?, description?}` |
+| GET | `/tenants/:id/quote?planCode&billingCycle&extraCameras&coupon` | Price a choice for a client |
+| POST | `/tenants/:id/manual-payment` | `{planCode, billingCycle, extraCameras, couponCode?, method, reference, amountPaise}`. `amountPaise` must equal the quoted total; applies the plan and issues the invoice |
+| POST | `/payments/:id/refund` | `{amountPaise, reason}`, Razorpay payments only |
 
 ## Client (`/tenant`, roles `client_admin` / `client_viewer`)
 | Method | Path | Permission |
@@ -60,8 +72,26 @@ the request.
 | GET | `/profile` · PATCH `/profile` | any · company.manage |
 | GET | `/branches` · POST · PATCH `/:id` · DELETE `/:id` | any · branches.manage |
 | GET | `/users` · POST · PATCH `/:id` · DELETE `/:id` · POST `/:id/resend-invite` | users.manage |
-| GET | `/subscription` | billing.manage |
+| GET | `/subscription` | billing.manage (summary; the billing page uses `/billing`) |
 | GET | `/audit-logs` | audit.view |
+
+### Billing (`/tenant/billing`, permission `billing.manage`)
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/` | Current plan (status, grace end, scheduled change), plans, cameras in use, invoices, payments, recent orders, billing details, `online: {available, reason, mode}` |
+| GET | `/quote?planCode&billingCycle&extraCameras&coupon` | `{kind: purchase, renewal or upgrade, plan/extras price, credit, discount, subtotal, cgst/sgst/igst, total, periodStart/End}`; 400 `change_at_period_end` for smaller choices; 409 `billing_not_configured` / `scheduled_change_pending` |
+| POST | `/checkout` | `{planCode, billingCycle, extraCameras, couponCode?, idempotencyKey}` → `{orderId, quote, checkout}` (options for Razorpay Checkout). 409 `online_payment_unavailable` when not set up |
+| POST | `/orders/:id/verify` | `{razorpayOrderId, razorpayPaymentId, razorpaySignature}` → `{status: paid, failed or pending, invoiceId?}` |
+| GET | `/orders/:id` | Order status and invoice id |
+| POST · DELETE | `/scheduled-change` | Schedule a smaller plan / fewer cameras / shorter cycle for the period end, or cancel it |
+| POST | `/cancel` | `{cancelAtPeriodEnd}` |
+| PATCH | `/details` | `{legalName, gstin, addressLine, city, state, pincode}` |
+| GET | `/invoices/:id` | Invoice (with seller/buyer copies) and its payments |
+
+## Webhooks (`/webhooks`, no session)
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/razorpay` | Razorpay events. HMAC-SHA256 of the raw body must match `X-Razorpay-Signature` (else 400, not stored); de-duplicated by `X-Razorpay-Event-Id`; 500 on processing failure so Razorpay retries; 503 when Razorpay is not configured |
 
 ### Cameras (`/tenant`)
 "Visible" means: every camera for Client Admins and `cameras.manage` holders; granted cameras for everyone else.

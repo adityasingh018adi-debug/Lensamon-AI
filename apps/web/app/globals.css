@@ -49,3 +49,13 @@ body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-fo
 
 @keyframes lm-scan { 0% { transform: translateY(-40%); opacity: 0 } 15% { opacity: .9 } 85% { opacity: .9 } 100% { transform: translateY(40%); opacity: 0 } }
 .lm-scan { animation: lm-scan 3.6s ease-in-out infinite; }
+
+/* Invoices: print only the invoice sheet, on white paper. */
+@media print {
+  @page { margin: 12mm; }
+  html, body { background: #fff !important; color-scheme: light; }
+  body * { visibility: hidden; }
+  .print-sheet, .print-sheet * { visibility: visible; }
+  .print-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none !important; border: 0 !important; }
+  .no-print { display: none !important; }
+}

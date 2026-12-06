@@ -74,9 +74,15 @@
 - ✅ Tenants can read but never write subscriptions, invoices and payments (RLS write policies are platform-only, migration 0008)
 
 ## Payments (Phase 5)
-- ⬜ Server-side Razorpay order creation; payment signature verification (HMAC-SHA256)
-- ⬜ Webhook signature verification; idempotency via `webhook_events (provider, event_id)` unique key (schema ready)
-- ⬜ Subscription activation only from verified webhooks; reconciliation job
+- ✅ Razorpay orders are created on the server, for amounts priced on the server; the browser never sends a price
+- ✅ Checkout signature (HMAC-SHA256 of `order_id|payment_id`, constant-time compare), then the payment is re-read from Razorpay before activation
+- ✅ Webhooks are verified on the raw body (`X-Razorpay-Signature`). Invalid ones are rejected and not stored. Each `X-Razorpay-Event-Id` is processed once
+- ✅ Activation is idempotent (order row lock); the amount must equal the order total; a second payment for a paid order is flagged for refund, never applied twice
+- ✅ Reconciliation job finds payments whose callback and webhook were both lost
+- ✅ Key secret and webhook secret are only in server env (API + worker); `RAZORPAY_API_URL` cannot be overridden in production
+- ✅ No card / VPA / bank / contact data stored from payments; Lensmon AI never handles card details (Razorpay Checkout)
+- ✅ New billing tables: tenants read only their own orders; profile, invoice counter, coupons, redemptions and reminders are platform-only (RLS, migration 0010)
+- 🟡 Tested against a local Razorpay stand-in only; repeat the checks with real test keys (`docs/billing.md` §7)
 
 ## Operations
 - ⬜ HTTPS everywhere with HSTS (reverse proxy / platform, Phase 8)
