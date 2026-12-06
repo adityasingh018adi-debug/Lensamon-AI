@@ -27,7 +27,14 @@ export type Auth = {
   fullName: string;
   permissions: ReadonlySet<Permission>;
   csrfToken: string;
+  /** Two-factor sign-in is turned on for this user. */
+  totpEnabled: boolean;
+  /** Policy (company or platform) requires two-factor sign-in for this user. */
+  mfaRequired: boolean;
 };
+
+/** Required but not yet set up: the session may only reach the 2FA setup routes. */
+export const mfaSetupPending = (a: Auth) => a.mfaRequired && !a.totpEnabled;
 
 export function permissionsFor(role: Role, extra: unknown): Set<Permission> {
   if (role === "super_admin") return new Set();

@@ -9,7 +9,7 @@ const { createHmac, randomUUID } = require("node:crypto");
  * as Checkout's success handler does. Everything after that (signature check, re-reading the payment,
  * activation, invoice) is the real code path.
  *
- *   E2E_DEMO_PASSWORD=… E2E_OWNER_EMAIL=… E2E_OWNER_PASSWORD=… E2E_WEBHOOK_SECRET=… node e2e/billing.cjs
+ *   E2E_DEMO_PASSWORD=… E2E_OWNER_EMAIL=… E2E_OWNER_PASSWORD=… E2E_OWNER_TOTP_SECRET=… E2E_WEBHOOK_SECRET=… node e2e/billing.cjs
  */
 const path = require("node:path");
 const fs = require("node:fs");
@@ -26,10 +26,9 @@ const step = async (name, fn) => { try { await fn(); results.push(["PASS", name]
   results.push(["FAIL", name, e.message.split("\n").slice(0, 2).join(" | ")]);
   let i = 0; for (const p of pages) await p.screenshot({ path: path.join(OUT, `fail-${results.length}-${i++}.png`) }).catch(() => {}); } };
 
-async function login(page, email, pw, landing) {
-  await page.goto(`${BASE}/login`); await page.fill("input[name=email]", email); await page.fill("input[name=password]", pw);
-  await page.getByRole("button", { name: "Sign in" }).click(); await page.waitForURL(`${BASE}${landing}`);
-}
+const twoFactor = require("./lib/two-factor.cjs");
+/** The owner (Super Admin) must use two-factor sign-in: E2E_OWNER_TOTP_SECRET is its key. */
+const login = (page, email, pw, landing) => twoFactor.login(page, BASE, email, pw, landing, email === OWNER ? process.env.E2E_OWNER_TOTP_SECRET : undefined);
 const tag = (page, t) => page.evaluate((t) => {
   document.getElementById("e2e-tag")?.remove();
   const d = document.createElement("div"); d.id = "e2e-tag"; d.textContent = t;

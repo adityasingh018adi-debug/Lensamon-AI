@@ -54,6 +54,25 @@ The source of truth is the SQL in `apps/api/migrations/`. This document explains
 | 22 | `system_settings` | — (platform) | Key/value platform config (trial days, grace days, retention) | ✅ Phase 2 |
 | 23 | `usage_records` | ✅ (read) | Daily per-company usage: cameras connected, AI frames, AI events, notifications sent, evidence storage. Written by the rollup job (platform context); clients may only add `ai_frames` (AI ingest). `stream_minutes` not measured | ✅ Phase 6 |
 | 23a | `camera_daily_stats` | ✅ (read) | Daily per-camera read model for reports: health checks by result, outages, AI events. Keeps history after raw checks and events are pruned | ✅ Phase 6 (migration 0011) |
+| 24 | `mfa_recovery_codes` | ✅ | SHA-256 hashes of one-time 2FA recovery codes, used time | ✅ Phase 7 (migration 0012) |
+| 24a | `mfa_challenges` | — (platform only) | Hashed sign-in challenge between password and code: 5 min, attempt counter | ✅ Phase 7 (migration 0012) |
+
+### Migration 0012 (security and privacy, Phase 7)
+* `tenant_users`:
+  * `totp_secret_enc` holds the sealed secret, and `totp_pending_enc` holds it during set-up.
+  * `totp_last_step` provides replay protection.
+  * `totp_enabled_at` and `anonymised_at` are new.
+  * A CHECK stops 2FA from being on without a secret.
+* `tenants`:
+  * `require_2fa` is the company-wide policy.
+  * `purged_at` records when the purge ran. It is protected by the lifecycle guard trigger, so
+    tenants cannot change it.
+* The login and session lookup functions now also return the 2FA state.
+* `prune_audit_logs(days)` and `prune_login_attempts(days)` are `SECURITY DEFINER` functions with
+  hard minimums (365 and 30 days). The runtime role still cannot delete audit rows directly.
+* New settings: `security.require_2fa_super_admin`, `privacy.notification_retention_days`,
+  `privacy.login_attempt_retention_days`, `privacy.deleted_user_anonymise_days` and
+  `audit.retention_days`.
 
 "✅ schema" means the table, constraints, indexes and RLS policy exist and are tested for
 isolation, but the feature logic arrives in the phase named.

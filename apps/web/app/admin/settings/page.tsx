@@ -2,13 +2,16 @@
 import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { useSession } from "@/lib/session";
 import { dateTime, humanize } from "@/lib/format";
 import { Alert, Button, Card, CardHeader, Input, PageHeader, Spinner } from "@/components/ui";
 import { ChangePasswordCard } from "@/components/ChangePasswordCard";
+import { MyDataCard, TwoFactorCard } from "@/components/security";
 
 type S = { key: string; value: number; description: string; updated_at: string };
 
 export default function SettingsPage() {
+  const { me } = useSession();
   const { data, error, reload } = useApi<{ settings: S[] }>("/platform/settings");
   const [msg, setMsg] = useState<{ tone: "good" | "critical"; text: string } | null>(null);
   if (error) return <Alert tone="critical">{error}</Alert>;
@@ -45,7 +48,9 @@ export default function SettingsPage() {
             </ul>
           </Card>
         ))}
+        <TwoFactorCard email={me.user.email} />
         <ChangePasswordCard />
+        <MyDataCard />
       </div>
     </>
   );

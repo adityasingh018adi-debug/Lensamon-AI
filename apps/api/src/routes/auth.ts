@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { ANON_CONTEXT, type DbContext } from "../db.js";
+import { ANON_CONTEXT, SYSTEM_CONTEXT, type DbContext } from "../db.js";
 import { audit } from "../lib/audit.js";
 import { HttpError, badRequest, unauthorized } from "../lib/errors.js";
 import { issueUserToken, resetLink } from "../lib/users.js";
@@ -8,12 +8,17 @@ import { hashPassword, passwordProblem, verifyPassword } from "../security/passw
 import { hmac, randomToken, sha256 } from "../security/tokens.js";
 import { dbContext, requireAuth } from "../auth/context.js";
 import { sessionCookieName } from "../auth/plugin.js";
+import { hashRecoveryCode, openTotpSecret, verifyTotp } from "../security/totp.js";
+import { sendSecurityEmail } from "../lib/security-email.js";
+import mfaRoutes from "./mfa.js";
+
+const MAX_CHALLENGE_ATTEMPTS = 5;
 
 const email = z.string().trim().toLowerCase().email().max(254);
 const INVALID = "Invalid email or password.";
 
 export default async function authRoutes(app: FastifyInstance) {
-  const { config, db, settings, mailer } = app.deps;
+  const { config, db, settings, mailer, vault } = app.deps;
   const cookieName = sessionCookieName(config.cookieSecure);
   const reqMeta = (req: FastifyRequest) => ({ ip: req.ip, userAgent: req.headers["user-agent"] ?? null });
 
@@ -62,6 +67,26 @@ export default async function authRoutes(app: FastifyInstance) {
       throw new HttpError(403, "account_suspended", "This company account is suspended. Please contact Lensmon AI support.");
     }
 
+    if (user.totp_enabled) {
+      // Password accepted; the session starts only after the second factor (POST /login/2fa).
+      const challenge = randomToken(32);
+      await db.tx(SYSTEM_CONTEXT, async (c) => {
+        await c.query("DELETE FROM mfa_challenges WHERE user_id = $1 AND (used_at IS NOT NULL OR expires_at < now())", [user.id]);
+        await c.query("INSERT INTO mfa_challenges (token_hash, user_id, ip, expires_at) VALUES ($1, $2, $3, now() + interval '5 minutes')",
+          [sha256(challenge), user.id, req.ip]);
+      });
+      await recordAttempt(body.email, req.ip, false, "mfa_pending");
+      return { mfaRequired: true, challenge };
+    }
+
+    await recordAttempt(body.email, req.ip, true, "ok");
+    return startSession(req, reply, { ...user, email: body.email }, "password");
+  });
+
+  type SessionUser = { id: string; tenant_id: string | null; role: string; full_name: string; email: string };
+  async function startSession(req: FastifyRequest, reply: FastifyReply, user: SessionUser, method: "password" | "totp" | "recovery_code") {
+    const s = await settings.get();
+    const ctx: DbContext = { tenantId: user.tenant_id, userId: user.id, isPlatformAdmin: user.tenant_id === null };
     const token = randomToken(32);
     const session = await db.tx(ctx, async (c) => {
       await c.query("UPDATE tenant_users SET failed_login_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1", [user.id]);
@@ -69,18 +94,86 @@ export default async function authRoutes(app: FastifyInstance) {
         `INSERT INTO user_sessions (token_hash, user_id, tenant_id, expires_at, ip, user_agent)
          VALUES ($1, $2, $3, now() + make_interval(hours => $4), $5, $6) RETURNING id, expires_at`,
         [sha256(token), user.id, user.tenant_id, s["security.session_absolute_hours"], req.ip, req.headers["user-agent"]?.slice(0, 400) ?? null]);
-      await audit(c, { tenantId: user.tenant_id, actorUserId: user.id, actorRole: user.role, action: "auth.login", ...reqMeta(req) });
+      await audit(c, { tenantId: user.tenant_id, actorUserId: user.id, actorRole: user.role, action: "auth.login", ...reqMeta(req), metadata: { method } });
       return r.rows[0];
     });
-    await recordAttempt(body.email, req.ip, true, "ok");
-
     reply.setCookie(cookieName, token, {
       path: "/", httpOnly: true, secure: config.cookieSecure, sameSite: "lax", expires: new Date(session.expires_at),
     });
     return {
-      user: { id: user.id, email: body.email, fullName: user.full_name, role: user.role, tenantId: user.tenant_id },
+      user: { id: user.id, email: user.email, fullName: user.full_name, role: user.role, tenantId: user.tenant_id },
       csrfToken: hmac(config.SESSION_SECRET, `csrf:${session.id}`),
     };
+  }
+
+  // ---------------------------------------------------------------- login, second step
+  app.post("/login/2fa", {
+    config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+  }, async (req, reply) => {
+    const body = z.object({
+      challenge: z.string().min(20).max(200),
+      code: z.string().trim().max(20).optional(),
+      recoveryCode: z.string().trim().max(40).optional(),
+    }).refine((b) => !!b.code !== !!b.recoveryCode, "Enter either a code from your app or a recovery code").parse(req.body);
+    const s = await settings.get();
+    const expired = () => unauthorized("This sign-in has expired. Enter your email and password again.", "mfa_challenge_expired");
+
+    const found = await db.tx(SYSTEM_CONTEXT, async (c) => {
+      const ch = (await c.query(
+        `SELECT id, user_id, attempts FROM mfa_challenges
+         WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now() FOR UPDATE`, [sha256(body.challenge)])).rows[0];
+      if (!ch || ch.attempts >= MAX_CHALLENGE_ATTEMPTS) return null;
+      const u = (await c.query(
+        `SELECT u.id, u.tenant_id, u.role, u.full_name, u.email, u.status, u.locked_until, u.totp_enabled, u.totp_secret_enc,
+                u.totp_last_step, t.status AS tenant_status, (t.deleted_at IS NOT NULL) AS tenant_deleted
+         FROM tenant_users u LEFT JOIN tenants t ON t.id = u.tenant_id
+         WHERE u.id = $1 AND u.deleted_at IS NULL`, [ch.user_id])).rows[0];
+      return u ? { ch, u } : null;
+    });
+    if (!found) throw expired();
+    const { ch, u } = found;
+    if (u.status !== "active" || !u.totp_enabled || u.tenant_deleted || (u.tenant_id && u.tenant_status !== "active")) throw expired();
+    if (u.locked_until && new Date(u.locked_until) > new Date()) {
+      throw new HttpError(429, "account_locked", "Too many failed attempts. This account is temporarily locked. Try again later or reset your password.");
+    }
+
+    const ctx: DbContext = { tenantId: u.tenant_id, userId: u.id, isPlatformAdmin: u.tenant_id === null };
+    const result = await db.tx(ctx, async (c) => {
+      if (body.code) {
+        const step = verifyTotp(openTotpSecret(vault, u.id, u.totp_secret_enc), body.code, u.totp_last_step === null ? null : Number(u.totp_last_step));
+        if (step === null) return null;
+        // Compare-and-set, so two requests with the same code cannot both pass.
+        const upd = await c.query("UPDATE tenant_users SET totp_last_step = $2 WHERE id = $1 AND (totp_last_step IS NULL OR totp_last_step < $2)", [u.id, step]);
+        return upd.rowCount === 1 ? "totp" as const : null;
+      }
+      const used = await c.query(
+        "UPDATE mfa_recovery_codes SET used_at = now() WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL RETURNING id",
+        [u.id, hashRecoveryCode(body.recoveryCode!)]);
+      return used.rowCount === 1 ? "recovery_code" as const : null;
+    });
+
+    if (!result) {
+      await db.tx(SYSTEM_CONTEXT, (c) => c.query("UPDATE mfa_challenges SET attempts = attempts + 1 WHERE id = $1", [ch.id]));
+      await db.tx(ctx, async (c) => {
+        await c.query(
+          `UPDATE tenant_users SET failed_login_count = failed_login_count + 1,
+             locked_until = CASE WHEN failed_login_count + 1 >= $2 THEN now() + make_interval(mins => $3) ELSE locked_until END
+           WHERE id = $1`, [u.id, s["security.max_failed_logins"], s["security.lockout_minutes"]]);
+        await audit(c, { tenantId: u.tenant_id, actorUserId: u.id, actorRole: u.role, action: "auth.2fa_failed", ...reqMeta(req),
+          metadata: { method: body.code ? "totp" : "recovery_code" } });
+      });
+      await recordAttempt(u.email, req.ip, false, "bad_2fa_code");
+      throw unauthorized("That code is not correct. Check the time on your phone and try the newest code.", "invalid_2fa_code");
+    }
+
+    await db.tx(SYSTEM_CONTEXT, (c) => c.query("UPDATE mfa_challenges SET used_at = now() WHERE id = $1", [ch.id]));
+    await recordAttempt(u.email, req.ip, true, result === "totp" ? "ok_2fa" : "ok_recovery_code");
+    if (result === "recovery_code") {
+      const left = (await db.tx(ctx, (c) => c.query("SELECT count(*)::int AS n FROM mfa_recovery_codes WHERE user_id = $1 AND used_at IS NULL", [u.id]))).rows[0].n;
+      await sendSecurityEmail(mailer, u.email, u.full_name, "A recovery code was used to sign in",
+        `A one-time recovery code was used to sign in to your Lensmon AI account. ${left} recovery codes are left.\n\nIf this was not you, reset your password now and contact your administrator.`);
+    }
+    return startSession(req, reply, u, result);
   });
 
   // ---------------------------------------------------------------- logout
@@ -118,6 +211,7 @@ export default async function authRoutes(app: FastifyInstance) {
       subscription,
       csrfToken: a.csrfToken,
       demoMode: config.DEMO_MODE,
+      security: { totpEnabled: a.totpEnabled, mfaRequired: a.mfaRequired, mfaSetupRequired: a.mfaRequired && !a.totpEnabled },
     };
   });
 
@@ -190,4 +284,6 @@ export default async function authRoutes(app: FastifyInstance) {
     });
     return { ok: true };
   });
+
+  await app.register(mfaRoutes, { prefix: "/2fa" });
 }

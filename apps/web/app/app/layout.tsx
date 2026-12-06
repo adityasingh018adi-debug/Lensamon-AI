@@ -1,5 +1,5 @@
 "use client";
-import { Bell, Brain, Building2, Camera, ChartColumn, CreditCard, HeartPulse, LayoutDashboard, LifeBuoy, MonitorPlay, ScrollText, Settings, Users } from "lucide-react";
+import { Bell, Brain, Building2, Camera, ChartColumn, CreditCard, HeartPulse, LayoutDashboard, LifeBuoy, MonitorPlay, ScrollText, Settings, ShieldCheck, Users } from "lucide-react";
 import { AppShell, type NavItem } from "@/components/AppShell";
 import { NotificationBell } from "@/components/ai";
 import { SessionProvider, useSession } from "@/lib/session";
@@ -19,6 +19,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { href: "/app/subscription", label: "Subscription & billing", icon: CreditCard, show: can("billing.manage") },
     { href: "/app/support", label: "Support", icon: LifeBuoy, show: can("support.manage") },
     { href: "/app/audit", label: "Activity log", icon: ScrollText, show: can("audit.view") },
+    { href: "/app/privacy", label: "Privacy & data", icon: ShieldCheck, show: can("company.manage") },
     { href: "/app/settings", label: "Settings", icon: Settings },
   ];
   return <AppShell nav={nav} areaLabel="Company" headerExtra={<NotificationBell />}>{children}</AppShell>;

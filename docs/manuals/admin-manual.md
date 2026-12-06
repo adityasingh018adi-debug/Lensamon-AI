@@ -41,6 +41,32 @@ rules and evidence retention. Changes apply within 30 seconds. AI-related settin
   this. Alerts are kept.
 - **Snapshot retention** (`evidence.default_snapshot_retention_days`): how long evidence snapshots are kept.
 
+**Security and privacy** (Phase 7):
+- **Require 2FA for Super Admins** (`security.require_2fa_super_admin`, default on). Keep this on.
+- **Retention periods**:
+  - read notifications: 180 days;
+  - login attempts: 90 days;
+  - deleted users anonymised after 30 days;
+  - audit log: 730 days, never below 365.
+
+## Two-factor sign-in and privacy
+- **Your own 2FA.** Settings → *Two-factor sign-in*. You set it up at first sign-in, because
+  platform administrators must use it. Save the recovery codes somewhere offline.
+- **Lost your phone and your recovery codes?** On the server, run
+  `pnpm --filter @lensmon/api reset-2fa:prod <your email>`. You set 2FA up again at your next
+  sign-in.
+- **A client user lost their phone.** Clients → company → Users → *Reset 2FA*. This signs them
+  out and emails them. Their own Client Admin can also do it.
+- **Data retention** (`/admin/privacy`) shows:
+  - deleted companies waiting to be purged, and when;
+  - companies already purged;
+  - expired subscriptions due for review.
+
+  The hourly privacy job purges a company's operational data after its restore window. It keeps
+  invoices, payments and the audit log for tax and audit duties.
+- **Deletion requests** from clients arrive as urgent *Account* support tickets. Confirm with the
+  customer before deleting the company in Clients.
+
 ## AI features in plans
 Which AI rules a client can use comes from the plan's feature list (Plans & pricing):
 

@@ -13,7 +13,7 @@ type Detail = {
   tenant: Record<string, string | null> & { id: string; name: string; slug: string; status: string; deleted_at: string | null; purge_after: string | null; suspended_reason: string | null };
   subscription: null | { plan_name: string; plan_code: string; effective_status: string; billing_cycle: string; camera_limit: number; extra_cameras: number; total_camera_limit: number; price_paise: number; current_period_start: string; current_period_end: string; trial_ends_at: string | null; notes: string | null };
   history: { id: string; plan_name: string; status: string; billing_cycle: string; price_paise: number; current_period_start: string; current_period_end: string; created_at: string }[];
-  users: { id: string; email: string; full_name: string; role: string; status: string; last_login_at: string | null }[];
+  users: { id: string; email: string; full_name: string; role: string; status: string; last_login_at: string | null; totp_enabled: boolean }[];
   usage: { branches: number; cameras: number; cameras_online: number; cameras_ai: number; ai_events_30d: number; storage_bytes: number };
   payments: { id: string; amount_paise: number; status: string; method: string | null; captured_at: string | null; created_at: string }[];
 };
@@ -109,15 +109,22 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
         <Card className="lg:col-span-2">
           <CardHeader title="Users" action={!deleted && <Button variant="secondary" onClick={() => open("invite")}><UserPlus className="size-4" /> Invite admin</Button>} />
           <Table>
-            <thead><tr><Th>Name</Th><Th>Role</Th><Th>Status</Th><Th>Last sign-in</Th><Th></Th></tr></thead>
+            <thead><tr><Th>Name</Th><Th>Role</Th><Th>Status</Th><Th>Two-factor</Th><Th>Last sign-in</Th><Th></Th></tr></thead>
             <tbody>
               {data.users.map((u) => (
                 <tr key={u.id}>
                   <Td><div className="text-ink-100">{u.full_name}</div><div className="text-xs text-ink-400">{u.email}</div></Td>
                   <Td>{u.role === "client_admin" ? "Client Admin" : "Viewer"}</Td>
                   <Td><Badge tone={u.status === "active" ? "good" : u.status === "invited" ? "accent" : "neutral"}>{humanize(u.status)}</Badge></Td>
+                  <Td>{u.totp_enabled ? <Badge tone="good">On</Badge> : <span className="text-xs text-ink-400">Off</span>}</Td>
                   <Td>{relative(u.last_login_at)}</Td>
-                  <Td className="text-right">{u.status === "invited" && !deleted && (
+                  <Td className="whitespace-nowrap text-right">{u.totp_enabled && !deleted && (
+                    <Button variant="ghost" title="Reset two-factor (lost phone)" onClick={() => {
+                      if (window.confirm(`Reset two-factor sign-in for ${u.full_name}? Verify their identity first. They will be signed out and emailed.`)) {
+                        void run(() => api(`/platform/tenants/${id}/users/${u.id}/2fa/reset`, { method: "POST" }));
+                      }
+                    }}>Reset 2FA</Button>
+                  )}{u.status === "invited" && !deleted && (
                     <Button variant="ghost" onClick={() => { setInvite(null); setDialog("invite"); void run(async () => setInvite((await api<{ invitation: { emailed: boolean; link: string | null } }>(`/platform/tenants/${id}/invitations`, { method: "POST", body: { userId: u.id } })).invitation), true); }}>Resend invite</Button>
                   )}</Td>
                 </tr>

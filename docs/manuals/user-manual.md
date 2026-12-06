@@ -28,6 +28,33 @@ showing sample data.
 Add each site (store, office, warehouse). Cameras are assigned to branches. A branch with cameras
 can't be deleted until its cameras are moved.
 
+## Two-factor sign-in
+Settings → **Two-factor sign-in → Turn on**:
+1. Enter your password.
+2. Scan the QR code with an authenticator app (Google Authenticator, Microsoft Authenticator,
+   1Password, …).
+3. Type the 6-digit code.
+4. Save the 10 **recovery codes**. Each works once if you lose your phone.
+
+After that, sign-in asks for a code after your password. If your company requires 2FA, you are
+asked to set it up before you can continue. Lost your phone? Use a recovery code, or ask your
+Client Admin to reset your 2FA.
+
+**Your data.** Settings → *Download my data* gives you a ZIP of your account, sign-ins,
+notifications and actions.
+
+## Privacy & security (Client Admin)
+- **Require two-factor sign-in for everyone.** Turn on 2FA for yourself first. Then each user
+  without it is asked to set it up at their next request.
+- **Download company data.** A ZIP of your company's records: users, cameras, rules, alerts,
+  reports data, tickets, billing and the audit log. Passwords and camera credentials are never
+  included. Limited to 3 per hour.
+- **Retention.** Shows how long each kind of data is kept.
+- **Delete company account.** Type your company name to send the request. Lensmon AI staff will
+  contact you to confirm. Invoices and payment records are kept as the law requires.
+- Users & access → **Reset 2FA** for a user who lost their phone. This signs them out, and they
+  set it up again.
+
 ## Users & access (Client Admin)
 **Invite user**: choose Viewer or Client Admin and any extra permissions. Edit roles, disable or
 remove users. Your company always keeps at least one active Client Admin, and you can't change your

@@ -32,7 +32,7 @@ export function FeatureGrid({ items, light = false }: { items: { icon: LucideIco
 
 export function Prose({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-14 text-[15px] leading-relaxed text-ink-200 sm:px-6 [&_h2]:mt-10 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white [&_li]:mt-1.5 [&_p]:mt-4 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5">
+    <div className="mx-auto max-w-3xl px-4 py-14 text-[15px] leading-relaxed text-ink-200 sm:px-6 [&_h2]:mt-10 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white [&_li]:mt-1.5 [&_p]:mt-4 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_table]:mt-4 [&_table]:w-full [&_td]:border-b [&_td]:border-ink-700 [&_td]:py-2 [&_td]:pr-4 [&_td:last-child]:text-right [&_td:last-child]:text-ink-100">
       {children}
     </div>
   );

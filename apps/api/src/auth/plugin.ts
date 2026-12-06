@@ -3,7 +3,7 @@ import fp from "fastify-plugin";
 import { ANON_CONTEXT } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 import { hmac, safeEqual, sha256 } from "../security/tokens.js";
-import { dbContext, permissionsFor, type Auth, type Role } from "./context.js";
+import { dbContext, mfaSetupPending, permissionsFor, type Auth, type Role } from "./context.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -16,8 +16,11 @@ const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /** Routes that may be called without a CSRF token (no session yet, or token-authenticated). */
 const CSRF_EXEMPT = new Set([
   "/api/auth/login", "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/accept-invite",
-  "/api/public/demo-requests",
+  "/api/public/demo-requests", "/api/auth/login/2fa",
 ]);
+/** While two-factor setup is pending, a session may reach only these routes. */
+const MFA_SETUP_ALLOWED = (url: string) =>
+  url === "/api/auth/me" || url === "/api/auth/logout" || url.startsWith("/api/auth/2fa") || url.startsWith("/api/public/");
 
 async function authPlugin(app: FastifyInstance) {
   const { config, db, settings } = app.deps;
@@ -57,6 +60,8 @@ async function authPlugin(app: FastifyInstance) {
           fullName: row.full_name,
           permissions: permissionsFor(row.role, row.extra_permissions),
           csrfToken: hmac(config.SESSION_SECRET, `csrf:${row.session_id}`),
+          totpEnabled: row.totp_enabled,
+          mfaRequired: row.tenant_id === null ? s["security.require_2fa_super_admin"] === 1 : row.tenant_require_2fa,
         };
         // Sliding idle window; write at most once a minute.
         if (Date.now() - new Date(row.last_seen_at).getTime() > 60_000) {
@@ -79,6 +84,10 @@ async function authPlugin(app: FastifyInstance) {
       if (typeof sent !== "string" || !safeEqual(sent, req.auth.csrfToken)) {
         throw new HttpError(403, "csrf_failed", "Security token missing or invalid. Reload the page and try again.");
       }
+    }
+
+    if (req.auth && mfaSetupPending(req.auth) && !MFA_SETUP_ALLOWED(req.routeOptions.url ?? req.url)) {
+      throw new HttpError(403, "mfa_setup_required", "Set up two-factor sign-in to continue.");
     }
   });
 }

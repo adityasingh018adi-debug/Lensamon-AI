@@ -23,6 +23,7 @@ import aiInternalRoutes from "./routes/ai-internal.js";
 import { billingTenantRoutes, billingPlatformRoutes, razorpayWebhookRoutes } from "./routes/billing.js";
 import { tenantReportRoutes, platformReportRoutes } from "./routes/reports.js";
 import { supportTenantRoutes, supportPlatformRoutes } from "./routes/support.js";
+import { privacyAuthRoutes, privacyPlatformRoutes, privacyTenantRoutes } from "./routes/privacy.js";
 import { HttpRazorpay, type RazorpayClient } from "./billing/razorpay.js";
 import { DisabledGateway, MediaMtxGateway, type Gateway } from "./media/gateway.js";
 import { probeCamera, type ProbeInput, type ProbeOptions, type ProbeReport } from "./cameras/probe.js";
@@ -51,6 +52,8 @@ export type Deps = {
 declare module "fastify" {
   interface FastifyInstance {
     deps: Deps;
+    /** Every route registered (method + URL), used by the security test suite to cover all of them. */
+    routeInventory: { method: string; url: string }[];
   }
 }
 
@@ -85,6 +88,12 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
       probe: (input, opts) => probeCamera(input, opts),
       checkEndpoint: (host, port) => checkCameraEndpoint(host, port),
     },
+  });
+
+  const inventory: { method: string; url: string }[] = [];
+  app.decorate("routeInventory", inventory);
+  app.addHook("onRoute", (r) => {
+    for (const m of [r.method].flat()) if (m !== "HEAD") inventory.push({ method: m, url: r.url });
   });
 
   app.addHook("onClose", async () => {
@@ -149,5 +158,8 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(platformReportRoutes, { prefix: "/api/platform/reports" });
   await app.register(supportTenantRoutes, { prefix: "/api/tenant/support" });
   await app.register(supportPlatformRoutes, { prefix: "/api/platform/support" });
+  await app.register(privacyTenantRoutes, { prefix: "/api/tenant/privacy" });
+  await app.register(privacyAuthRoutes, { prefix: "/api/auth" });
+  await app.register(privacyPlatformRoutes, { prefix: "/api/platform/privacy" });
   return app;
 }

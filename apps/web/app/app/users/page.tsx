@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Camera, Pencil, Trash2, UserPlus } from "lucide-react";
+import { Camera, KeyRound, Pencil, Trash2, UserPlus } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
@@ -9,7 +9,7 @@ import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Select, Sp
 import { InviteResult } from "@/components/InviteResult";
 import { CameraAccessModal } from "./CameraAccessModal";
 
-type U = { id: string; email: string; full_name: string; phone: string | null; role: "client_admin" | "client_viewer"; status: string; extra_permissions: string[]; last_login_at: string | null };
+type U = { id: string; email: string; full_name: string; phone: string | null; role: "client_admin" | "client_viewer"; status: string; extra_permissions: string[]; last_login_at: string | null; totp_enabled: boolean };
 const PERM_LABEL: Record<string, string> = { "alerts.manage": "Manage alerts", "cameras.manage": "Configure cameras", "billing.manage": "View billing", "support.manage": "Raise support tickets" };
 
 export default function UsersPage() {
@@ -18,6 +18,7 @@ export default function UsersPage() {
   const [dialog, setDialog] = useState<null | "invite" | U>(null);
   const [removing, setRemoving] = useState<U | null>(null);
   const [access, setAccess] = useState<U | null>(null);
+  const [resetting, setResetting] = useState<U | null>(null);
   const [invite, setInvite] = useState<{ emailed: boolean; link: string | null } | null>(null);
   const [role, setRole] = useState<"client_admin" | "client_viewer">("client_viewer");
   const [formError, setFormError] = useState<string | null>(null);
@@ -41,7 +42,7 @@ export default function UsersPage() {
         actions={<Button onClick={() => openDialog("invite")}><UserPlus className="size-4" /> Invite user</Button>} />
       <Card>
         <Table>
-          <thead><tr><Th>User</Th><Th>Role</Th><Th>Extra permissions</Th><Th>Status</Th><Th>Last sign-in</Th><Th></Th></tr></thead>
+          <thead><tr><Th>User</Th><Th>Role</Th><Th>Extra permissions</Th><Th>Status</Th><Th>Two-factor</Th><Th>Last sign-in</Th><Th></Th></tr></thead>
           <tbody>
             {data.users.map((u) => (
               <tr key={u.id}>
@@ -49,8 +50,11 @@ export default function UsersPage() {
                 <Td>{u.role === "client_admin" ? <Badge tone="accent">Client Admin</Badge> : <Badge>Viewer</Badge>}</Td>
                 <Td className="text-xs">{u.extra_permissions.length ? u.extra_permissions.map((p) => PERM_LABEL[p] ?? p).join(", ") : "—"}</Td>
                 <Td><Badge tone={u.status === "active" ? "good" : u.status === "invited" ? "accent" : "neutral"} dot>{humanize(u.status)}</Badge></Td>
+                <Td>{u.totp_enabled ? <Badge tone="good">On</Badge> : <span className="text-xs text-ink-400">Off</span>}</Td>
                 <Td>{relative(u.last_login_at)}</Td>
                 <Td className="whitespace-nowrap text-right">
+                  {u.totp_enabled && u.id !== me.user.id &&
+                    <Button variant="ghost" onClick={() => { setFormError(null); setResetting(u); }} aria-label={`Reset two-factor for ${u.full_name}`} title="Reset two-factor (lost phone)"><KeyRound className="size-4" /></Button>}
                   {u.status === "invited" && <Button variant="ghost" onClick={() => { openDialog("invite"); void run(async () => setInvite((await api<{ invitation: { emailed: boolean; link: string | null } }>(`/tenant/users/${u.id}/resend-invite`, { method: "POST" })).invitation), false); }}>Resend</Button>}
                   {u.role === "client_viewer" && !u.extra_permissions.includes("cameras.manage") &&
                     <Button variant="ghost" onClick={() => setAccess(u)} aria-label={`Camera access for ${u.full_name}`} title="Camera access"><Camera className="size-4" /></Button>}
@@ -111,6 +115,17 @@ export default function UsersPage() {
               <Button disabled={busy}>{editing ? "Save changes" : "Send invitation"}</Button></div>
           </form>
         )}
+      </Modal>
+
+      <Modal open={resetting !== null} onClose={() => setResetting(null)} title="Reset two-factor sign-in">
+        <div className="space-y-4">
+          {formError && <Alert tone="critical">{formError}</Alert>}
+          <p className="text-sm text-ink-200">Use this when <b className="text-white">{resetting?.full_name}</b> has lost their phone and their recovery codes.
+            Two-factor sign-in is turned off for them, they are signed out everywhere and get an email. If your company requires two-factor sign-in, they must set it up again at their next sign-in.</p>
+          <p className="text-xs text-ink-400">Check it is really them (for example by phone) before resetting.</p>
+          <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setResetting(null)}>Cancel</Button>
+            <Button variant="danger" disabled={busy} onClick={() => resetting && run(async () => { await api(`/tenant/users/${resetting.id}/2fa/reset`, { method: "POST" }); setResetting(null); }, false)}>Reset two-factor</Button></div>
+        </div>
       </Modal>
 
       {access && <CameraAccessModal user={access} onClose={() => setAccess(null)} />}

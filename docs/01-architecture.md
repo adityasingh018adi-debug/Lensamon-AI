@@ -58,7 +58,7 @@ worth keeping can then be ported module by module.
 
 | Module | Owns tables | Responsibilities |
 |---|---|---|
-| `auth` | `tenant_users` (credentials), `user_sessions`, `password_reset_tokens`, `login_attempts` | Login, logout, sessions, password reset, lockout, optional TOTP 2FA *(Phase 7)* |
+| `auth` | `tenant_users` (credentials), `user_sessions`, `password_reset_tokens`, `login_attempts` | Login, logout, sessions, password reset, lockout, TOTP 2FA with recovery codes and required-2FA policy *(Phase 7, built)* |
 | `platform` (Super Admin) | `tenants`, `subscription_plans`, `system_settings` | Client lifecycle, plans, platform metrics |
 | `tenant` (Client Admin) | `branches`, `tenant_users`, `user_roles` | Company profile, branches, users, permissions |
 | `cameras` *(Phase 3)* | `cameras`, `camera_credentials`, `camera_streams`, `camera_health` | CRUD, connection wizard, health, limits |
@@ -68,6 +68,7 @@ worth keeping can then be ported module by module.
 | `reports` *(Phase 6, built)* | `camera_daily_stats`, `usage_records` (rollup job every 10 min) | Summaries, branch/camera history, PDF/XLSX/CSV exports (`docs/reports.md`) |
 | `audit` | `audit_logs` | Append-only log of security-relevant actions |
 | `support` *(Phase 6, built)* | `support_tickets`, `support_ticket_messages` | Tickets between clients and platform, internal notes, emails |
+| `privacy` *(Phase 7, built)* (`src/privacy`, `routes/privacy.ts`, hourly `privacy` worker queue) | `mfa_recovery_codes`, `mfa_challenges`, retention settings | Company and personal data exports, deletion requests, tenant purge, user anonymisation, retention (`docs/security-and-privacy.md`) |
 
 ## 4. Tenant isolation — how it actually works
 

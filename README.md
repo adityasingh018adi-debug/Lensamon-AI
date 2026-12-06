@@ -6,14 +6,15 @@ Multi-tenant AI camera monitoring SaaS. Each subscribing company gets its own se
 for cameras, AI alerts, reports and billing. The platform owner manages clients, plans and
 revenue from a Super Admin console.
 
-> **Status: Phase 6 of 8 (reporting) complete and lab-tested.** Built so far:
+> **Status: Phase 7 of 8 (security hardening) complete and lab-tested.** Built so far:
 > - commercial foundation;
 > - cameras, live video and the Edge agent;
 > - AI detection with rules, alerts and notifications;
 > - SaaS billing with Razorpay and GST invoices (tested against a local Razorpay stand-in);
-> - reports with charts, PDF/Excel/CSV exports, branch and camera history, usage rollups and support tickets.
+> - reports with charts, PDF/Excel/CSV exports, branch and camera history, usage rollups and support tickets;
+> - security hardening: TOTP two-factor sign-in, strict nonce CSP, privacy controls (exports, deletion, retention), penetration-style test suite, CI with dependency audits, and draft legal documents.
 >
-> Security hardening (Phase 7) and production deployment (Phase 8) are **not done yet**.
+> Production deployment (Phase 8) is **not done yet**. The legal drafts in `docs/legal/` **need a lawyer's review**, and an external penetration test is recommended before launch.
 > AI accuracy on real CCTV footage **has not been measured yet**; see
 > [`docs/ai-evaluation.md`](docs/ai-evaluation.md). Real Razorpay keys have not been used yet.
 > [`PROGRESS.md`](PROGRESS.md) says exactly what works and what doesn't.
@@ -113,6 +114,8 @@ See [`docs/testing.md`](docs/testing.md).
 
 * [Architecture](docs/01-architecture.md): services, tenant isolation, video and AI design
 * [Database](docs/02-database.md): entities, RLS, backups
+* [Security and privacy](docs/security-and-privacy.md): 2FA, CSP, data export, deletion and retention
+* [Legal drafts](docs/legal/README.md): privacy policy, terms, DPA, CCTV policy template (drafts for legal review)
 * [Roadmap](docs/03-roadmap.md): the eight phases and what each needs from you
 * [Dependencies & costs](docs/04-dependencies-and-costs.md): licences, services, running costs, pricing risk
 * [Cameras and video](docs/cameras-and-video.md) · [AI evaluation](docs/ai-evaluation.md) · [Billing](docs/billing.md)

@@ -8,6 +8,8 @@ import { dbContext, requireAuth, requireTenantPermission, VIEWER_GRANTABLE, type
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { inviteLink, issueUserToken } from "../lib/users.js";
+import { sendSecurityEmail } from "../lib/security-email.js";
+import { resetUserMfa } from "./mfa.js";
 
 const uuid = z.string().uuid();
 const idParam = z.object({ id: uuid });
@@ -96,7 +98,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
     const a = requireAuth(req);
     return db.tx(dbContext(a), async (c) => {
       const t = (await c.query(
-        `SELECT id, name, legal_name, slug, gstin, contact_name, contact_email, contact_phone, address_line, city, state, pincode, country, status, created_at
+        `SELECT id, name, legal_name, slug, gstin, contact_name, contact_email, contact_phone, address_line, city, state, pincode, country, status, require_2fa, created_at
          FROM tenants WHERE id = $1`, [a.tenantId])).rows[0];
       if (!t) throw notFound();
       return t;
@@ -133,6 +135,21 @@ export default async function tenantRoutes(app: FastifyInstance) {
       const r = await c.query(`UPDATE tenants SET ${sets.join(", ")} WHERE id = $1 RETURNING id, name`, params);
       await audit(c, { ...meta(req, a), action: "tenant.profile_updated", targetType: "tenant", targetId: a.tenantId, metadata: { fields: Object.keys(body) } });
       return r.rows[0];
+    });
+  });
+
+  // ------------------------------------------------------------------ security policy
+  app.put("/security", async (req) => {
+    const a = requireTenantPermission(req, "company.manage");
+    const body = z.object({ require2fa: z.boolean() }).parse(req.body);
+    if (body.require2fa && !a.totpEnabled) {
+      throw badRequest("Turn on two-factor sign-in for your own account first (Account → Security).", "mfa_not_enabled");
+    }
+    return db.tx(dbContext(a), async (c) => {
+      const r = await c.query("UPDATE tenants SET require_2fa = $2 WHERE id = $1 RETURNING require_2fa", [a.tenantId, body.require2fa]);
+      const without = (await c.query("SELECT count(*)::int AS n FROM tenant_users WHERE deleted_at IS NULL AND status = 'active' AND NOT totp_enabled")).rows[0].n;
+      await audit(c, { ...meta(req, a), action: "tenant.security_policy_updated", targetType: "tenant", targetId: a.tenantId, metadata: body });
+      return { require2fa: r.rows[0].require_2fa, usersWithout2fa: without };
     });
   });
 
@@ -218,7 +235,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
     const a = requireTenantPermission(req, "users.manage");
     return db.tx(dbContext(a), async (c) => ({
       users: (await c.query(
-        `SELECT id, email, full_name, phone, role, status, extra_permissions, last_login_at, created_at
+        `SELECT id, email, full_name, phone, role, status, extra_permissions, last_login_at, created_at, totp_enabled
          FROM tenant_users WHERE deleted_at IS NULL ORDER BY created_at`)).rows,
       grantablePermissions: VIEWER_GRANTABLE,
     }));
@@ -298,6 +315,21 @@ export default async function tenantRoutes(app: FastifyInstance) {
       await audit(c, { ...meta(req, a), action: "tenant.user_removed", targetType: "user", targetId: id });
       return { ok: true };
     });
+  });
+
+  app.post("/users/:id/2fa/reset", async (req) => {
+    const a = requireTenantPermission(req, "users.manage");
+    const { id } = idParam.parse(req.params);
+    if (id === a.userId) throw badRequest("Use Account → Security to change your own two-factor sign-in.", "self_change");
+    const u = await db.tx(dbContext(a), async (c) => {
+      const u = await resetUserMfa(c, id); // RLS: only users of this company are visible
+      if (!u) throw notFound("User not found");
+      await audit(c, { ...meta(req, a), action: "tenant.user_2fa_reset", targetType: "user", targetId: id });
+      return u;
+    });
+    await sendSecurityEmail(mailer, u.email, u.full_name, "two-factor sign-in reset",
+      `${a.fullName} reset two-factor sign-in on your Lensmon AI account, and you were signed out everywhere. Set it up again the next time you sign in.\n\nIf you did not ask for this, contact your administrator.`);
+    return { ok: true };
   });
 
   app.post("/users/:id/resend-invite", async (req) => {

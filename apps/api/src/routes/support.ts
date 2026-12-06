@@ -61,7 +61,7 @@ async function clientRecipients(c: pg.PoolClient, tenantId: string, createdBy: s
   return clientRecipients(c, tenantId, null);
 }
 
-async function notifyStaff(db: Db, origin: string, t: { id: string; tenant_id: string; ticket_no: number; subject: string; assigned_to: string | null }, what: string, text: string, key: string, log: FastifyRequest["log"]) {
+export async function notifyStaff(db: Db, origin: string, t: { id: string; tenant_id: string; ticket_no: number; subject: string; assigned_to: string | null }, what: string, text: string, key: string, log: FastifyRequest["log"]) {
   try {
     await db.tx(SYSTEM_CONTEXT, async (c) => {
       const tenant = (await c.query("SELECT name FROM tenants WHERE id = $1", [t.tenant_id])).rows[0]?.name ?? "";

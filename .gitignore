@@ -21,3 +21,6 @@ next-env.d.ts
 services/ai/models/*.onnx
 .pytest_cache/
 !services/ai/tests/data/
+
+# e2e failure screenshots (debug only)
+docs/screenshots/**/fail-*.png

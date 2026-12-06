@@ -1,0 +1,64 @@
+# Continuous integration: typecheck, tests and dependency audits on every push and pull request.
+# Test-only database passwords below are for the throwaway CI container, never for a real server.
+name: CI
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"   # weekly, so newly published advisories are caught without a code change
+permissions:
+  contents: read
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci_superuser_pw
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://lensmon_app:ci_app_pw@localhost:5432/lensmon_test
+      TEST_DATABASE_MIGRATOR_URL: postgres://lensmon_migrator:ci_migrator_pw@localhost:5432/lensmon_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Create database roles
+        run: >-
+          PGPASSWORD=ci_superuser_pw psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d postgres
+          -v migrator_password=ci_migrator_pw -v app_password=ci_app_pw -f infra/postgres/init.sql
+      - run: pnpm -r typecheck
+      - name: API tests (incl. tenant isolation and the penetration-style suite)
+        run: pnpm --filter @lensmon/api test
+      - name: Web build
+        run: pnpm --filter @lensmon/web build
+      - name: Dependency audit (npm advisories)
+        run: pnpm audit --prod
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt pip-audit
+      - name: Fetch the pinned detector model (checksum verified)
+        run: sh scripts/fetch_models.sh yolox_tiny
+      - run: python -m pytest -q
+      - name: Dependency audit (PyPI advisories)
+        run: pip-audit -r requirements.txt

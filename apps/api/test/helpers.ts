@@ -5,6 +5,8 @@ import { loadConfig } from "../src/config.js";
 import { createDb, SYSTEM_CONTEXT, type Db } from "../src/db.js";
 import { ConsoleMailer } from "../src/lib/mailer.js";
 import { hashPassword } from "../src/security/passwords.js";
+import { CredentialVault } from "../src/security/credentials.js";
+import { newTotpSecret, sealTotpSecret, totpCode } from "../src/security/totp.js";
 import { TEST_DATABASE_URL } from "./env.js";
 
 export const PASSWORD = "Correct-Horse-42";
@@ -58,18 +60,42 @@ export class Agent {
   del = (url: string) => this.request("DELETE", url);
 
   async login(email: string, password = PASSWORD) {
-    const res = await this.post("/api/auth/login", { email, password });
+    let res = await this.post("/api/auth/login", { email, password });
+    if (res.statusCode === 200 && res.json().mfaRequired) {
+      const t = TOTP_USERS.get(email.toLowerCase());
+      if (!t) throw new Error(`${email} has 2FA on but the test does not know its secret`);
+      // Tests sign in many times within one 30 s step; a code is accepted once, so forget the last step.
+      await t.db.tx(SYSTEM_CONTEXT, (c) => c.query("UPDATE tenant_users SET totp_last_step = NULL WHERE email = $1", [email]));
+      res = await this.post("/api/auth/login/2fa", { challenge: res.json().challenge, code: totpCode(t.secret) });
+    }
     if (res.statusCode !== 200) throw new Error(`login failed for ${email}: ${res.statusCode} ${res.body}`);
     this.csrf = res.json().csrfToken;
     return this;
   }
 }
 
-export async function createSuperAdmin(db: Db, email = `owner-${randomUUID().slice(0, 8)}@lensmon.test`) {
+/** Users with 2FA turned on by the helpers, so Agent.login can answer the second step. */
+const TOTP_USERS = new Map<string, { secret: string; db: Db }>();
+const testVault = new CredentialVault(`1:${Buffer.alloc(32, 7).toString("base64")}`);
+
+/** Turns on 2FA for a user directly in the DB (same vault key as makeApp). Returns the secret. */
+export async function enableTotp(db: Db, email: string, secret = newTotpSecret()) {
+  await db.tx(SYSTEM_CONTEXT, async (c) => {
+    const u = (await c.query("SELECT id FROM tenant_users WHERE email = $1 AND deleted_at IS NULL", [email])).rows[0];
+    await c.query("UPDATE tenant_users SET totp_secret_enc = $2, totp_enabled = true, totp_enabled_at = now(), totp_last_step = NULL WHERE id = $1",
+      [u.id, sealTotpSecret(testVault, u.id, secret)]);
+  });
+  TOTP_USERS.set(email.toLowerCase(), { secret, db });
+  return secret;
+}
+
+/** Super Admins must use 2FA (platform default), so test owners are created with it on. */
+export async function createSuperAdmin(db: Db, email = `owner-${randomUUID().slice(0, 8)}@lensmon.test`, opts: { totp?: boolean } = {}) {
   const hash = await hashPassword(PASSWORD);
   await db.tx(SYSTEM_CONTEXT, (c) => c.query(
     "INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status) VALUES (NULL, 'super_admin', $1, 'Owner', $2, 'active')",
     [email, hash]));
+  if (opts.totp !== false) await enableTotp(db, email);
   return email;
 }
 

@@ -197,11 +197,54 @@ Details: `docs/reports.md`.
 - Branch figures follow a camera's current branch.
 - Uptime is sample-based: the share of health checks that found the camera online.
 
-## Phase 7 — Security hardening ⬜ · Phase 8 — Production deployment ⬜
+## Phase 7 — Security hardening ✅ (lab-tested; external review recommended)
+- [x] TOTP two-factor sign-in:
+  - encrypted secret, replay protection and 10 hashed recovery codes;
+  - a login challenge step (5 minutes, 5 attempts, counts towards lockout);
+  - set-up with a QR code drawn in the browser.
+- [x] 2FA policy:
+  - required for Super Admins by default (setting), and per company when the Client Admin turns it on;
+  - sessions without 2FA are restricted server-side to set-up routes;
+  - resets by the Client Admin, by a Super Admin, or with the server CLI (`reset-2fa`).
+- [x] Strict Content-Security-Policy with a per-request nonce (`proxy.ts`), plus HSTS, Permissions-Policy and COOP.
+- [x] Penetration-style suite built from the API's own route table (`pentest.test.ts`).
+  - It found one issue: unfavouriting another company's camera answered 200. It now answers 404.
+- [x] Privacy controls:
+  - company data export and personal data download (no secrets);
+  - deletion request;
+  - tenant purge keeping tax and audit records;
+  - user anonymisation;
+  - retention of notifications, login attempts, sessions, challenges and the audit log, with database-enforced minimums;
+  - Super Admin *Data retention* page and client *Privacy & security* page.
+- [x] CI (`.github/workflows/ci.yml`): typecheck, API tests on Postgres 16, web build, `pnpm audit --prod`, AI tests and `pip-audit`; it also runs weekly.
+  - Audits are clean. FastAPI was upgraded to 0.165.2 (Starlette 1.7.0) to fix pip-audit findings.
+- [x] Drafts in `docs/legal/`: privacy policy, terms, data processing agreement, and a CCTV surveillance policy template with signage text.
+  - The public `/privacy` and `/terms` pages were rewritten and say *draft, pending legal review*.
+- [x] Tests:
+  - API: 242 passing, 5 skipped (28 new).
+  - Browser: `e2e/security.cjs` 13/13.
+  - Regression: smoke 18/18, reports 11/11 with 2FA on.
+- [x] Docs: `docs/security-and-privacy.md`, security checklist, API, database, testing and manuals.
+
+### Known limitations of Phase 7
+- **Legal review needed.** The privacy policy, terms, DPA and CCTV template are drafts. A lawyer
+  must review them against the DPDP Act 2023 and Rules; `docs/legal/README.md` lists 12 questions.
+- **No external penetration test yet.** It is recommended before launch.
+- `style-src` still allows `'unsafe-inline'`, for React style attributes. Scripts are nonce-only.
+- **Company deletion is staff-confirmed, not self-service.** The button opens an urgent ticket.
+- 2FA is TOTP only: no WebAuthn/passkeys and no SMS.
+- The billing e2e is state-dependent. Two steps need a fresh database (see `docs/testing.md`);
+  on the lab database it gave 9/11.
+
+## Phase 8 — Production deployment ⬜
 See `docs/03-roadmap.md`.
 
 ## How to resume
 1. `pnpm install`, then start Postgres and Redis and create `.env` (see README).
-2. `pnpm migrate && pnpm test` should show 214 passing tests (219 with `MEDIAMTX_BIN` pointing to a MediaMTX binary).
+2. `pnpm migrate && pnpm test` should show 242 passing tests (247 with `MEDIAMTX_BIN` pointing to a MediaMTX binary).
    `services/ai`: `.venv/bin/python -m pytest` shows 20 passing.
-3. Continue with the first unchecked item of the current phase above.
+3. The lab owner account has 2FA on. Keep its secret outside the repository and pass it to the
+   e2e scripts as `E2E_OWNER_TOTP_SECRET` (reports, billing) or `E2E_OWNER_TOTP_FILE` (security).
+   Use `E2E_ADMIN_TOTP_SECRET` for smoke. If it is lost, run
+   `pnpm --filter @lensmon/api reset-2fa <email>`.
+4. Continue with the first unchecked item of the current phase above.

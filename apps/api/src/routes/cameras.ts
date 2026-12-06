@@ -458,7 +458,13 @@ export default async function cameraRoutes(app: FastifyInstance) {
   app.delete("/cameras/:id/favourite", async (req) => {
     const a = requireTenantPermission(req, "cameras.view");
     const { id } = idParam.parse(req.params);
-    await db.tx(dbContext(a), (c) => c.query("DELETE FROM user_camera_favourites WHERE user_id = $1 AND camera_id = $2", [a.userId, id]));
+    await db.tx(dbContext(a), async (c) => {
+      // Removing your own favourite always works (even after losing access); otherwise the camera must be one you can see.
+      const removed = (await c.query("DELETE FROM user_camera_favourites WHERE user_id = $1 AND camera_id = $2", [a.userId, id])).rowCount;
+      if (!removed && !(await c.query(`SELECT 1 FROM cameras c WHERE c.id = $1 AND c.deleted_at IS NULL ${viewerScope(a)}`, [id])).rowCount) {
+        throw notFound("Camera not found");
+      }
+    });
     return { ok: true };
   });
 

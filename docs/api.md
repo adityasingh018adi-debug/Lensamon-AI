@@ -1,4 +1,4 @@
-# Lensmon AI — API Reference (v0.5, Phase 5)
+# Lensmon AI — API Reference (v0.7, Phase 7)
 
 Base path `/api`. JSON in and out. The web app reaches the API same-origin through the Next.js
 `/api` proxy.
@@ -30,6 +30,15 @@ the request.
 | POST | `/reset-password` | `{token, password}` | Revokes all sessions |
 | POST | `/accept-invite` | `{token, password}` | Activates an invited user |
 | POST | `/change-password` | `{currentPassword, newPassword}` | Signs out other sessions |
+| POST | `/login/2fa` | `{challenge, code}` | Second step when `/login` answered `{mfaRequired:true, challenge}`; `code` is a 6-digit app code or a recovery code. Challenge: 5 min, 5 attempts. No CSRF token needed |
+| GET | `/2fa` | | `{enabled, enabledAt, setupPending, required, recoveryCodesLeft}` |
+| POST | `/2fa/setup` | `{password}` | Returns `{secret, otpauthUri}` (pending until enabled) |
+| POST | `/2fa/enable` | `{code}` | Returns `{recoveryCodes}` once; signs out other sessions |
+| POST | `/2fa/disable` | `{password, code}` | 403 when policy requires 2FA |
+| POST | `/2fa/recovery-codes` | `{password, code}` | New set of 10; old ones stop working |
+| GET | `/my-data` | | ZIP of the caller's own data (5/hour) |
+
+`/me` also returns `security: {totpEnabled, mfaRequired, mfaSetupRequired}`. While `mfaSetupRequired` is true, every other route answers **403 `mfa_setup_required`**, except `/auth/me`, `/auth/logout`, `/auth/2fa*` and `/public/*`.
 
 ## Super Admin (`/platform`, role `super_admin`)
 | Method | Path | Purpose |
@@ -52,6 +61,12 @@ the request.
 | GET | `/audit-logs?tenantId&limit` | |
 | GET | `/demo-requests` · PATCH `/demo-requests/:id` `{status}` | |
 | GET | `/payments` | All payment attempts (Razorpay incl. failed, and manual) with invoice links |
+
+### Security and privacy (Phase 7)
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/platform/tenants/:id/users/:userId/2fa/reset` | Reset a client user's 2FA; signs them out, emails them, audited |
+| GET | `/platform/privacy/retention` | Deleted companies waiting to be purged, recent purges, and expired subscriptions due for review |
 
 ### Reports and support (`/platform/reports`, `/platform/support`, role `super_admin`)
 | Method | Path | Purpose |
@@ -85,6 +100,15 @@ the request.
 | GET | `/users` · POST · PATCH `/:id` · DELETE `/:id` · POST `/:id/resend-invite` | users.manage |
 | GET | `/subscription` | billing.manage (summary; the billing page uses `/billing`) |
 | GET | `/audit-logs` | audit.view |
+
+### Security and privacy (`/tenant`, Phase 7)
+| Method | Path | Permission | Purpose |
+|---|---|---|---|
+| PUT | `/security` | `company.manage` | `{require2fa}`; the caller must have 2FA on; returns `usersWithout2fa` |
+| POST | `/users/:id/2fa/reset` | `users.manage` | Reset another user's 2FA (not your own) |
+| GET | `/privacy` | `company.manage` | Retention periods, export and deletion status |
+| GET | `/privacy/export` | `company.manage` | Company data ZIP (3/hour), secrets removed |
+| POST | `/privacy/deletion-request` | `company.manage` | `{confirmName, reason?}` (name must match, ignoring case; 3/hour); opens an urgent ticket for staff |
 
 ### Billing (`/tenant/billing`, permission `billing.manage`)
 | Method | Path | Purpose |

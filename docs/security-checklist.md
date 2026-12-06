@@ -2,6 +2,8 @@
 
 ✅ implemented and covered by automated tests · 🟡 implemented, not yet tested · ⬜ planned (phase)
 
+**Status after Phase 7:** every Phase 7 item is done. The remaining ⬜ items are Phase 8 (production deployment), future options, or owner actions (legal review, external penetration test).
+
 ## Authentication & sessions
 - ✅ Argon2id password hashing (OWASP parameters); timing-equalised login for unknown emails
 - ✅ Password policy (length, character classes, no email name, common prefixes)
@@ -13,7 +15,9 @@
 - ✅ One-time, expiring, hashed reset/invite tokens; reset revokes all sessions
 - ✅ Suspending a client or disabling a user revokes their sessions immediately
 - ✅ No default or hard-coded admin account; Super Admin created by CLI
-- ⬜ TOTP two-factor authentication (Phase 7)
+- ✅ TOTP two-factor sign-in: encrypted secret, codes single-use (replay-protected), hashed one-time recovery codes, 5-minute / 5-attempt login challenge, wrong codes count towards lockout (Phase 7)
+- ✅ 2FA required for Super Admins by default, and per company when the Client Admin turns it on; sessions without it are restricted server-side to set-up routes (tested)
+- ✅ 2FA reset by Client Admin (not self) / Super Admin / server CLI; signs the user out, audited, user emailed
 
 ## Authorisation & tenant isolation
 - ✅ PostgreSQL row-level security, `FORCE`d, on every tenant table; closed by default
@@ -32,7 +36,9 @@
 - ✅ Parameterised SQL only; dynamic column lists built from allow-lists
 - ✅ Input validation (zod) on every endpoint; body size limit
 - ✅ Safe post-login redirects (relative, same-area paths only)
-- ⬜ Strict Content-Security-Policy with nonces for the web app (Phase 7)
+- ✅ Strict Content-Security-Policy with a per-request nonce and `'strict-dynamic'`; no inline scripts; `object-src 'none'`, `frame-ancestors 'none'` (e2e checked)
+- ✅ HSTS, Permissions-Policy, Cross-Origin-Opener-Policy, no `X-Powered-By` (Phase 7)
+- 🟡 `style-src` still allows `'unsafe-inline'` (React style attributes); scripts are nonce-only
 
 ## Secrets & data
 - ✅ Camera credentials: AES-256-GCM, row-bound AAD, versioned keys for rotation (unit tested)
@@ -95,8 +101,20 @@
 - [x] Staff names are not shown to clients; ticket creation rate limited; 50 open tickets per company
 - [ ] Attachments are not built. If added, scan uploads and serve them with `Content-Disposition: attachment`
 
+## Privacy (Phase 7)
+- ✅ Company data export (ZIP, `company.manage`, 3/hour) and personal data download for every user (5/hour); secret columns never exported (tested); audited; `no-store`
+- ✅ Company deletion request needs the exact company name and goes to staff as an urgent ticket
+- ✅ Purge of deleted companies after `purge_after`, keeping tax/audit records; deleted users anonymised after a configurable period (tested)
+- ✅ Retention for notifications, login attempts, sessions, tokens, 2FA challenges and audit log, with database-enforced minimums (audit ≥ 365 days, login attempts ≥ 30) (tested)
+- ✅ Draft privacy policy, terms, DPA and CCTV surveillance policy template (`docs/legal/`), marked as drafts on the site
+- ⬜ Lawyer's review of the drafts against the DPDP Act 2023 and Rules — **owner action**
+
+## Testing & supply chain (Phase 7)
+- ✅ Penetration-style suite driven by the API's own route table: anonymous, cross-role, CSRF/Origin, cross-tenant ids on every route, viewer limits, injection input (`apps/api/test/pentest.test.ts`)
+- ✅ CI on every push, pull request and weekly: typecheck, API tests, web build, `pnpm audit --prod`, AI tests, `pip-audit`
+- ✅ Audits clean at the end of Phase 7 (FastAPI/Starlette upgraded to fix pip-audit findings)
+- ⬜ External penetration test before launch — **recommended; owner to commission**
+
 ## Operations
-- ⬜ HTTPS everywhere with HSTS (reverse proxy / platform, Phase 8)
-- ⬜ Automated backups + restore drill (see operations/backup-recovery.md)
-- ⬜ Dependency vulnerability scanning in CI; external penetration test before launch
-- ⬜ Legal review of privacy policy & terms (DPDP Act 2023)
+- 🟡 HSTS header sent by the web app; HTTPS termination itself is Phase 8
+- ⬜ Automated backups + restore drill (Phase 8, see operations/backup-recovery.md)

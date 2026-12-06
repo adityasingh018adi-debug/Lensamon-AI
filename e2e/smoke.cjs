@@ -1,7 +1,7 @@
 const { chromium } = require("playwright");
 /**
  * Browser smoke test of the real UI against a running stack (API + web + seeded demo data).
- *   E2E_BASE_URL=http://localhost:3000 E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... E2E_DEMO_PASSWORD=... node e2e/smoke.cjs
+ *   E2E_BASE_URL=http://localhost:3000 E2E_ADMIN_EMAIL=... E2E_ADMIN_PASSWORD=... E2E_ADMIN_TOTP_SECRET=... E2E_DEMO_PASSWORD=... node e2e/smoke.cjs
  * Requires `pnpm seed` (DEMO_MODE) for the demo viewer/admin accounts. Writes screenshots to docs/screenshots.
  */
 const path = require("node:path");
@@ -41,9 +41,8 @@ const step = async (name, fn) => { try { await fn(); results.push(["PASS", name]
   // ---------------- Super Admin
   const admin = await newPage(shotCtx);
   let inviteLink = null;
-  await step("super admin logs in", async () => { await admin.goto(`${BASE}/login`); await admin.fill("input[name=email]", ADMIN_EMAIL);
-    await admin.fill("input[name=password]", ADMIN_PASSWORD); await admin.getByRole("button", { name: "Sign in" }).click();
-    await admin.waitForURL(`${BASE}/admin`); await admin.getByText("Platform overview").waitFor(); await admin.getByText("Healthy").first().waitFor();
+  await step("super admin logs in", async () => {
+    await require("./lib/two-factor.cjs").login(admin, BASE, ADMIN_EMAIL, ADMIN_PASSWORD, "/admin", process.env.E2E_ADMIN_TOTP_SECRET); await admin.getByText("Platform overview").waitFor(); await admin.getByText("Healthy").first().waitFor();
     await admin.screenshot({ path: `${OUT}/04-admin-overview.png` }); });
   await step("super admin creates a client", async () => {
     await admin.goto(`${BASE}/admin/clients`); await admin.getByRole("button", { name: "New client" }).click();

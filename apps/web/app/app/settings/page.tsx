@@ -5,12 +5,13 @@ import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
 import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Spinner } from "@/components/ui";
 import { ChangePasswordCard } from "@/components/ChangePasswordCard";
+import { MyDataCard, TwoFactorCard } from "@/components/security";
 import { AlertEmailCard } from "@/components/AlertEmailCard";
 
 type Profile = Record<string, string | null> & { name: string; slug: string };
 
 export default function SettingsPage() {
-  const { can, refresh } = useSession();
+  const { can, refresh, me } = useSession();
   const edit = can("company.manage");
   const { data, error, reload } = useApi<Profile>("/tenant/profile");
   const [msg, setMsg] = useState<{ tone: "good" | "critical"; text: string } | null>(null);
@@ -42,7 +43,7 @@ export default function SettingsPage() {
             {edit ? <Button disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button> : <p className="text-xs text-ink-400">Only Client Admins can edit the company profile.</p>}
           </form>
         </Card>
-        <div className="space-y-6"><ChangePasswordCard /><AlertEmailCard /></div>
+        <div className="space-y-6"><TwoFactorCard email={me.user.email} /><ChangePasswordCard /><AlertEmailCard /><MyDataCard /></div>
       </div>
     </>
   );

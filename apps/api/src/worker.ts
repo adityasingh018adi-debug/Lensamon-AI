@@ -16,6 +16,7 @@ import { createMailer } from "./lib/mailer.js";
 import { SettingsStore } from "./lib/settings.js";
 import { pruneAiData, sendDueEmails } from "./workers/notifications.js";
 import { backfillDays, backfillMissing, runRollup } from "./workers/rollup.js";
+import { runRetention } from "./privacy/retention.js";
 import { queueReminders, reconcileOrders, runLifecycle } from "./workers/billing.js";
 import { HttpRazorpay } from "./billing/razorpay.js";
 import { checkCamera, dueDirectCameras, HEALTH_RETENTION_DAYS, markSilentEdgeCameras, pruneHealth, reconcileGateway, type HealthDeps } from "./workers/health.js";
@@ -122,6 +123,18 @@ const rworker = new Worker(RQUEUE, async (job) => {
 }, { connection, concurrency: 1 });
 rworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "report rollup failed"));
 
+// Privacy retention (hourly): purge deleted companies after their restore window, anonymise removed
+// users, prune old notifications, sessions, login attempts and audit logs.
+const PQUEUE = "privacy";
+const pqueue = new Queue(PQUEUE, { connection });
+const pworker = new Worker(PQUEUE, async (job) => {
+  if (job.name !== "retention") return;
+  const r = await runRetention(deps.db, await settings.get());
+  log.info(r, "privacy retention");
+}, { connection, concurrency: 1 });
+pworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "privacy retention failed"));
+
+await pqueue.upsertJobScheduler("retention", { every: 3_600_000 }, { name: "retention", opts: { removeOnComplete: 20, removeOnFail: 20 } });
 await rqueue.upsertJobScheduler("rollup", { every: 600_000 }, { name: "rollup", opts: { removeOnComplete: 20, removeOnFail: 20 } });
 await nqueue.upsertJobScheduler("deliver-notifications", { every: 15_000 }, { name: "deliver", opts: { removeOnComplete: 50, removeOnFail: 50 } });
 await bqueue.upsertJobScheduler("billing", { every: 60_000 }, { name: "billing", opts: { removeOnComplete: 50, removeOnFail: 50 } });
@@ -136,6 +149,8 @@ const shutdown = async () => {
   await bqueue.close();
   await rworker.close();
   await rqueue.close();
+  await pworker.close();
+  await pqueue.close();
   await queue.close();
   await nqueue.close();
   await deps.db.close();

@@ -20,9 +20,15 @@ pnpm test
 | `billing.test.ts` | GST split and place of supply, invoice numbers per financial year, honest "not set up" states, seller profile validation, server-side Razorpay orders (local HTTP stand-in, real HMAC signatures), checkout idempotency, forged Checkout signature, amount mismatch, capturing authorized payments, invoice contents, repeat confirmation, webhook-only activation, duplicate and forged webhooks, failed payments, tenant isolation, upgrade credit, scheduled downgrade, camera-count check, coupons, reconciliation, order expiry, past due → suspended, reminder emails once per period, scheduled change at period end, cancellation, manual payments, refunds, RLS write lock |
 | `reports.test.ts` | Rollup maths (uptime checks, outages, AI events, usage), backfill never overwriting a finished day, RLS write lock on rollup tables, admin vs viewer scope, out-of-scope branch/camera 404s, cross-tenant isolation, branch and camera filters, status timeline, period validation, CSV (BOM, formula neutralising), XLSX (sheets, numeric cells), PDF (text extracted from the file), viewer exports, export audit, platform report and exports |
 | `support.test.ts` | Ticket creation and Super Admin email (delivered by the worker), validation, viewer permission, cross-tenant 404s, role separation, internal notes hidden (API and database), staff reply → waiting on client and client email, client reply → reopened and assignee email, assignment limited to Super Admins, database guards on staff-only fields, resolve email, close, audit |
+| `security.test.ts` | TOTP maths (RFC 6238 vectors, window, replay), 2FA set-up/enable/disable, login challenge (expiry, attempt limit, lockout), recovery codes single-use, required-2FA restricted sessions, admin and Super Admin resets, company 2FA policy, company and personal data exports without secrets, deletion request, tenant purge keeping billing/audit records, user anonymisation, retention minimums |
+| `pentest.test.ts` | Penetration-style suite built from the API's own route table: anonymous access, cross-role, machine routes, CSRF and foreign Origin, company B using company A's ids on every client route, viewer limits, injection and junk input |
 | `security-units.test.ts` | Credential vault (round trip, AAD binding, tamper detection, key rotation), SSRF guard (private/reserved ranges, DNS tricks, ports), Argon2id + policy, billing period maths |
 
-Latest result: **214 passing, 5 skipped** without `MEDIAMTX_BIN` (219 with it). Phase 5 added 36 billing tests; Phase 6 added 34 (21 reports, 13 support).
+Latest result: **242 passing, 5 skipped** without `MEDIAMTX_BIN` (247 with it). Phase 5 added 36 billing tests; Phase 6 added 34 (21 reports, 13 support); Phase 7 added 28 (19 security and privacy, 9 penetration-style).
+
+The API test helpers enable 2FA for Super Admins by default (the platform requires it), and `Agent.login` answers the code step automatically.
+
+**CI** (`.github/workflows/ci.yml`) runs typecheck, these tests against Postgres 16, the web build, `pnpm audit --prod`, the AI service tests and `pip-audit` on every push, pull request and weekly.
 
 ## AI service tests (`services/ai/tests`, pytest)
 ```bash
@@ -133,6 +139,30 @@ Result on 2026-12-06: **11/11 passed**. The run covers:
 
 Screenshots: `docs/screenshots/phase6/`.
 
+## Security browser test (`e2e/security.cjs`, Playwright)
+The lab owner account has 2FA on. Its secret is kept outside the repository, and the e2e scripts read it from `E2E_OWNER_TOTP_SECRET` or `E2E_OWNER_TOTP_FILE`. `smoke.cjs` uses `E2E_ADMIN_TOTP_SECRET`.
+
+```bash
+E2E_DEMO_PASSWORD=… E2E_OWNER_EMAIL=… E2E_OWNER_PASSWORD=… E2E_OWNER_TOTP_FILE=/path/to/secret node e2e/security.cjs
+```
+Result on 2026-12-06: **13/13 passed**. The run covers:
+- the reset CLI;
+- forced enrolment with the QR code;
+- the code step, including a refused wrong code;
+- recovery-code sign-in;
+- the platform settings and data-retention pages;
+- a client admin turning 2FA on;
+- a company-wide requirement forcing a viewer to enrol;
+- an admin reset (the viewer is signed out);
+- the company export and personal download, checked for secrets;
+- the deletion request;
+- the CSP nonce check on every page;
+- the phone layout.
+
+Screenshots: `docs/screenshots/phase7/`. Regression runs on 2026-12-06 with 2FA on: smoke 18/18, reports 11/11.
+
+**Billing e2e is state-dependent.** Two of its steps expect an empty database: "client sees 'not set up'" and "Super Admin fills seller details". On a lab database that already has seller details and invoices it gave 9/11. On a fresh database it passes 11/11.
+
 ## Manual test checklist (before each release)
 - [ ] Sign in/out as each role; session expires after idle timeout
 - [ ] Password reset email arrives (real provider) and link works once
@@ -146,6 +176,9 @@ Screenshots: `docs/screenshots/phase6/`.
 - [ ] An AI rule on a real camera fires at night (IR) and on a busy day; false alarms marked in the app
 - [ ] Open a PDF, XLSX and CSV export in Adobe Reader, Excel and Google Sheets; numbers and dates read correctly
 - [ ] Support ticket emails arrive from the real provider (Super Admin and client)
+- [ ] 2FA with Google Authenticator, Microsoft Authenticator and 1Password on real phones; the 2FA reset email arrives
+- [ ] Response headers on the production domain checked with securityheaders.com / Mozilla Observatory
+- [ ] Open a company export ZIP and check it with the customer's DPO
 
 ## Not yet tested
 - Real cameras and NVRs from each vendor (blocked on owner hardware).
@@ -164,5 +197,6 @@ Screenshots: `docs/screenshots/phase6/`.
 - The web, API and Edge images were not rebuilt this phase.
 - Razorpay success, failure, duplicate webhook, expiry, renewal and cancellation.
 - Load tests.
+- An external penetration test (recommended before launch).
 
 These are listed with their phases in `docs/03-roadmap.md`.

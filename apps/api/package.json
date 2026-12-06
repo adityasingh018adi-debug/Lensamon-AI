@@ -15,7 +15,9 @@
     "create-super-admin": "tsx --env-file-if-exists=../../.env scripts/create-super-admin.ts",
     "test": "vitest run",
     "worker": "tsx --env-file-if-exists=../../.env src/worker.ts",
-    "start:worker": "node --env-file-if-exists=../../.env dist/src/worker.js"
+    "start:worker": "node --env-file-if-exists=../../.env dist/src/worker.js",
+    "reset-2fa": "tsx --env-file-if-exists=../../.env scripts/reset-2fa.ts",
+    "reset-2fa:prod": "node dist/scripts/reset-2fa.js"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

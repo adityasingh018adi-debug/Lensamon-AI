@@ -15,6 +15,11 @@ export type PlatformSettings = {
   "evidence.default_snapshot_retention_days": number;
   "alerts.grouping_window_minutes": number;
   "ai.event_retention_days": number;
+  "security.require_2fa_super_admin": number;
+  "privacy.notification_retention_days": number;
+  "privacy.login_attempt_retention_days": number;
+  "privacy.deleted_user_anonymise_days": number;
+  "audit.retention_days": number;
 };
 
 const DEFAULTS: PlatformSettings = {
@@ -31,6 +36,11 @@ const DEFAULTS: PlatformSettings = {
   "evidence.default_snapshot_retention_days": 30,
   "alerts.grouping_window_minutes": 30,
   "ai.event_retention_days": 90,
+  "security.require_2fa_super_admin": 1,
+  "privacy.notification_retention_days": 180,
+  "privacy.login_attempt_retention_days": 90,
+  "privacy.deleted_user_anonymise_days": 30,
+  "audit.retention_days": 730,
 };
 
 /** Small in-process cache (30 s) so settings don't cost a query per request. */

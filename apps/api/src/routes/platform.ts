@@ -6,6 +6,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireSuperAdmin, dbContext, type Auth } from "../auth/context.js";
 import { audit } from "../lib/audit.js";
+import { sendSecurityEmail } from "../lib/security-email.js";
+import { resetUserMfa } from "./mfa.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { assignSubscription, subscriptionInput } from "../lib/subscriptions.js";
 import { inviteLink, issueUserToken } from "../lib/users.js";
@@ -39,6 +41,11 @@ const SETTING_RANGES: Record<string, [number, number]> = {
   "billing.grace_period_days": [0, 60],
   "billing.checkout_expiry_hours": [1, 168],
   "billing.renewal_reminder_days": [1, 60],
+  "security.require_2fa_super_admin": [0, 1],
+  "privacy.notification_retention_days": [30, 3650],
+  "privacy.login_attempt_retention_days": [30, 3650],
+  "privacy.deleted_user_anonymise_days": [1, 365],
+  "audit.retention_days": [365, 3650],
 };
 
 export default async function platformRoutes(app: FastifyInstance) {
@@ -217,7 +224,7 @@ export default async function platformRoutes(app: FastifyInstance) {
         `SELECT s.id, p.name AS plan_name, s.status, s.billing_cycle, s.price_paise, s.current_period_start, s.current_period_end, s.created_at
          FROM subscriptions s JOIN subscription_plans p ON p.id = s.plan_id WHERE s.tenant_id = $1 ORDER BY s.created_at DESC LIMIT 20`, [id])).rows;
       const users = (await c.query(
-        `SELECT id, email, full_name, role, status, last_login_at, created_at FROM tenant_users
+        `SELECT id, email, full_name, role, status, last_login_at, created_at, totp_enabled FROM tenant_users
          WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at`, [id])).rows;
       const [usage] = (await c.query(`
         SELECT (SELECT count(*)::int FROM branches WHERE tenant_id = $1) AS branches,
@@ -231,6 +238,21 @@ export default async function platformRoutes(app: FastifyInstance) {
          WHERE tenant_id = $1 ORDER BY created_at DESC LIMIT 20`, [id])).rows;
       return { tenant, subscription, history, users, usage: { ...usage, storage_bytes: Number(usage.storage_bytes) }, payments };
     });
+  });
+
+  app.post("/tenants/:id/users/:userId/2fa/reset", async (req) => {
+    const a = requireSuperAdmin(req);
+    const { id, userId } = z.object({ id: uuid, userId: uuid }).parse(req.params);
+    const u = await db.tx(dbContext(a), async (c) => {
+      const t = (await c.query("SELECT 1 FROM tenant_users WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL", [userId, id])).rowCount;
+      if (!t) throw notFound("User not found");
+      const u = (await resetUserMfa(c, userId))!;
+      await audit(c, { ...meta(req, a), tenantId: id, action: "platform.user_2fa_reset", targetType: "user", targetId: userId });
+      return u;
+    });
+    await sendSecurityEmail(mailer, u.email, u.full_name, "two-factor sign-in reset",
+      "Lensmon AI support reset two-factor sign-in on your account, and you were signed out everywhere. Set it up again the next time you sign in.\n\nIf you did not ask for this, contact your administrator.");
+    return { ok: true };
   });
 
   app.patch("/tenants/:id", async (req) => {

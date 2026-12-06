@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api, ApiError, setCsrfToken } from "./api";
+import { MfaSetupGate } from "@/components/security";
 
 export type Me = {
   user: { id: string; email: string; fullName: string; role: "super_admin" | "client_admin" | "client_viewer"; tenantId: string | null; permissions: string[] };
@@ -9,6 +10,7 @@ export type Me = {
   subscription: { status: string; plan_name: string; plan_code: string; camera_limit: number; current_period_end: string; trial_ends_at: string | null } | null;
   csrfToken: string;
   demoMode: boolean;
+  security: { totpEnabled: boolean; mfaRequired: boolean; mfaSetupRequired: boolean };
 };
 
 type Ctx = { me: Me; refresh: () => Promise<void>; logout: () => Promise<void>; can: (perm: string) => boolean };
@@ -48,6 +50,9 @@ export function SessionProvider({ area, children }: { area: "admin" | "app"; chi
 
   if (!me) {
     return <div className="flex min-h-screen items-center justify-center"><div className="size-6 animate-spin rounded-full border-2 border-ink-600 border-t-accent-400" aria-label="Loading" /></div>;
+  }
+  if (me.security?.mfaSetupRequired) {
+    return <MfaSetupGate email={me.user.email} isSuperAdmin={me.user.role === "super_admin"} onDone={() => void load()} onLogout={() => void logout()} />;
   }
   const can = (perm: string) => me.user.role === "super_admin" || me.user.permissions.includes(perm);
   return <SessionContext.Provider value={{ me, refresh: load, logout, can }}>{children}</SessionContext.Provider>;
