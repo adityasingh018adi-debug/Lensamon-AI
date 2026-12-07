@@ -1,0 +1,125 @@
+# Alert rules. Each alert says what is wrong and where to look (docs/operations/monitoring.md).
+groups:
+  - name: availability
+    rules:
+      - alert: SiteDown
+        expr: probe_success{job="blackbox-https"} == 0
+        for: 3m
+        labels: { severity: critical }
+        annotations: { summary: "The public site or /api/health is failing from outside", runbook: "docs/operations/incident-response.md#site-down" }
+      - alert: TlsCertificateExpiresSoon
+        expr: probe_ssl_earliest_cert_expiry{job="blackbox-https"} - time() < 14 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: "TLS certificate expires in less than 14 days (Caddy normally renews at 30)" }
+      - alert: ApiDown
+        expr: up{job="lensmon-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "API metrics endpoint unreachable: the API container is down or restarting" }
+      - alert: WorkerDown
+        expr: up{job="lensmon-worker"} == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "Worker down: no health checks, alert emails, billing or retention jobs are running" }
+      - alert: AiServiceDown
+        expr: up{job="lensmon-ai"} == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "AI service down: cameras with AI on are not being analysed" }
+
+  - name: api
+    rules:
+      - alert: HighServerErrorRate
+        expr: |
+          sum(rate(lensmon_http_requests_total{status_class="5xx"}[5m]))
+            / clamp_min(sum(rate(lensmon_http_requests_total[5m])), 1e-9) > 0.02
+          and sum(rate(lensmon_http_requests_total[5m])) > 0.1
+        for: 10m
+        labels: { severity: critical }
+        annotations: { summary: "More than 2% of API requests fail with a server error. Check Sentry and the API logs." }
+      - alert: SlowApi
+        expr: histogram_quantile(0.95, sum by (le) (rate(lensmon_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "95th percentile API latency above 1 s for 15 minutes" }
+      - alert: DatabasePoolSaturated
+        expr: max(lensmon_db_pool_connections{state="waiting"}) > 5
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Requests are waiting for a database connection. Check slow queries or raise the pool / database size." }
+      - alert: EventLoopBlocked
+        expr: max(lensmon_nodejs_eventloop_lag_p99_seconds) > 0.5
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Node.js event loop lag above 500 ms (CPU-bound work or an overloaded container)" }
+      - alert: HighMemory
+        expr: max by (service) (lensmon_process_resident_memory_bytes) > 1.5e9
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.service }} uses more than 1.5 GB of memory" }
+
+  - name: background-jobs
+    rules:
+      - alert: JobsStalled
+        expr: |
+          (time() - lensmon_job_last_success_timestamp_seconds{queue=~"camera-health|notifications|billing"} > 600)
+          or (time() - lensmon_job_last_success_timestamp_seconds{queue="reports"} > 2400)
+          or (time() - lensmon_job_last_success_timestamp_seconds{queue="privacy"} > 3 * 3600)
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "Queue {{ $labels.queue }} has not completed a job in time" }
+      - alert: JobFailures
+        expr: sum by (queue) (increase(lensmon_jobs_total{result="failed"}[30m])) > 10
+        labels: { severity: warning }
+        annotations: { summary: "More than 10 failed {{ $labels.queue }} jobs in 30 minutes. Check Sentry and the worker logs." }
+      - alert: QueueBacklog
+        expr: lensmon_queue_jobs{state="waiting"} > 1000
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.queue }} has a backlog of {{ $value }} jobs; add worker instances" }
+      - alert: QueueMetricsUnavailable
+        expr: lensmon_queue_metrics_up == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "The worker cannot read queue depths from Redis" }
+
+  - name: product
+    rules:
+      - alert: EmailsFailing
+        expr: lensmon_email_queue{status="failed"} > 20 or lensmon_email_queue{status="pending"} > 200
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "Alert emails are failing or piling up. Check the email provider (SMTP) and its sending limits." }
+      - alert: AiAnalysisStale
+        expr: lensmon_ai_cameras_stale > 0 and lensmon_ai_cameras_stale / clamp_min(lensmon_ai_cameras_enabled, 1) > 0.2
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $value }} cameras with AI on have not been analysed for 5+ minutes" }
+      - alert: PaymentWebhooksFailing
+        expr: lensmon_webhooks_failed_24h > 0
+        labels: { severity: warning }
+        annotations: { summary: "A Razorpay webhook failed or had a bad signature in the last 24 h. Super Admin, Billing, Webhooks." }
+      - alert: StorageDeletionsFailing
+        expr: lensmon_storage_deletions_failing > 0
+        for: 1h
+        labels: { severity: warning }
+        annotations: { summary: "Evidence objects could not be deleted from object storage (retention at risk). Check the bucket credentials." }
+      - alert: PlatformMetricsUnavailable
+        expr: lensmon_platform_metrics_up == 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "The worker cannot read platform figures from the database" }
+
+  - name: host
+    rules:
+      - alert: DiskFilling
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) < 0.15
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "Less than 15% disk free on {{ $labels.mountpoint }}" }
+      - alert: HostCpuSaturated
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.9
+        for: 20m
+        labels: { severity: warning }
+        annotations: { summary: "Host CPU above 90% for 20 minutes (AI analysis is the usual cause; see docs/ai-evaluation.md sizing)" }

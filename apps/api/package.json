@@ -17,13 +17,17 @@
     "worker": "tsx --env-file-if-exists=../../.env src/worker.ts",
     "start:worker": "node --env-file-if-exists=../../.env dist/src/worker.js",
     "reset-2fa": "tsx --env-file-if-exists=../../.env scripts/reset-2fa.ts",
-    "reset-2fa:prod": "node dist/scripts/reset-2fa.js"
+    "reset-2fa:prod": "node dist/scripts/reset-2fa.js",
+    "rotate-key": "tsx --env-file-if-exists=../../.env scripts/rotate-encryption-key.ts",
+    "rotate-key:prod": "node dist/scripts/rotate-encryption-key.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1185.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.0",
     "@node-rs/argon2": "^2.2.2",
+    "@sentry/node": "^11.23.0",
     "bullmq": "^6.7.12",
     "fast-xml-parser": "^5.12.1",
     "fastify": "^5.12.8",
@@ -34,6 +38,7 @@
     "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "prom-client": "^15.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -84,7 +84,8 @@ class Manager:
         i = self.detector.info
         return {
             "status": "ok" if self.last_sync_ok else "degraded", "version": __version__,
-            "model": {"name": i.name, "version": i.version, "licence": i.licence, "input": list(self.detector.input_hw)},
+            "model": {"name": i.name, "version": i.version, "licence": i.licence, "input": list(self.detector.input_hw),
+                      "providers": getattr(self.detector, "providers", [])},
             "cameras": len(st), "camerasActive": sum(1 for s in st if s["status"] == "active"),
             "avgInferenceMs": round(sum(ms) / len(ms), 1) if ms else None,
             "events": {"sent": self.api.sent, "queued": len(self.api.queue), "dropped": self.api.dropped, "rejected": self.api.rejected},

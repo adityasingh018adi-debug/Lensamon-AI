@@ -5,6 +5,7 @@
  * Checks are queued per camera, so adding worker instances scales checks horizontally.
  */
 import { Queue, Worker } from "bullmq";
+import { Redis } from "ioredis";
 import pino from "pino";
 import { loadConfig } from "./config.js";
 import { createDb } from "./db.js";
@@ -17,12 +18,18 @@ import { SettingsStore } from "./lib/settings.js";
 import { pruneAiData, sendDueEmails } from "./workers/notifications.js";
 import { backfillDays, backfillMissing, runRollup } from "./workers/rollup.js";
 import { runRetention } from "./privacy/retention.js";
+import { createObjectStore } from "./storage/objects.js";
+import { WORKER_HEARTBEAT_KEY } from "./routes/system.js";
+import { flushErrorReports, initErrorReporting, reportError } from "./observability/errors.js";
+import { createMetrics, instrumentJobs, instrumentPlatform, instrumentPool, serveMetrics } from "./observability/metrics.js";
+import { drainStorageDeletions } from "./storage/deletions.js";
 import { queueReminders, reconcileOrders, runLifecycle } from "./workers/billing.js";
 import { HttpRazorpay } from "./billing/razorpay.js";
 import { checkCamera, dueDirectCameras, HEALTH_RETENTION_DAYS, markSilentEdgeCameras, pruneHealth, reconcileGateway, type HealthDeps } from "./workers/health.js";
 
 const config = loadConfig();
 const log = pino({ level: config.LOG_LEVEL, name: "lensmon-worker" });
+initErrorReporting({ dsn: config.SENTRY_DSN, environment: config.SENTRY_ENVIRONMENT, release: config.APP_RELEASE, service: "worker" });
 if (!config.REDIS_URL) {
   log.fatal("REDIS_URL is required for the worker");
   process.exit(1);
@@ -72,6 +79,7 @@ const worker = new Worker(QUEUE, async (job) => {
 
 // Alert emails (every 15 s) and AI retention (hourly).
 const mailer = createMailer(config, log as never);
+const objects = createObjectStore(config);
 const settings = new SettingsStore(deps.db);
 const NQUEUE = "notifications";
 const nqueue = new Queue(NQUEUE, { connection });
@@ -80,9 +88,15 @@ const nworker = new Worker(NQUEUE, async (job) => {
   if (job.name !== "deliver") return;
   const r = await sendDueEmails(deps.db, mailer, log);
   if (r.sent || r.failed) log.info(r, "alert emails");
-  if (nCount++ % 240 === 0) {
+  const n = nCount++;
+  if (n % 240 === 0) {
     const s = await settings.get();
     log.info(await pruneAiData(deps.db, s["ai.event_retention_days"]), "AI data retention");
+  }
+  // Objects of deleted snapshots (expiry, camera deletion, company purge): about once a minute.
+  if (n % 4 === 0) {
+    const d = await drainStorageDeletions(deps.db, objects);
+    if (d.deleted || d.failed) log.info(d, "object storage deletions");
   }
 }, { connection, concurrency: 1 });
 nworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "notification job failed"));
@@ -134,6 +148,24 @@ const pworker = new Worker(PQUEUE, async (job) => {
 }, { connection, concurrency: 1 });
 pworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "privacy retention failed"));
 
+// Metrics (private network only) and error reports for every queue.
+const { registry } = createMetrics("worker", config.APP_RELEASE);
+instrumentPool(registry, deps.db);
+instrumentPlatform(registry, deps.db);
+const jobMetrics = instrumentJobs(registry);
+const heartbeat = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
+for (const [name, q, w] of [["camera-health", queue, worker], [NQUEUE, nqueue, nworker], [BQUEUE, bqueue, bworker],
+  [RQUEUE, rqueue, rworker], [PQUEUE, pqueue, pworker]] as const) {
+  jobMetrics.watchQueue(name, () => q.getJobCounts("waiting", "active", "delayed", "failed"));
+  w.on("completed", (job) => {
+    jobMetrics.completed(name, job.finishedOn && job.processedOn ? (job.finishedOn - job.processedOn) / 1000 : null);
+    // Heartbeat for the Super Admin system status page.
+    heartbeat.hset(WORKER_HEARTBEAT_KEY, name, String(Date.now())).catch(() => {});
+  });
+  w.on("failed", (job, err) => { jobMetrics.failed(name); reportError(err, { job: `${name}:${job?.name ?? "?"}` }); });
+}
+const metricsServer = serveMetrics(registry, config.METRICS_HOST, config.METRICS_PORT);
+
 await pqueue.upsertJobScheduler("retention", { every: 3_600_000 }, { name: "retention", opts: { removeOnComplete: 20, removeOnFail: 20 } });
 await rqueue.upsertJobScheduler("rollup", { every: 600_000 }, { name: "rollup", opts: { removeOnComplete: 20, removeOnFail: 20 } });
 await nqueue.upsertJobScheduler("deliver-notifications", { every: 15_000 }, { name: "deliver", opts: { removeOnComplete: 50, removeOnFail: 50 } });
@@ -154,6 +186,9 @@ const shutdown = async () => {
   await queue.close();
   await nqueue.close();
   await deps.db.close();
+  metricsServer?.close();
+  heartbeat.disconnect();
+  await flushErrorReports();
   process.exit(0);
 };
 process.on("SIGTERM", shutdown);

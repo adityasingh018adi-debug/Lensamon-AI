@@ -2,7 +2,7 @@
 
 ✅ implemented and covered by automated tests · 🟡 implemented, not yet tested · ⬜ planned (phase)
 
-**Status after Phase 7:** every Phase 7 item is done. The remaining ⬜ items are Phase 8 (production deployment), future options, or owner actions (legal review, external penetration test).
+**Status after Phase 8:** every item engineering can do is done and tested in the lab. The remaining ⬜ items are future options or owner actions (legal review, external penetration test, launch checks on the real server — see `operations/launch-checklist.md`).
 
 ## Authentication & sessions
 - ✅ Argon2id password hashing (OWASP parameters); timing-equalised login for unknown emails
@@ -46,7 +46,11 @@
 - ✅ Production config refuses demo mode, console email, insecure cookies
 - ✅ Log redaction of cookies, auth and CSRF headers
 - ✅ Append-only audit log (runtime role has no UPDATE/DELETE)
-- ⬜ Move encryption keys to a KMS / secret manager in production (Phase 8)
+- ✅ Every secret can be read from a file (`<NAME>_FILE`, Docker secrets); production compose uses files, not inline values (tested)
+- ✅ Encryption key rotation: add a key version, run `rotate-encryption-key` (`operations/deployment.md` §9); re-seals camera credentials and 2FA secrets, audited (tested)
+- ✅ Evidence snapshots in a private S3-compatible bucket under a per-tenant prefix, never public, served only after an access check; https required in production; optional SSE (tested)
+- ✅ Backups encrypted with age before upload; the server holds only the public key; backup role is read-only
+- ⬜ Keys in a cloud KMS / secret manager instead of files (future; files are acceptable for launch)
 
 ## Camera & network
 - ✅ SSRF guard: blocks private, loopback, link-local, CGNAT, metadata and reserved ranges, all resolved addresses checked, port allow-list; applied to the test, create, update, health check and gateway pull of every direct camera
@@ -57,7 +61,7 @@
 - ✅ Edge enrolment codes single-use, 24 h, stored hashed; device tokens hashed; revocation immediate
 - ✅ `/api/internal/*` not proxied by the web app
 - ✅ Camera limit enforced in the database transaction with a per-tenant lock (no race to exceed the plan)
-- ⬜ RTSPS for Edge → gateway ingest and HTTPS/TURN for WebRTC in production (Phase 8; config documented)
+- 🟡 RTSPS for Edge → gateway ingest and HTTPS/TURN for WebRTC in production (config and runbook in `operations/deployment.md`; verify on the real server)
 - ⬜ Option for Edge devices to keep camera passwords on site only (future)
 
 ## AI analysis & evidence (Phase 4)
@@ -116,5 +120,10 @@
 - ⬜ External penetration test before launch — **recommended; owner to commission**
 
 ## Operations
-- 🟡 HSTS header sent by the web app; HTTPS termination itself is Phase 8
-- ⬜ Automated backups + restore drill (Phase 8, see operations/backup-recovery.md)
+- ✅ HTTPS via Caddy (automatic certificates, HTTP→HTTPS, HSTS); `/api/internal/*` blocked at the proxy; untrusted `X-Forwarded-For` overwritten
+- 🟡 Production compose: app images run as a non-root user; web, API, worker and AI have read-only root file systems; services drop all capabilities with `no-new-privileges`; database and Redis ports not published (config checked, not yet run on a real server)
+- ✅ Nightly encrypted backups with version guard; restore drill recorded (`operations/restore-drills/2026-12-06.md`), including an RLS check on the restored copy
+- ✅ Metrics on a private port, never through Caddy; Grafana reachable only over SSH; Sentry events scrubbed of cookies, auth headers and request bodies
+- ✅ Row-level security in an index-friendly form (`tenant_id BETWEEN app_tenant_lo() AND app_tenant_hi()`), so isolation does not force sequential scans; plans and visibility tested (`rls-plans.test.ts`)
+- ✅ Load-tested to 200 mixed users with 0 errors (`operations/load-test-2026-12.md`)
+- ⬜ Restore drill and load test repeated on the production server — **launch checklist**

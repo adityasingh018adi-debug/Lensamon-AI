@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass
@@ -99,6 +100,9 @@ class Detector:
         opts.add_session_config_entry("session.inter_op.allow_spinning", "0")
         opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         self.session = ort.InferenceSession(str(path), opts, providers=ort.get_available_providers())
+        # Reported in /health and the start-up log, so operators can confirm a GPU build really uses the GPU.
+        self.providers = list(self.session.get_providers())
+        logging.getLogger("lensmon.ai").info("model %s loaded; providers: %s", path.name, ", ".join(self.providers))
         inp = self.session.get_inputs()[0]
         self.input_name = inp.name
         h, w = inp.shape[2], inp.shape[3]

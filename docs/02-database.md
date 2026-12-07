@@ -74,6 +74,19 @@ The source of truth is the SQL in `apps/api/migrations/`. This document explains
   `privacy.login_attempt_retention_days`, `privacy.deleted_user_anonymise_days` and
   `audit.retention_days`.
 
+| 25 | `storage_deletions` | — (platform only) | Object keys of deleted evidence waiting to be removed from the bucket; retry time and last error | ✅ Phase 8 (migration 0013) |
+
+### Migrations 0013–0015 (Phase 8)
+* **0013 object storage.** `media_objects` gains `storage` (`db` or `s3`) and `object_key`; a CHECK
+  allows exactly one of bytes-in-row or key, and the key must sit under the row's own tenant prefix
+  (`tenants/<tenant_id>/…`). A trigger copies the key of every deleted `s3` row into
+  `storage_deletions`, so expiry, camera deletion and tenant purge never leave footage in the bucket.
+* **0014 system status.** The runtime role may read `schema_migrations` (System status page).
+* **0015 index-friendly RLS.** Read policies become one range over `tenant_id` (see below), so the
+  planner can use tenant indexes. Found by the load test: a 365-day report went from 462 ms to 1.7 ms.
+  Platform write policies on read-only tables are split into INSERT/UPDATE/DELETE so they no longer
+  apply to reads. Visibility is unchanged (isolation, pentest and `rls-plans` tests).
+
 "✅ schema" means the table, constraints, indexes and RLS policy exist and are tested for
 isolation, but the feature logic arrives in the phase named.
 
@@ -95,12 +108,18 @@ tenants 1─* branches 1─* cameras 1─1 camera_credentials
 ALTER TABLE branches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE branches FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON branches
-  USING      (app_is_platform_admin() OR tenant_id = app_current_tenant())
+  USING      (tenant_id BETWEEN app_tenant_lo() AND app_tenant_hi())               -- since 0015
   WITH CHECK (app_is_platform_admin() OR tenant_id = app_current_tenant());
 ```
 
 `app_current_tenant()` reads `current_setting('app.tenant_id', true)` and returns NULL when it
-is unset. In that case **no rows** match, so the default is closed.
+is unset. `app_tenant_lo()`/`app_tenant_hi()` turn the context into a range: the tenant itself
+(tenant context), every id (platform context) or an empty range (no context), so the default is
+still **closed**. Tables where platform rows have no tenant add
+`OR (tenant_id IS NULL AND app_is_platform_admin())`.
+
+New tables must use this form; `test/rls-plans.test.ts` fails otherwise. On a composite index the
+range only bounds the first column, so hot queries also pass `tenant_id = $n` explicitly.
 
 ## Backup strategy (summary; detail in `docs/operations/backup-recovery.md`)
 
@@ -108,3 +127,4 @@ is unset. In that case **no rows** match, so the default is closed.
   to a separate object storage bucket and account, encrypted, kept for 30 days.
 * A monthly restore drill into a scratch database, with the result recorded.
 * Object storage: versioning on the evidence bucket, and lifecycle rules matching retention settings.
+* First drill recorded: `docs/operations/restore-drills/2026-12-06.md` (passed, 8.5 s recovery for 443 MB).

@@ -27,6 +27,9 @@ export class CredentialVault {
     this.current = Math.max(...this.keys.keys());
   }
 
+  /** The key version new data is sealed with (the highest configured). */
+  get currentVersion(): number { return this.current; }
+
   seal(plaintext: string, aad: string): Sealed {
     const iv = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", this.keys.get(this.current)!, iv);

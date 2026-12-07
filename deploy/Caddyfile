@@ -1,0 +1,37 @@
+# Lensmon AI public entry point. Caddy obtains and renews Let's Encrypt certificates automatically
+# (ports 80 and 443 must reach this server, and DNS must point at it before the first start).
+{
+	email {$ACME_EMAIL}
+	# The admin API stays on localhost inside the container; it is never exposed.
+	admin localhost:2019
+	servers {
+		metrics
+	}
+}
+
+# Main site: marketing pages, the app and the API (the web container proxies /api to the API).
+{$LENSMON_DOMAIN} {
+	encode zstd gzip
+	# Defence in depth: the web app already refuses these; never let them through from the internet.
+	@internal path /api/internal /api/internal/*
+	respond @internal 404
+	reverse_proxy web:3000 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+	header -Server
+	log {
+		output stdout
+		format json
+	}
+}
+
+# Live video (WebRTC/WHEP signalling) from the media gateway. Media itself flows over UDP 8189.
+{$LENSMON_MEDIA_DOMAIN} {
+	reverse_proxy mediamtx:8889
+	header -Server
+}
+
+# Prometheus metrics for Caddy itself, on the private network only (port not published).
+:2020 {
+	metrics /metrics
+}

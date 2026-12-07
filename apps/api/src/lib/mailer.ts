@@ -8,6 +8,8 @@ export interface Mailer {
   /** True when mail actually leaves the system (SMTP configured). */
   readonly delivers: boolean;
   send(mail: Mail): Promise<void>;
+  /** Connects and authenticates to the provider without sending (health checks). */
+  check?(): Promise<void>;
 }
 
 /**
@@ -45,6 +47,9 @@ export class SmtpMailer implements Mailer {
   }
   async send(mail: Mail) {
     await this.transport.sendMail({ from: this.from, to: mail.to, subject: mail.subject, text: mail.text });
+  }
+  async check() {
+    await this.transport.verify();
   }
 }
 

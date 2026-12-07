@@ -1,0 +1,17 @@
+# NVIDIA GPU for the AI service. Needs the NVIDIA driver and the NVIDIA Container Toolkit on the host.
+#   docker compose -f docker-compose.prod.yml -f docker-compose.gpu.yml --profile ai up -d --build ai
+# Not tested on a GPU in the development environment (no GPU there): check the AI service log says
+# "providers: CUDAExecutionProvider, …" and compare frames/s with the CPU build before relying on it.
+services:
+  ai:
+    build:
+      args: { ORT_PACKAGE: "onnxruntime-gpu[cuda,cudnn]==1.32.0" }
+    image: ${LENSMON_REGISTRY:-lensmon}/ai-gpu:${LENSMON_VERSION:-latest}
+    environment:
+      AI_MAX_CAMERAS: ${AI_MAX_CAMERAS:-64}
+    deploy:
+      resources:
+        limits: { cpus: "${AI_CPUS:-4}", memory: 8g }
+        reservations:
+          devices:
+            - { driver: nvidia, count: 1, capabilities: [gpu] }

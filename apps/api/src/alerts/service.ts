@@ -11,6 +11,7 @@
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { TYPE_LABEL } from "../ai/rules.js";
+import { snapshotObjectKey, type ObjectStore } from "../storage/objects.js";
 
 export const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 const TZ = "Asia/Kolkata";
@@ -37,8 +38,25 @@ export type CameraRow = { id: string; tenant_id: string; name: string; branch_id
 
 export type IngestResult = { duplicate: boolean; alertId: string | null; newAlert: boolean; notified: number };
 
-export async function storeSnapshot(c: pg.PoolClient, tenantId: string, cameraId: string, jpeg: Buffer, retentionDays: number): Promise<string> {
-  const key = `snapshots/${randomUUID()}.jpg`;
+/**
+ * Stores an evidence snapshot: in the row (no object store) or in the object store under the
+ * tenant's prefix. The upload happens inside the caller's transaction, after the duplicate check,
+ * so a retried event does not upload twice. If the transaction fails after the upload, the object
+ * is orphaned; the bucket's lifecycle rule (docs/operations/object-storage.md) removes it.
+ */
+export async function storeSnapshot(c: pg.PoolClient, tenantId: string, cameraId: string, jpeg: Buffer, retentionDays: number,
+  store: ObjectStore | null = null): Promise<string> {
+  const id = randomUUID();
+  const key = `snapshots/${id}.jpg`;
+  if (store) {
+    const objectKey = snapshotObjectKey(tenantId, id);
+    await store.put(objectKey, jpeg, "image/jpeg");
+    await c.query(
+      `INSERT INTO media_objects (key, tenant_id, camera_id, kind, content_type, storage, object_key, bytes, expires_at)
+       VALUES ($1, $2, $3, 'snapshot', 'image/jpeg', 's3', $4, $5, now() + make_interval(days => $6))`,
+      [key, tenantId, cameraId, objectKey, jpeg.length, retentionDays]);
+    return key;
+  }
   await c.query(
     `INSERT INTO media_objects (key, tenant_id, camera_id, kind, content_type, data, bytes, expires_at)
      VALUES ($1, $2, $3, 'snapshot', 'image/jpeg', $4, $5, now() + make_interval(days => $6))`,
@@ -49,7 +67,7 @@ export async function storeSnapshot(c: pg.PoolClient, tenantId: string, cameraId
 /** Runs inside a transaction in the camera's tenant context. */
 export async function ingestEvent(
   c: pg.PoolClient, cam: CameraRow, rule: RuleRow, ev: EventInput,
-  opts: { groupingMinutes: number; snapshotDays: number; emailAllowed: boolean; appOrigin: string },
+  opts: { groupingMinutes: number; snapshotDays: number; emailAllowed: boolean; appOrigin: string; objects?: ObjectStore | null },
 ): Promise<IngestResult> {
   const ins = await c.query(
     `INSERT INTO ai_events (tenant_id, camera_id, rule_id, model_id, detection_type, label, confidence, bbox, frame_ts,
@@ -62,7 +80,7 @@ export async function ingestEvent(
   if (!ins.rowCount) return { duplicate: true, alertId: null, newAlert: false, notified: 0 };
   const eventDbId = ins.rows[0].id as string;
 
-  const snapKey = ev.snapshot ? await storeSnapshot(c, cam.tenant_id, cam.id, ev.snapshot, opts.snapshotDays) : null;
+  const snapKey = ev.snapshot ? await storeSnapshot(c, cam.tenant_id, cam.id, ev.snapshot, opts.snapshotDays, opts.objects ?? null) : null;
   if (snapKey) await c.query("UPDATE ai_events SET snapshot_object_key = $2 WHERE id = $1", [eventDbId, snapKey]);
 
   const dedup = `${cam.id}:${rule.id}`;

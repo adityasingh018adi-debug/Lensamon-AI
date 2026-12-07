@@ -1,0 +1,324 @@
+# Lensmon AI production stack for one server (VM) next to a managed PostgreSQL database.
+# Read docs/operations/deployment.md first. Short version:
+#   cd deploy && cp .env.prod.example .env && chmod 600 .env    # fill it in
+#   ./setup.sh                                                   # checks .env, writes monitoring targets
+#   docker compose -f docker-compose.prod.yml build
+#   docker compose -f docker-compose.prod.yml run --rm migrate
+#   docker compose -f docker-compose.prod.yml up -d
+#   docker compose -f docker-compose.prod.yml --profile monitoring up -d    # Prometheus, Grafana, alerts
+#
+# Only Caddy (80/443) and the media gateway (RTSP ingest 8554 or RTSPS 8322, WebRTC UDP 8189) are
+# published. PostgreSQL, Redis, the API, the worker, the AI service and monitoring are reachable
+# only on the private Docker networks. Grafana is bound to 127.0.0.1 (use an SSH tunnel).
+#
+# Profiles: ai (inference service), db (self-hosted PostgreSQL instead of managed),
+# storage (self-hosted SeaweedFS S3 instead of a cloud bucket), monitoring, backup.
+
+name: lensmon
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-app-env: &app-env
+  NODE_ENV: production
+  APP_ORIGIN: https://${LENSMON_DOMAIN:?set LENSMON_DOMAIN}
+  APP_RELEASE: ${LENSMON_VERSION:-unversioned}
+  TRUST_PROXY: "true"
+  DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL (runtime role lensmon_app)}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
+  SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+  CREDENTIALS_ENCRYPTION_KEYS: ${CREDENTIALS_ENCRYPTION_KEYS:?set CREDENTIALS_ENCRYPTION_KEYS}
+  EMAIL_PROVIDER: smtp
+  EMAIL_FROM: ${EMAIL_FROM:?set EMAIL_FROM}
+  SMTP_URL: ${SMTP_URL:?set SMTP_URL}
+  MEDIA_GATEWAY_ENABLED: ${MEDIA_GATEWAY_ENABLED:-true}
+  MEDIAMTX_API_URL: http://mediamtx:9997
+  MEDIAMTX_API_PASSWORD: ${MEDIAMTX_API_PASSWORD:-}
+  MEDIA_HOOK_SECRET: ${MEDIA_HOOK_SECRET:-}
+  MEDIA_TOKEN_SECRET: ${MEDIA_TOKEN_SECRET:-}
+  MEDIA_PUBLIC_WEBRTC_URL: https://${LENSMON_MEDIA_DOMAIN:?set LENSMON_MEDIA_DOMAIN}
+  MEDIA_RTSP_INGEST_URL: ${MEDIA_RTSP_INGEST_URL:-rtsp://mediamtx:8554}
+  AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:-}
+  AI_SERVICE_URL: http://ai:8100
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_REGION: ${S3_REGION:-ap-south-1}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+  S3_SERVER_SIDE_ENCRYPTION: ${S3_SERVER_SIDE_ENCRYPTION:-}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: production
+  METRICS_PORT: "9464"
+  METRICS_HOST: 0.0.0.0
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+services:
+  caddy:
+    <<: *hardening
+    image: caddy:2.11
+    cap_add: [NET_BIND_SERVICE]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      LENSMON_DOMAIN: ${LENSMON_DOMAIN}
+      LENSMON_MEDIA_DOMAIN: ${LENSMON_MEDIA_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [public, backend]
+    depends_on: [web]
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  web:
+    <<: *hardening
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args: { API_INTERNAL_URL: "http://api:4000", NEXT_PUBLIC_EDGE_DOCKER_IMAGE: "${EDGE_IMAGE:-lensmon-edge:1.0.0}" }
+    image: ${LENSMON_REGISTRY:-lensmon}/web:${LENSMON_VERSION:-latest}
+    environment:
+      API_INTERNAL_URL: http://api:4000
+      CSP_CONNECT_EXTRA: https://${LENSMON_MEDIA_DOMAIN}
+    read_only: true
+    tmpfs: ["/tmp", "/repo/apps/web/.next/cache"]
+    networks: [backend]
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+    deploy: { resources: { limits: { memory: 768m } } }
+
+  api:
+    <<: *hardening
+    build: { context: .., dockerfile: apps/api/Dockerfile }
+    image: ${LENSMON_REGISTRY:-lensmon}/api:${LENSMON_VERSION:-latest}
+    environment:
+      <<: *app-env
+      API_HOST: 0.0.0.0
+    read_only: true
+    tmpfs: ["/tmp"]
+    networks: [backend]
+    depends_on: { redis: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 4
+    stop_grace_period: 30s
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  worker:
+    <<: *hardening
+    image: ${LENSMON_REGISTRY:-lensmon}/api:${LENSMON_VERSION:-latest}
+    command: ["node", "dist/src/worker.js"]
+    environment: *app-env
+    read_only: true
+    tmpfs: ["/tmp"]
+    networks: [backend]
+    depends_on:
+      redis: { condition: service_healthy }
+      api: { condition: service_healthy }
+    stop_grace_period: 60s
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  # One-off: database migrations. Uses the migrator role; run before starting a new version.
+  migrate:
+    image: ${LENSMON_REGISTRY:-lensmon}/api:${LENSMON_VERSION:-latest}
+    profiles: [tools]
+    command: ["node", "dist/scripts/migrate.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_MIGRATOR_URL: ${DATABASE_MIGRATOR_URL:?set DATABASE_MIGRATOR_URL (migrator role)}
+    networks: [backend]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  redis:
+    <<: *hardening
+    image: redis:7.2-alpine
+    # Redis holds queues and rate-limit counters only; AOF keeps queued jobs across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    cap_add: [SETUID, SETGID, CHOWN]
+    volumes: [redis_data:/data]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD}" }
+    deploy: { resources: { limits: { memory: 640m } } }
+
+  # Media gateway. Every read/publish/API call is authorised by the API's internal hook.
+  mediamtx:
+    <<: *hardening
+    image: bluenviron/mediamtx:1.22.1
+    volumes: ["../infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro"]
+    environment:
+      MTX_AUTHHTTPADDRESS: http://api:4000/api/internal/media/auth?key=${MEDIA_HOOK_SECRET}
+      MTX_WEBRTCALLOWORIGINS: https://${LENSMON_DOMAIN}
+      MTX_WEBRTCADDITIONALHOSTS: ${MEDIA_PUBLIC_HOST:-}
+    # 8554 RTSP ingest from Edge devices (switch to RTSPS 8322 when a certificate is configured),
+    # 8189/udp WebRTC media. 8889 (WHEP) is reached through Caddy; 9997 (control API) never published.
+    ports: ["8554:8554", "8189:8189/udp"]
+    networks: [public, backend]
+    depends_on: [api]
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  ai:
+    <<: *hardening
+    profiles: [ai]
+    build:
+      context: ../services/ai
+      args: { LENSMON_MODELS: "${AI_MODELS:-yolox_tiny}", ORT_PACKAGE: "${AI_ORT_PACKAGE:-onnxruntime==1.32.0}" }
+    image: ${LENSMON_REGISTRY:-lensmon}/ai:${LENSMON_VERSION:-latest}
+    environment:
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?set AI_SERVICE_TOKEN to run the AI service}
+      LENSMON_API_URL: http://api:4000
+      MEDIA_RTSP_READ_URL: rtsp://mediamtx:8554
+      LENSMON_MODEL: /app/models/${AI_MODEL:-yolox_tiny}.onnx
+      AI_SAMPLE_FPS: ${AI_SAMPLE_FPS:-2}
+      AI_MAX_CAMERAS: ${AI_MAX_CAMERAS:-32}
+    read_only: true
+    tmpfs: ["/tmp"]
+    networks: [backend]
+    depends_on: [api, mediamtx]
+    deploy: { resources: { limits: { cpus: "${AI_CPUS:-4}", memory: 4g } } }
+
+  # ---- Self-hosted alternatives (prefer managed services; see docs/operations/deployment.md) ----
+  postgres:
+    profiles: [db]
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-}
+      LENSMON_MIGRATOR_PASSWORD: ${LENSMON_MIGRATOR_PASSWORD:-}
+      LENSMON_APP_PASSWORD: ${LENSMON_APP_PASSWORD:-}
+      LENSMON_BACKUP_PASSWORD: ${LENSMON_BACKUP_PASSWORD:-}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ../infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql.in:ro
+      - ../infra/postgres/backup-role.sql:/docker-entrypoint-initdb.d/backup-role.sql.in:ro
+      - ../infra/postgres/docker-init.sh:/docker-entrypoint-initdb.d/10-lensmon.sh:ro
+    command: ["postgres", "-c", "wal_level=replica", "-c", "archive_mode=off", "-c", "shared_buffers=512MB", "-c", "max_connections=200"]
+    networks: [backend]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 5s, retries: 20 }
+    logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+  seaweedfs:
+    profiles: [storage]
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command: ["server", "-s3", "-s3.config=/etc/seaweedfs/s3.json", "-dir=/data", "-ip.bind=0.0.0.0"]
+    volumes:
+      - seaweed_data:/data
+      - ./seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro
+    networks: [backend]
+    logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+  # Nightly encrypted database dump to object storage (deploy/backup/). Run by cron on the host:
+  #   docker compose -f docker-compose.prod.yml --profile backup run --rm backup
+  backup:
+    profiles: [backup]
+    build: { context: ./backup }
+    image: ${LENSMON_REGISTRY:-lensmon}/backup:${LENSMON_VERSION:-latest}
+    environment:
+      # Read-only role with BYPASSRLS (infra/postgres/backup-role.sql): FORCE RLS stops the migrator role dumping.
+      DATABASE_BACKUP_URL: ${DATABASE_BACKUP_URL:?set DATABASE_BACKUP_URL (lensmon_backup role)}
+      BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:?set BACKUP_AGE_RECIPIENT (age public key)}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-ap-south-1}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      BACKUP_KEEP_LOCAL: ${BACKUP_KEEP_LOCAL:-7}
+    volumes: [backups:/backups]
+    networks: [backend]
+    security_opt: ["no-new-privileges:true"]
+
+  # ---- Monitoring (profile "monitoring") ----
+  prometheus:
+    <<: *hardening
+    profiles: [monitoring]
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=30d", "--storage.tsdb.path=/prometheus"]
+    volumes:
+      - ../infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../infra/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ../infra/monitoring/targets:/etc/prometheus/targets:ro
+      - prometheus_data:/prometheus
+    networks: [backend]
+    deploy: { resources: { limits: { memory: 1g } } }
+
+  alertmanager:
+    <<: *hardening
+    profiles: [monitoring]
+    image: prom/alertmanager:v0.28.1
+    volumes:
+      - ../infra/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./secrets/alertmanager_smtp_password:/run/secrets/alertmanager_smtp_password:ro
+      - alertmanager_data:/alertmanager
+    networks: [backend]
+
+  grafana:
+    <<: *hardening
+    profiles: [monitoring]
+    image: grafana/grafana:12.1.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ../infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    # Private: reach it with  ssh -L 3001:127.0.0.1:3001 your-server  then open http://localhost:3001
+    ports: ["127.0.0.1:3001:3000"]
+    networks: [backend]
+
+  node-exporter:
+    <<: *hardening
+    profiles: [monitoring]
+    image: prom/node-exporter:v1.9.1
+    command: ["--path.rootfs=/host"]
+    volumes: ["/:/host:ro,rslave"]
+    pid: host
+    networks: [backend]
+
+  blackbox:
+    <<: *hardening
+    profiles: [monitoring]
+    image: prom/blackbox-exporter:v0.27.0
+    command: ["--config.file=/etc/blackbox/blackbox.yml"]
+    volumes: ["../infra/monitoring/blackbox.yml:/etc/blackbox/blackbox.yml:ro"]
+    networks: [backend, public]
+
+networks:
+  public: {}
+  backend: {}
+
+volumes:
+  caddy_data:
+  caddy_config:
+  redis_data:
+  pg_data:
+  seaweed_data:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:
+  backups:

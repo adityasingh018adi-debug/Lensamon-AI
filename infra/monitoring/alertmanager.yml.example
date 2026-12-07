@@ -1,0 +1,23 @@
+# Copy to alertmanager.yml and fill in. Keep the SMTP password in a file (smtp_auth_password_file),
+# not in this file. Alerts go to email; add a Slack/Teams/PagerDuty receiver if you use one.
+global:
+  smtp_smarthost: smtp.example.com:587
+  smtp_from: alerts@your-domain
+  smtp_auth_username: alerts@your-domain
+  smtp_auth_password_file: /run/secrets/alertmanager_smtp_password
+  smtp_require_tls: true
+route:
+  receiver: ops-email
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: [severity="critical"]
+      receiver: ops-email
+      repeat_interval: 1h
+receivers:
+  - name: ops-email
+    email_configs:
+      - to: ops@your-domain
+        send_resolved: true

@@ -120,9 +120,11 @@ export function nextStatus(r: HealthResult, prevStreak: number, recentFailures: 
 
 /** Records a health check and updates the camera's live status. Runs in the caller's transaction. */
 export async function recordHealth(c: pg.PoolClient, cam: Pick<CameraRow, "id" | "tenant_id" | "health_fail_streak">, r: HealthResult) {
+  // tenant_id equality lets the scan start at this camera in the (tenant_id, camera_id, checked_at) index.
   const recent = (await c.query(
     `SELECT count(*) FILTER (WHERE status <> 'online')::int AS failures
-     FROM (SELECT status FROM camera_health WHERE camera_id = $1 ORDER BY checked_at DESC LIMIT 4) h`, [cam.id])).rows[0].failures as number;
+     FROM (SELECT status FROM camera_health WHERE tenant_id = $2 AND camera_id = $1 ORDER BY checked_at DESC LIMIT 4) h`,
+    [cam.id, cam.tenant_id])).rows[0].failures as number;
   const next = nextStatus(r, cam.health_fail_streak, recent + (r.ok ? 0 : 1));
   const message = r.ok ? null : (r.message ?? (r.code && r.code in PROBE_MESSAGES ? PROBE_MESSAGES[r.code as ProbeErrorCode] : "Check failed"));
   await c.query(

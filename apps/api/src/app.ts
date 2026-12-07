@@ -13,6 +13,7 @@ import { CredentialVault } from "./security/credentials.js";
 import authPlugin from "./auth/plugin.js";
 import authRoutes from "./routes/auth.js";
 import platformRoutes from "./routes/platform.js";
+import systemRoutes from "./routes/system.js";
 import tenantRoutes from "./routes/tenant.js";
 import publicRoutes from "./routes/public.js";
 import cameraRoutes from "./routes/cameras.js";
@@ -27,6 +28,10 @@ import { privacyAuthRoutes, privacyPlatformRoutes, privacyTenantRoutes } from ".
 import { HttpRazorpay, type RazorpayClient } from "./billing/razorpay.js";
 import { DisabledGateway, MediaMtxGateway, type Gateway } from "./media/gateway.js";
 import { probeCamera, type ProbeInput, type ProbeOptions, type ProbeReport } from "./cameras/probe.js";
+import type { Registry } from "prom-client";
+import { createMetrics, instrumentFastify } from "./observability/metrics.js";
+import { reportError } from "./observability/errors.js";
+import { createObjectStore, type ObjectStore } from "./storage/objects.js";
 import { checkCameraEndpoint, type EndpointCheck } from "./security/ssrf.js";
 
 /** Network access for camera checks. Injectable so tests never touch real networks. */
@@ -47,6 +52,8 @@ export type Deps = {
   cameraNet: CameraNet;
   /** Null when Razorpay keys are not configured: checkout is then unavailable. */
   razorpay: RazorpayClient | null;
+  /** Null when evidence is stored in PostgreSQL (STORAGE_DRIVER=db). */
+  objects: ObjectStore | null;
 };
 
 declare module "fastify" {
@@ -54,6 +61,8 @@ declare module "fastify" {
     deps: Deps;
     /** Every route registered (method + URL), used by the security test suite to cover all of them. */
     routeInventory: { method: string; url: string }[];
+    /** Prometheus registry; served on METRICS_PORT by server.ts, never by the API itself. */
+    metricsRegistry: Registry;
   }
 }
 
@@ -84,11 +93,16 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
       : new DisabledGateway()),
     razorpay: overrides.razorpay !== undefined ? overrides.razorpay
       : config.RAZORPAY_KEY_ID ? new HttpRazorpay(config.RAZORPAY_KEY_ID, config.RAZORPAY_KEY_SECRET!, config.RAZORPAY_API_URL) : null,
+    objects: overrides.objects !== undefined ? overrides.objects : createObjectStore(config),
     cameraNet: overrides.cameraNet ?? {
       probe: (input, opts) => probeCamera(input, opts),
       checkEndpoint: (host, port) => checkCameraEndpoint(host, port),
     },
   });
+
+  const { registry } = createMetrics("api", config.APP_RELEASE);
+  app.decorate("metricsRegistry", registry);
+  instrumentFastify(app, registry, db);
 
   const inventory: { method: string; url: string }[] = [];
   app.decorate("routeInventory", inventory);
@@ -136,6 +150,7 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
       return reply.status(e.statusCode).send({ error: { code: "bad_request", message: e.message ?? "Bad request" } });
     }
     req.log.error({ err }, "unhandled error");
+    reportError(err, { route: req.routeOptions?.url, method: req.method });
     return reply.status(500).send({ error: { code: "internal", message: "Something went wrong. Please try again." } });
   });
 
@@ -145,6 +160,7 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(publicRoutes);
   await app.register(authRoutes, { prefix: "/api/auth" });
   await app.register(platformRoutes, { prefix: "/api/platform" });
+  await app.register(systemRoutes, { prefix: "/api/platform/system" });
   await app.register(tenantRoutes, { prefix: "/api/tenant" });
   await app.register(cameraRoutes, { prefix: "/api/tenant" });
   await app.register(edgeRoutes, { prefix: "/api/edge/v1" });

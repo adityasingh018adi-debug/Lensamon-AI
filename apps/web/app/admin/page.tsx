@@ -63,7 +63,7 @@ export default function AdminOverview() {
         </Card>
 
         <Card>
-          <CardHeader title="Platform health" description="Live dependency checks." />
+          <CardHeader title="Platform health" description="Live dependency checks." action={<Link href="/admin/system" className="text-xs text-accent-300">System status →</Link>} />
           <ul className="divide-y divide-ink-700/60 text-sm">
             {[
               ["API", health ? "ok" : "checking"],
@@ -71,7 +71,8 @@ export default function AdminOverview() {
               ["Redis (queue & rate limits)", health?.checks.redis ?? "checking"],
               ["Video gateway (MediaMTX)", health?.checks.media_gateway ?? "checking"],
               ["AI inference service", health?.checks.ai_service ?? "checking"],
-              ["Email delivery", "not_configured"],
+              ["Object storage (evidence)", health?.checks.object_storage ?? "checking"],
+              ["Email delivery (SMTP)", health?.checks.email ?? "checking"],
             ].map(([k, v]) => (
               <li key={k} className="flex items-center justify-between px-5 py-2.5">
                 <span className="text-ink-200">{k}</span>
@@ -79,7 +80,7 @@ export default function AdminOverview() {
               </li>
             ))}
           </ul>
-          <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">AI is checked through AI_SERVICE_URL when set; email needs provider credentials.</p>
+          <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">AI is checked through AI_SERVICE_URL when set; email is checked by connecting to the SMTP server (cached 5 minutes).</p>
         </Card>
       </div>
 

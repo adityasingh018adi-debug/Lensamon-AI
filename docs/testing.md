@@ -23,8 +23,20 @@ pnpm test
 | `security.test.ts` | TOTP maths (RFC 6238 vectors, window, replay), 2FA set-up/enable/disable, login challenge (expiry, attempt limit, lockout), recovery codes single-use, required-2FA restricted sessions, admin and Super Admin resets, company 2FA policy, company and personal data exports without secrets, deletion request, tenant purge keeping billing/audit records, user anonymisation, retention minimums |
 | `pentest.test.ts` | Penetration-style suite built from the API's own route table: anonymous access, cross-role, machine routes, CSRF and foreign Origin, company B using company A's ids on every client route, viewer limits, injection and junk input |
 | `security-units.test.ts` | Credential vault (round trip, AAD binding, tamper detection, key rotation), SSRF guard (private/reserved ranges, DNS tricks, ports), Argon2id + policy, billing period maths |
+| `storage.test.ts` | Secrets from `_FILE`, storage configuration (https in production), the S3 store against a real S3-compatible server (put/get/missing/delete/bucket check, wrong keys), evidence under the tenant prefix, cross-tenant refusal before the bucket is read, database check on key prefixes, expiry and deletion queue with retry on outage, company purge |
+| `observability.test.ts` | Prometheus metrics by route pattern (never by id), metrics not on the public API, metrics server routes, platform and queue gauges without customer names, Sentry-compatible error reports (off without DSN, no personal data, only unexpected errors), System status page data, real SMTP check |
+| `rls-plans.test.ts` | Every tenant policy uses the index-friendly range form; the planner uses the tenant index (`Index Cond`); visibility with no context, tenant and platform contexts |
+| `key-rotation.test.ts` | Encryption key rotation: dry run, re-sealing camera credentials and 2FA secrets to the new key version, decrypt after rotation, idempotent second run, audit entry |
 
-Latest result: **242 passing, 5 skipped** without `MEDIAMTX_BIN` (247 with it). Phase 5 added 36 billing tests; Phase 6 added 34 (21 reports, 13 support); Phase 7 added 28 (19 security and privacy, 9 penetration-style).
+Latest result (2026-12-07): **267 passing, 7 skipped** without `MEDIAMTX_BIN` and the `TEST_S3_*` variables. Phase 5 added 36 billing tests; Phase 6 added 34 (21 reports, 13 support); Phase 7 added 28 (19 security and privacy, 9 penetration-style); Phase 8 added 28 (storage, observability, RLS plans, key rotation; 2 of them need the `TEST_S3_*` server).
+
+The real-S3 tests run when `TEST_S3_ENDPOINT`, `TEST_S3_ACCESS_KEY_ID`, `TEST_S3_SECRET_ACCESS_KEY` and `TEST_S3_BUCKET` are set (they passed against SeaweedFS in the lab):
+
+```bash
+TEST_S3_ENDPOINT=http://127.0.0.1:8333 TEST_S3_ACCESS_KEY_ID=… TEST_S3_SECRET_ACCESS_KEY=… TEST_S3_BUCKET=lensmon-test pnpm test
+```
+
+**Known flake:** once in Phase 8, `health-worker.test.ts` "reconciles the gateway…" failed in a full run and passed alone and in the next two full runs. If it repeats, look at timing in the gateway stand-in.
 
 The API test helpers enable 2FA for Super Admins by default (the platform requires it), and `Agent.login` answers the code step automatically.
 
@@ -196,7 +208,12 @@ Screenshots: `docs/screenshots/phase7/`. Regression runs on 2026-12-06 with 2FA 
   image was built and started.
 - The web, API and Edge images were not rebuilt this phase.
 - Razorpay success, failure, duplicate webhook, expiry, renewal and cancellation.
-- Load tests.
 - An external penetration test (recommended before launch).
 
-These are listed with their phases in `docs/03-roadmap.md`.
+- Load and restore on the production server (both done in the lab: `docs/operations/load-test-2026-12.md`, `docs/operations/restore-drills/2026-12-06.md`).
+- PITR on a managed database (needs the owner's cloud account).
+- The GPU inference node (no GPU in the lab).
+- The blackbox and node exporters and Alertmanager email delivery (images could not be pulled in the lab).
+- The production backup, AI and Edge images built from scratch (package mirrors blocked in the build sandbox).
+
+These are listed with their phases in `docs/03-roadmap.md`. The launch checks are in `docs/operations/launch-checklist.md`.

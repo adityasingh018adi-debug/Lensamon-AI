@@ -1,32 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { ANON_CONTEXT } from "../db.js";
+import { runHealthChecks } from "../observability/health.js";
 
 export default async function publicRoutes(app: FastifyInstance) {
-  const { db, redis, gateway, config } = app.deps;
+  const { db } = app.deps;
 
   /** Liveness + dependency health. Reports real checks only. */
   app.get("/api/health", { config: { rateLimit: false } }, async (_req, reply) => {
-    const checks: Record<string, "ok" | "down" | "not_configured" | "unknown"> = {};
-    try {
-      await db.pool.query("SELECT 1");
-      checks.database = "ok";
-    } catch {
-      checks.database = "down";
-    }
-    if (!redis) checks.redis = "not_configured";
-    else checks.redis = await redis.ping().then(() => "ok" as const, () => "down" as const);
-    // Reported only; live video being down does not make the API itself unhealthy.
-    if (!gateway.enabled) checks.media_gateway = "not_configured";
-    else checks.media_gateway = await Promise.race([
-      gateway.listConfiguredPaths("cam/").then(() => "ok" as const, () => "down" as const),
-      new Promise<"down">((r) => setTimeout(() => r("down"), 2000).unref()),
-    ]);
-    if (!config.AI_SERVICE_TOKEN) checks.ai_service = "not_configured";
-    else if (!config.AI_SERVICE_URL) checks.ai_service = "unknown"; // AI on, but no URL to check it
-    else checks.ai_service = await fetch(`${config.AI_SERVICE_URL.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(2000) })
-      .then((r) => (r.ok ? "ok" as const : "down" as const), () => "down" as const);
-    const healthy = checks.database === "ok" && checks.redis !== "down";
+    const { healthy, checks } = await runHealthChecks(app.deps);
     reply.status(healthy ? 200 : 503);
     return { status: healthy ? "ok" : "degraded", checks, time: new Date().toISOString() };
   });

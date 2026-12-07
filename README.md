@@ -6,7 +6,7 @@ Multi-tenant AI camera monitoring SaaS. Each subscribing company gets its own se
 for cameras, AI alerts, reports and billing. The platform owner manages clients, plans and
 revenue from a Super Admin console.
 
-> **Status: Phase 7 of 8 (security hardening) complete and lab-tested.** Built so far:
+> **Status: all 8 phases built and lab-tested; not yet launched.** Built:
 > - commercial foundation;
 > - cameras, live video and the Edge agent;
 > - AI detection with rules, alerts and notifications;
@@ -14,7 +14,9 @@ revenue from a Super Admin console.
 > - reports with charts, PDF/Excel/CSV exports, branch and camera history, usage rollups and support tickets;
 > - security hardening: TOTP two-factor sign-in, strict nonce CSP, privacy controls (exports, deletion, retention), penetration-style test suite, CI with dependency audits, and draft legal documents.
 >
-> Production deployment (Phase 8) is **not done yet**. The legal drafts in `docs/legal/` **need a lawyer's review**, and an external penetration test is recommended before launch.
+> - production readiness: Caddy HTTPS, hardened production compose, evidence in S3-compatible object storage, Prometheus/Grafana/Alertmanager monitoring, Sentry-compatible error reports, secrets from files, key rotation, encrypted nightly backups with a recorded restore drill, and a load test (200 mixed users, 0 errors).
+>
+> It has **not been deployed to a real server yet**: that needs the owner's domain, cloud account and email provider, and the steps in [`docs/operations/launch-checklist.md`](docs/operations/launch-checklist.md). The legal drafts in `docs/legal/` **need a lawyer's review**, and an external penetration test is recommended before launch.
 > AI accuracy on real CCTV footage **has not been measured yet**; see
 > [`docs/ai-evaluation.md`](docs/ai-evaluation.md). Real Razorpay keys have not been used yet.
 > [`PROGRESS.md`](PROGRESS.md) says exactly what works and what doesn't.
@@ -121,5 +123,5 @@ See [`docs/testing.md`](docs/testing.md).
 * [Cameras and video](docs/cameras-and-video.md) · [AI evaluation](docs/ai-evaluation.md) · [Billing](docs/billing.md)
 * [API reference](docs/api.md) · [Testing](docs/testing.md)
 * [Security checklist](docs/security-checklist.md)
-* [Deployment](docs/operations/deployment.md) · [Backup & recovery](docs/operations/backup-recovery.md)
+* [Deployment](docs/operations/deployment.md) · [Launch checklist](docs/operations/launch-checklist.md) · [Backup & recovery](docs/operations/backup-recovery.md) · [Object storage](docs/operations/object-storage.md) · [Monitoring](docs/operations/monitoring.md) · [Incident response](docs/operations/incident-response.md) · [Load test](docs/operations/load-test-2026-12.md)
 * [Admin manual](docs/manuals/admin-manual.md) · [User manual](docs/manuals/user-manual.md)

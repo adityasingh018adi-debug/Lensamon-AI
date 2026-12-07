@@ -85,7 +85,7 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
         SELECT cam.id, cam.tenant_id, cam.name, cam.rtsp_sub_path, p.features
         FROM cameras cam
         JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
-        JOIN LATERAL (SELECT cs.effective_status, cs.plan_id FROM current_subscriptions cs WHERE cs.tenant_id = cam.tenant_id) s ON true
+        JOIN current_subscriptions s ON s.tenant_id = cam.tenant_id
         JOIN subscription_plans p ON p.id = s.plan_id
         WHERE cam.ai_enabled AND cam.deleted_at IS NULL AND s.effective_status IN ('active', 'trialing', 'past_due')
         ORDER BY cam.created_at`)).rows;
@@ -145,13 +145,17 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
       snapshot = Buffer.from(b.snapshotJpeg, "base64");
       if (snapshot.length > MAX_SNAPSHOT || snapshot[0] !== 0xff || snapshot[1] !== 0xd8) throw new HttpError(400, "bad_snapshot", "Snapshot must be a JPEG under 1.5 MB");
     }
-    // Find the camera's tenant first, then work in that tenant's context (RLS applies).
-    const owner = await db.tx(SYSTEM_CONTEXT, async (c) => (await c.query(`
-      SELECT cam.tenant_id, p.features FROM cameras cam
-      JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
-      JOIN LATERAL (SELECT cs.effective_status, cs.plan_id FROM current_subscriptions cs WHERE cs.tenant_id = cam.tenant_id) s ON true
-      JOIN subscription_plans p ON p.id = s.plan_id
-      WHERE cam.id = $1 AND cam.ai_enabled AND cam.deleted_at IS NULL AND s.effective_status IN ('active', 'trialing', 'past_due')`, [b.cameraId])).rows[0]);
+    // Find the camera's tenant first, then work in that tenant's context (RLS applies). Two steps on
+    // purpose: current_subscriptions is a DISTINCT ON view, which is only cheap when filtered by a known tenant id.
+    const owner = await db.tx(SYSTEM_CONTEXT, async (c) => {
+      const cam = (await c.query(`
+        SELECT cam.tenant_id FROM cameras cam JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
+        WHERE cam.id = $1 AND cam.ai_enabled AND cam.deleted_at IS NULL`, [b.cameraId])).rows[0];
+      if (!cam) return null;
+      return (await c.query(`
+        SELECT cs.tenant_id, p.features FROM current_subscriptions cs JOIN subscription_plans p ON p.id = cs.plan_id
+        WHERE cs.tenant_id = $1 AND cs.effective_status IN ('active', 'trialing', 'past_due')`, [cam.tenant_id])).rows[0] ?? null;
+    });
     if (!owner) return reply.status(409).send({ error: { code: "camera_not_analysed", message: "Camera is not enabled for AI analysis" } });
 
     const s = await settings.get();
@@ -171,7 +175,7 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
         frameTs: new Date(b.frameTs), inferenceMs: b.inferenceMs == null ? null : Math.round(b.inferenceMs), modelId: b.modelId ?? null, snapshot,
       }, {
         groupingMinutes: s["alerts.grouping_window_minutes"], snapshotDays: s["evidence.default_snapshot_retention_days"],
-        emailAllowed: emailAlertsAllowed(owner.features), appOrigin: config.APP_ORIGIN,
+        emailAllowed: emailAlertsAllowed(owner.features), appOrigin: config.APP_ORIGIN, objects: app.deps.objects,
       });
     });
     if (!result) return reply.status(409).send({ error: { code: "rule_inactive", message: "Rule was removed, disabled or is not in the plan" } });

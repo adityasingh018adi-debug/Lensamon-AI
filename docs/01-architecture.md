@@ -206,7 +206,10 @@ queries) · secrets only in environment or secret manager.
   see `ai-evaluation.md`). One AI host serves up to `AI_MAX_CAMERAS`. More hosts will split cameras by
   id (not built yet; one host is enough at launch). GPU hosts can use the ONNX Runtime CUDA provider.
 * Partition `ai_events`, `alerts` and `camera_health` by month once volume justifies it.
-* **Capacity numbers are design targets only** until the Phase 8 load tests are run.
+* **Measured (Phase 8 lab, one 4-core box with everything on it):** 300 companies, 2,400 cameras,
+  a year of history. 200 mixed users gave 468 requests/s, p95 529 ms, 0 errors; ingest from AI
+  ~500 events/s. See `operations/load-test-2026-12.md`. Treat these as a floor for a dedicated
+  server, not a guarantee.
 
 ## 10. Repository layout
 

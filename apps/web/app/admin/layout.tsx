@@ -14,9 +14,8 @@ const nav: NavItem[] = [
   { href: "/admin/requests", label: "Demo requests", icon: Inbox },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText },
   { href: "/admin/privacy", label: "Data retention", icon: DatabaseZap },
+  { href: "/admin/system", label: "System status", icon: Activity },
   { href: "/admin/settings", label: "Platform settings", icon: Settings },
-
-  { href: "/admin/resources", label: "Resource usage", icon: Activity, soon: "Phase 8" },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

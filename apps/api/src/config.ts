@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { z } from "zod";
 
 const bool = z
@@ -50,12 +51,55 @@ const schema = z.object({
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   /** Override only for tests / a local stub. */
   RAZORPAY_API_URL: z.string().url().default("https://api.razorpay.com/v1"),
+  // --- Evidence storage (Phase 8) ---------------------------------------------------------------
+  /** db: snapshots stored in PostgreSQL (small installs, development). s3: S3-compatible object storage. */
+  STORAGE_DRIVER: z.enum(["db", "s3"]).default("db"),
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().default("ap-south-1"),
+  /** Leave empty for AWS S3. Set for R2, Spaces, B2, SeaweedFS, MinIO … */
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_FORCE_PATH_STYLE: bool.default(false),
+  S3_SERVER_SIDE_ENCRYPTION: z.enum(["AES256", "aws:kms"]).optional(),
+  // --- Monitoring (Phase 8) -----------------------------------------------------------------------
+  /** Prometheus metrics on a separate port, for the private network only. 0 = off. */
+  METRICS_PORT: z.coerce.number().int().min(0).max(65535).default(0),
+  METRICS_HOST: z.string().default("127.0.0.1"),
+  /** Error reporting (Sentry or a compatible service such as GlitchTip). Unset = off. */
+  SENTRY_DSN: z.string().url().optional(),
+  SENTRY_ENVIRONMENT: z.string().default("production"),
+  /** Release name shown in error reports, e.g. the git commit. */
+  APP_RELEASE: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 });
 
 export type Config = z.infer<typeof schema> & { cookieSecure: boolean };
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+/**
+ * Secrets can come from files instead of the environment: for any variable X, setting X_FILE to a
+ * path reads X from that file (Docker / Kubernetes secrets, or a file a secret manager writes).
+ * Setting both is an error, so there is never doubt about which value is used.
+ */
+export function resolveFileSecrets(env: NodeJS.ProcessEnv, read: (p: string) => string = (p) => readFileSync(p, "utf8")): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = { ...env };
+  for (const [k, v] of Object.entries(env)) {
+    if (!k.endsWith("_FILE") || !v) continue;
+    const name = k.slice(0, -5);
+    if (!(name in schema.shape)) continue;
+    if (env[name] !== undefined && env[name] !== "") throw new Error(`Set either ${name} or ${k}, not both`);
+    let value: string;
+    try { value = read(v); } catch (err) { throw new Error(`${k}: cannot read ${v} (${(err as Error).message})`); }
+    out[name] = value.replace(/\r?\n$/, "");
+    delete out[k];
+  }
+  return out;
+}
+
+export function loadConfig(rawEnv: NodeJS.ProcessEnv = process.env): Config {
+  // An empty value means "not set" (Docker Compose passes `${X:-}` as ""), so optional features stay off
+  // instead of failing validation.
+  const env = Object.fromEntries(Object.entries(resolveFileSecrets(rawEnv)).filter(([, v]) => v !== ""));
   const parsed = schema.safeParse(env);
   if (!parsed.success) {
     const msg = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n");
@@ -79,6 +123,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (!c.RAZORPAY_KEY_SECRET || c.RAZORPAY_KEY_SECRET.length < 12) throw new Error("RAZORPAY_KEY_SECRET is required with RAZORPAY_KEY_ID");
     if (!c.RAZORPAY_WEBHOOK_SECRET || c.RAZORPAY_WEBHOOK_SECRET.length < 12) throw new Error("RAZORPAY_WEBHOOK_SECRET (at least 12 characters) is required with RAZORPAY_KEY_ID");
     if (c.NODE_ENV === "production" && c.RAZORPAY_API_URL !== "https://api.razorpay.com/v1") throw new Error("RAZORPAY_API_URL cannot be overridden in production");
+  }
+  if (c.STORAGE_DRIVER === "s3") {
+    if (!c.S3_BUCKET) throw new Error("S3_BUCKET is required when STORAGE_DRIVER=s3");
+    if (!!c.S3_ACCESS_KEY_ID !== !!c.S3_SECRET_ACCESS_KEY) throw new Error("Set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or neither (instance role)");
+    if (c.NODE_ENV === "production" && c.S3_ENDPOINT?.startsWith("http:") && !/^http:\/\/[a-z0-9-]+(:\d+)?$/i.test(c.S3_ENDPOINT)) {
+      throw new Error("S3_ENDPOINT must use https in production (plain http only for a service on the private network, e.g. http://seaweedfs:8333)");
+    }
   }
   return { ...c, cookieSecure: c.COOKIE_SECURE ?? c.NODE_ENV === "production" };
 }

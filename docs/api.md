@@ -16,7 +16,7 @@ the request.
 ## Public
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/health` | `{status, checks:{database, redis, media_gateway, ai_service}}`; each check is `ok`, `down`, `not_configured` or `unknown`; 503 when degraded |
+| GET | `/health` | `{status, checks:{database, redis, media_gateway, ai_service, object_storage, email}}`; each check is `ok`, `down`, `not_configured` or `unknown`; 503 when degraded |
 | GET | `/public/plans` | Active public plans |
 | POST | `/public/demo-requests` | `{fullName, company, email, phone?, cameraCount?, message?}` (5/hour/IP) |
 
@@ -61,6 +61,7 @@ the request.
 | GET | `/audit-logs?tenantId&limit` | |
 | GET | `/demo-requests` · PATCH `/demo-requests/:id` `{status}` | |
 | GET | `/payments` | All payment attempts (Razorpay incl. failed, and manual) with invoice links |
+| GET | `/system` | System status (Phase 8): release, dependency checks, applied vs latest migration, database size and largest tables, evidence count and size, background queues with last run and backlog, whether monitoring and error reporting are configured. No customer names |
 
 ### Security and privacy (Phase 7)
 | Method | Path | Purpose |

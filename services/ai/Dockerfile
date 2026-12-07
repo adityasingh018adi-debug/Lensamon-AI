@@ -9,7 +9,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
 
 WORKDIR /app
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# ONNX Runtime build: CPU by default. For NVIDIA GPUs build with
+#   --build-arg ORT_PACKAGE="onnxruntime-gpu[cuda,cudnn]==1.32.0"   (see deploy/docker-compose.gpu.yml)
+# The detector uses every provider the installed runtime offers (CUDA first when present).
+ARG ORT_PACKAGE="onnxruntime==1.32.0"
+RUN grep -v '^onnxruntime' requirements.txt > /tmp/req.txt \
+    && pip install --no-cache-dir -r /tmp/req.txt "${ORT_PACKAGE}" && rm /tmp/req.txt
 
 ARG LENSMON_MODELS="yolox_tiny"
 COPY models/models.json models/models.json

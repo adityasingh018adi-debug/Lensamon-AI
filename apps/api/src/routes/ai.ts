@@ -362,10 +362,18 @@ export default async function aiRoutes(app: FastifyInstance) {
     const a = requireTenantPermission(req, "alerts.view");
     const { file } = z.object({ file: z.string().regex(/^[0-9a-f-]{36}\.jpg$/) }).parse(req.params);
     const obj = await db.tx(dbContext(a), async (c) => (await c.query(
-      `SELECT data, content_type FROM media_objects WHERE key = $1 AND expires_at > now() ${visible(a, "camera_id")}`, [`snapshots/${file}`])).rows[0]);
+      `SELECT data, content_type, storage, object_key FROM media_objects WHERE key = $1 AND expires_at > now() ${visible(a, "camera_id")}`,
+      [`snapshots/${file}`])).rows[0]);
     if (!obj) throw notFound("Snapshot not found or deleted after the retention period");
+    let body: Buffer | null = obj.data;
+    if (obj.storage === "s3") {
+      // Access was checked above (tenant RLS + camera visibility); only then is the object read.
+      if (!app.deps.objects) throw new HttpError(503, "storage_unavailable", "Evidence storage is not configured on this server");
+      body = await app.deps.objects.get(obj.object_key);
+      if (!body) throw notFound("Snapshot not found or deleted after the retention period");
+    }
     return reply.header("content-type", obj.content_type).header("cache-control", "private, max-age=3600")
-      .header("x-content-type-options", "nosniff").header("content-disposition", "inline").send(obj.data);
+      .header("x-content-type-options", "nosniff").header("content-disposition", "inline").send(body);
   });
 
   // ------------------------------------------------------------------ notifications (current user)

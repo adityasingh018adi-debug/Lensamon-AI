@@ -24,3 +24,11 @@ services/ai/models/*.onnx
 
 # e2e failure screenshots (debug only)
 docs/screenshots/**/fail-*.png
+
+# Production deployment secrets and generated files
+deploy/.env
+deploy/secrets/
+deploy/seaweedfs-s3.json
+infra/monitoring/alertmanager.yml
+infra/monitoring/targets/site.yml
+!deploy/.env.prod.example
