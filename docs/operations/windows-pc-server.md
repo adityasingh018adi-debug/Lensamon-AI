@@ -1,12 +1,16 @@
-# Running the pilot on an on-site Windows PC (BHIWANDI)
+# Running Lensmon on a Windows PC or laptop (pilot)
 
-For the first pilot, Lensmon runs on a Windows PC at the site itself, on the same network as the Dahua NVR. The
-Edge agent runs on the same PC. Nobody can reach it from the internet: phones and laptops reach it through
-**Tailscale**, a private network app. Tailscale also gives the PC an HTTPS address, which the app requires.
+Lensmon runs in Docker Desktop on a Windows PC or laptop. Nobody can reach it from the internet: phones,
+laptops and the site's Edge agent reach it through **Tailscale**, a private network app. Tailscale also gives the
+machine an HTTPS address, which the app requires. The machine can be anywhere:
 
 ```
-NVR ──LAN──► Windows PC: Edge agent ─► Lensmon (Docker Desktop) ◄─ Tailscale ─► phones / laptops
+A. Laptop at the site:   NVR ──LAN──► laptop: Edge agent + Lensmon ◄─ Tailscale ─► phones
+B. Laptop elsewhere:     NVR ──LAN──► site PC (SmartPSS): Edge agent ══ Tailscale (internet) ══► laptop: Lensmon ◄─ phones
 ```
+
+In layout B, the site PC needs Tailscale too, signed in to the same Tailscale network. Camera video then uses the
+site's internet upload (about 0.3–1 Mbps per camera; see the pilot plan).
 
 **Not yet tried on Windows.** The PC-mode files were checked on Linux, where the app answered through the port
 Tailscale forwards to. Docker Desktop, WSL and Tailscale themselves have not been run with it. If a step fails,
@@ -21,7 +25,8 @@ can then use `https://app.lensmonai.com`.
 * **16 GB RAM or more** and 4+ CPU cores. AI on many cameras needs more cores: start AI on a few cameras.
 * 100 GB or more free on an SSD.
 * Wired network on the same LAN as the NVR. A UPS.
-* It must stay on and signed in to Windows. Docker Desktop runs only while a user is signed in.
+* It must stay on and signed in to Windows. Docker Desktop runs only while a user is signed in. A laptop that
+  is closed, asleep or offline means Lensmon is down: no alerts until it is back.
 
 ## 1. Tailscale
 
@@ -95,8 +100,13 @@ tailscale serve --bg --https=8443 http://127.0.0.1:8889
 New-NetFirewallRule -DisplayName "Lensmon live video" -Direction Inbound -Protocol UDP -LocalPort 8189 -InterfaceAlias Tailscale -Action Allow
 ```
 
+```bash
+New-NetFirewallRule -DisplayName "Lensmon Edge video" -Direction Inbound -Protocol TCP -LocalPort 8554 -InterfaceAlias Tailscale -Action Allow
+```
+
 The first two make `https://<pc-name>` (the app) and `https://<pc-name>:8443` (live video signalling) available
-on your Tailscale network. The third lets live video through Windows Firewall, on the Tailscale network only.
+on your Tailscale network. The other two let live video and Edge devices through Windows Firewall, on the
+Tailscale network only.
 
 ## 5. Check
 
@@ -107,9 +117,11 @@ on your Tailscale network. The third lets live video through Windows Firewall, o
 ## 6. Connect the cameras
 
 1. Super Admin: create the client company and its plan with enough cameras.
-2. As the client admin: Cameras → Edge devices → Add → **Windows PC** tab. Follow it **on this same PC**. Its
-   commands enrol with `https://<pc-name>.<tailnet>.ts.net`. Video goes to `127.0.0.1:8554` on the PC, so it never
-   leaves the building.
+2. As the client admin: Cameras → Edge devices → Add → **Windows PC** tab. Follow it on the computer that is on
+   the cameras' network: this machine in layout A, or the site PC in layout B. In layout B, first install
+   Tailscale on the site PC and sign in to the same network. The steps enrol with
+   `https://<pc-name>.<tailnet>.ts.net`. Video goes to `<this machine's Tailscale IP>:8554`, which is only open on
+   the Tailscale network (Windows Firewall rule from step 4). Each Edge device has its own key.
 3. Cameras → **Import from NVR**: the NVR's LAN address, the Dahua channels, and this Edge device.
 4. Watch Camera health for a day before turning on AI rules.
 

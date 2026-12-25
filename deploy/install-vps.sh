@@ -119,9 +119,10 @@ say "3/8 Settings (deploy/.env)"
 [ -f .env ] || cp .env.prod.example .env
 chmod 600 .env
 if [ "$MODE" = pc ]; then
-  # Tailscale serve: https://<name> → Caddy, https://<name>:8443 → live video signalling. The Edge agent runs on this PC.
+  # Tailscale serve: https://<name> → Caddy, https://<name>:8443 → live video signalling.
+  # Edge agents, on this PC or at a site with Tailscale, send video to this PC's Tailscale address.
   APP="$TS_NAME"; VIDEO="$TS_NAME:8443"
-  envset MEDIA_RTSP_INGEST_URL "rtsp://127.0.0.1:8554"
+  envset MEDIA_RTSP_INGEST_URL "rtsp://$TS_IP:8554"
 else
   APP="app.$LENSMON_BASE_DOMAIN"; VIDEO="video.$LENSMON_BASE_DOMAIN"
   envset MEDIA_RTSP_INGEST_URL "rtsp://$VIDEO:8554"
@@ -195,8 +196,9 @@ if [ "$MODE" = pc ]; then
     echo "       tailscale serve --bg --https=443 http://127.0.0.1:8080"
     echo "       tailscale serve --bg --https=8443 http://127.0.0.1:8889"
   fi
-  warn "For live video, allow UDP 8189 on the Tailscale network, in PowerShell (as Administrator):"
+  warn "Allow live video and Edge devices on the Tailscale network only, in PowerShell (as Administrator):"
   echo '       New-NetFirewallRule -DisplayName "Lensmon live video" -Direction Inbound -Protocol UDP -LocalPort 8189 -InterfaceAlias Tailscale -Action Allow'
+  echo '       New-NetFirewallRule -DisplayName "Lensmon Edge video" -Direction Inbound -Protocol TCP -LocalPort 8554 -InterfaceAlias Tailscale -Action Allow'
 elif [ "${SKIP_SYSTEM:-}" = 1 ]; then warn "SKIP_SYSTEM=1: firewall not changed"
 else
   ufw --force reset >/dev/null
@@ -279,7 +281,8 @@ Done.
   Next (docs/operations/windows-pc-server.md):
     1. Docker Desktop: turn on "Start Docker Desktop when you sign in"; Windows: Sleep = Never.
     2. Install Tailscale on your phone and sign in with the same account; open https://$APP.
-    3. Lensmon → Cameras → Edge devices → Add → Windows PC tab, on THIS PC, with the API address https://$APP.
+    3. Lensmon → Cameras → Edge devices → Add → Windows PC tab. Follow it on a PC on the cameras' network
+       (this one, or the site PC with Tailscale signed in to the same network). API address: https://$APP.
     4. Cameras → Import from NVR, using that Edge device.
 EOF
 exit 0

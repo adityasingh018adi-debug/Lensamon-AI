@@ -2,8 +2,9 @@
 # Used by: bash deploy/install-vps.sh --pc   (guide: docs/operations/windows-pc-server.md)
 #
 # Tailscale terminates HTTPS on the PC (tailscale serve) and forwards to the ports below, which listen on the
-# PC's own loopback only. Nothing is published to the local network or the internet except WebRTC media
-# (8189/udp), which viewers reach over Tailscale.
+# PC's own loopback only. Two ports listen on all interfaces, for use over Tailscale: WebRTC media
+# (8189/udp, viewers) and RTSP ingest (8554, Edge devices, each authenticated with its own device key). The
+# Windows Firewall rules printed by the install script allow both on the Tailscale network only.
 services:
   caddy:
     ports: !override ["127.0.0.1:8080:80"]
@@ -12,5 +13,6 @@ services:
       - caddy_data:/data
       - caddy_config:/config
   mediamtx:
-    # 8554: the Edge agent on this same PC sends camera video here. 8889: WHEP signalling, behind tailscale serve.
-    ports: !override ["127.0.0.1:8554:8554", "127.0.0.1:8889:8889", "8189:8189/udp"]
+    # 8554: Edge agents (on this PC or at a site, over Tailscale) send camera video here.
+    # 8889: WHEP signalling, behind tailscale serve.
+    ports: !override ["8554:8554", "127.0.0.1:8889:8889", "8189:8189/udp"]
