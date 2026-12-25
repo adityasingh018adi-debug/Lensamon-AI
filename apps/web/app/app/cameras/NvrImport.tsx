@@ -153,6 +153,12 @@ export function NvrImport({ meta, onClose, onSaved }: { meta: Meta; onClose: () 
               <Button type="button" variant="ghost" onClick={() => setPicked(new Set())}>Clear</Button>
             </span>
           </div>
+          {mode === "edge" && chosen.length > 0 && (
+            <p className="text-xs text-ink-300">
+              Estimated constant upload from the site: <b className="text-ink-100">{(chosen.length * 0.3).toFixed(1)}–{chosen.length} Mbps</b> (about 0.3–1 Mbps per
+              camera&apos;s sub-stream). If the line&apos;s upload speed is lower, add fewer cameras first or lower the sub-stream bitrate on the recorder.
+            </p>
+          )}
           {overLimit && <Alert tone="warning">Your plan has room for {free} more camera{free === 1 ? "" : "s"}. Select fewer channels or upgrade the plan.</Alert>}
           <ul className="grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
             {channels.map((c) => (

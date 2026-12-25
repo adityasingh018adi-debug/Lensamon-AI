@@ -1,6 +1,6 @@
 # BHIWANDI pilot plan
 
-Status: **draft, waiting for the owner's answers in section 9**. Nothing has been connected yet.
+Status: **draft**. The owner answered some questions on 2026-12-25 (section 9). Both tracks go ahead. Nothing has been connected yet.
 
 The site is known only from one SmartPSS Lite screenshot: a Dahua NVR with about 20 channels ("IPC" and
 Channel10–21), one channel offline, and a night view of a truck yard. Everything else below is a proposal to
@@ -15,26 +15,43 @@ The pilot has two tracks:
 | **A. Field test on the existing cameras** | Lensmon works with a real Dahua NVR, and how well person/vehicle detection, intrusion and tamper work on real footage, **including night/IR**. This clears the "field test blocked on the owner" items in `cameras-and-video.md` and `ai-evaluation.md`. | No | As soon as an Edge PC is ready |
 | **B. PPE and handwashing data** | Collects the consented, labelled footage the PPE and hand-hygiene models need (`05-ppe-and-hygiene-plan.md`, stages P1–P2) | Almost certainly: an entry camera and one camera over each sink | Only if the site has an area where PPE or handwashing rules apply (section 9, question 1) |
 
-Track B depends on the site. The truck-yard cameras cannot see masks, hairnets, gloves or hand movements. If
-BHIWANDI is mainly a warehouse or yard with no food, pharma or clean area, Track B should run at a different site,
-and BHIWANDI does Track A only.
+**Both tracks run at BHIWANDI.** The owner confirmed the site has a production area with hygiene rules, and a
+night shift. The truck-yard cameras cannot see masks, hairnets, gloves or hand movements, so Track B uses new
+cameras at that area's entry and sinks. Where the sinks are is still to be found on the site walk-through.
 
 ## 2. What the site needs
 
 | Item | Detail |
 |---|---|
 | **Edge PC** | Always on, wired to the same network as the NVR, and on a UPS. The SmartPSS PC works if it stays on. It needs Docker, or Node.js 20+ and ffmpeg (`cameras-and-video.md`, "Edge agent"). |
-| **Upload bandwidth** | Each camera's sub-stream is about 0.3–1 Mbps and is sent continuously, so 20 cameras need roughly **6–20 Mbps of constant upload**. Measure the line first. If it is short, start with the 4–8 most useful cameras, or lower the sub-stream to 704×576 at 10 fps and about 384–512 kbps. |
+| **Upload bandwidth** (unknown, measure first) | Run a speed test (for example speedtest.net or fast.com, "upload" figure) on the Edge PC itself, three times: morning, evening and during the night shift. Use the **lowest** result. Each camera's sub-stream is about 0.3–1 Mbps and is sent continuously, so 20 cameras need roughly **6–20 Mbps of constant upload**. Measure the line first. If it is short, lower the sub-stream to 704×576 at 10 fps and about 384–512 kbps, or connect the cameras in stages (below). The NVR import screen shows the estimate for the channels selected. |
 | **NVR settings** | A view-only user for Lensmon. RTSP enabled on port 554. Each channel's sub-stream set to H.264 with smart codec off, 704×576, 10–15 fps. |
 | **Plan** | A pilot subscription that covers the cameras connected (Super Admin → Clients). PPE / hand-hygiene features are not added until those modules are released. |
 | **Track B cameras** | One at the entry to the production or clean area, at head height, 2–4 m from the door. One directly above or in front of each sink in use, showing both hands and the tap. Any 2 MP IP camera that the NVR records works. Its sub-stream must reach 704×576 at 10–15 fps in H.264. |
+
+### Connecting all cameras (owner's choice)
+
+The owner wants all cameras connected. With about 20 existing channels plus the Track B cameras (about 22–24),
+the constant upload needed is:
+
+| Sub-stream bitrate per camera | Upload needed for ~24 cameras | Note |
+|---|---|---|
+| 1 Mbps (typical default) | ~24 Mbps | Often more than a business line's upload |
+| 512 kbps (704×576, 10–15 fps) | ~12 Mbps | Recommended setting |
+| 384 kbps (704×576, 10 fps) | ~9 Mbps | Still fine for live view and AI |
+
+Keep at least 30% of the measured upload free for other site use. If the line still cannot carry all cameras:
+1. connect the Track B cameras (entry and sinks) and the gate and restricted-area cameras first;
+2. add the rest a few at a time, watching the Camera health page for "unstable".
+The Lensmon plan must also cover every connected camera.
 
 ## 3. Privacy and consent (before any recording for training)
 
 Track A uses footage only live, inside the product, under the customer's normal CCTV purpose. **Track B keeps
 footage for training**, which is a new purpose, so it needs:
 
-1. **Written agreement from the owner** for the purpose, the cameras, the dates and the retention period.
+1. **Written agreement from the owner** for the purpose, the cameras, the dates and the retention period. The
+   business owner (the person who runs the company) can sign it.
 2. **A staff notice** posted at the area and given to staff before recording starts (draft below). The site
    should provide Hindi and Marathi versions.
 3. **CCTV signage** at the area.
@@ -58,7 +75,7 @@ Draft staff notice:
 |---|---|---|
 | **0: prepare** | Owner answers section 9. Measure upload speed. Pick the Edge PC. Create the NVR view-only user. Pilot plan assigned. | Site walk-through: list entries, sinks and work tables. Agree camera positions. Consent agreement and staff notice drafted. |
 | **1: connect** | Install the Edge agent. **Cameras → Import from NVR** (Dahua, NVR IP, port 554). Check every channel shows Online, and record which do not and why. Mark each camera in **PPE & hygiene readiness**. | Install entry and sink cameras on the NVR. Check them in the readiness page: target "Suitable", plus framing checked by eye. |
-| **2–3: baseline** | Turn on AI for the cameras that matter (gate, yard, restricted areas). Draw zones, add intrusion, loitering and tamper rules. Staff mark every alert as real or false. **Walk tests** (section 5) by day and by night. | Staff notice posted and consent signed. Then start recording sink and entry clips at the camera's sub-stream resolution. |
+| **2–3: baseline** (include the night shift) | Turn on AI for the cameras that matter (gate, yard, restricted areas). Draw zones, add intrusion, loitering and tamper rules. Staff mark every alert as real or false. **Walk tests** (section 5) by day and by night. | Staff notice posted and consent signed. Then start recording sink and entry clips at the camera's sub-stream resolution. |
 | **4–6** | Keep running. Weekly review of false alarms per camera and of missed walk-test events. Tune thresholds once and record the changes. | Keep recording across all shifts, including night shift if it exists. Labelling starts (`ai-labelling-guide.md`). |
 | **6** | **Track A report** (section 6) added to `ai-evaluation.md`. | Count labelled examples against the targets in plan section 6. |
 | **7+** | Decide which cameras stay on and at what plan. | Model work (stages P3–P4) once enough data exists. |
@@ -120,10 +137,11 @@ a second site is still needed before release.
 
 ## 9. Questions for the owner
 
-1. What happens at BHIWANDI: warehouse/logistics only, or also food, pharma or another production area with
-   hairnet, glove or handwashing rules? Where are the sinks?
-2. What is the site's internet upload speed?
-3. Which PC can run the Edge agent around the clock?
-4. Who can sign the consent agreement for Track B, and who is the staff contact?
-5. Which cameras matter most for Track A (gates, yard, stores), if not all 20 can be connected at once?
-6. Is there a night shift? Its footage matters for both tracks.
+| # | Question | Answer (2026-12-25) | Next step |
+|---|---|---|---|
+| 1 | Is there a production area with hygiene rules? Where are the sinks? | **Yes.** Sink locations not given. | Find the sinks and entries on the week-0 walk-through, and photograph each spot |
+| 2 | Upload speed? | **Not known** | Speed test on the Edge PC, three times a day (section 2) |
+| 3 | Which PC can run the Edge agent around the clock? | **Not answered** | Still open: needed before week 1 |
+| 4 | Who signs the consent agreement, and who is the staff contact? | **Not known** | The business owner signs. Name a staff contact for each shift (a supervisor) for the notice. |
+| 5 | Which cameras matter most? | **All** | Connect all, at 512 kbps sub-streams, in the order in section 2 if the upload is short |
+| 6 | Night shift? | **Yes** | Walk tests and Track B recording cover the night shift too |
