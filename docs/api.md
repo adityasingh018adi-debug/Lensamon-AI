@@ -61,6 +61,8 @@ the request.
 | GET | `/audit-logs?tenantId&limit` | |
 | GET | `/demo-requests` · PATCH `/demo-requests/:id` `{status}` | |
 | GET | `/payments` | All payment attempts (Razorpay incl. failed, and manual) with invoice links |
+| GET | `/ai-modules` | Add-on AI modules (PPE, hand hygiene): status, model, evaluation report, customer rule count; active candidate models |
+| PATCH | `/ai-modules/:code` | `{status: "released", modelId, evaluationReport}` needs an active model of the module's task (400 `bad_model`); `{status: "planned"}` withdraws it (existing rules are kept but no longer sent to the AI service). Audited |
 | GET | `/system` | System status (Phase 8): release, dependency checks, applied vs latest migration, database size and largest tables, evidence count and size, background queues with last run and backlog, whether monitoring and error reporting are configured. No customer names |
 
 ### Security and privacy (Phase 7)
@@ -181,14 +183,17 @@ Query on every call: `from`, `to` (YYYY-MM-DD, India days, at most 366, default 
 | POST | `/cameras/:id/rules` | See "Rule body" below. At most 20 rules per camera. A type outside the plan returns 403 `rule_type_not_in_plan`; email without the plan feature returns 403 `email_not_in_plan` |
 | PATCH | `/rules/:id` | Partial update, merged and validated as a whole |
 | DELETE | `/rules/:id` | Soft delete; its alerts are kept |
+| GET | `/ai/modules` | PPE / hand-hygiene readiness: module status and whether the plan includes it, placement roles, and each camera's site-survey role, measured video and suitability per module (`suitable`, `check`, `unsuitable`, `unknown`). Nothing is detected |
+| PUT / DELETE | `/cameras/:id/placement` | `{role: entry\|sink\|work_table\|overview, notes?}`: what the camera looks at (site survey). Audited |
 
 **Rule body.**
-`{name, detectionType: person|vehicle|intrusion|loitering|tamper|obstruction, zoneId?, objectClasses?: [car|motorcycle|bus|truck], confidenceThreshold: 0.2–0.95, minDurationSec: 0–3600, cooldownSec: 10–86400, priority: critical|high|medium|low, notifyChannels: [in_app, email?], schedule?: {tz, windows:[{days:[1–7, Monday = 1], start:"HH:MM", end:"HH:MM"}]} | null, params?: {dwellSec?}, isEnabled}`
+`{name, detectionType: person|vehicle|intrusion|loitering|tamper|obstruction|ppe|hand_hygiene, zoneId?, objectClasses?: [car|motorcycle|bus|truck], confidenceThreshold: 0.2–0.95, minDurationSec: 0–3600, cooldownSec: 10–86400, priority: critical|high|medium|low, notifyChannels: [in_app, email?], schedule?: {tz, windows:[{days:[1–7, Monday = 1], start:"HH:MM", end:"HH:MM"}]} | null, params?: {dwellSec?, ppeItems?: [mask|hairnet|gloves|uniform], minWashSec?: 10–120, windowMin?: 5–240, targetRatePct?: 50–100, entryZoneId?}, isEnabled}`
 
 Rules for these fields:
 - Intrusion needs a zone.
 - Tamper and obstruction cannot have one.
 - Vehicle types apply only to vehicle rules.
+- `ppe` and `hand_hygiene` return 409 `module_not_released` until a Super Admin releases the module. PPE needs at least one item; hand hygiene needs a sink zone, and its entry zone must be a different zone on the same camera.
 - A window that ends before it starts runs overnight and belongs to its start day.
 
 ### Alerts and notifications (`/tenant`)

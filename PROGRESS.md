@@ -280,10 +280,23 @@ Details: `docs/reports.md`.
 Domain; cloud account in an India region; managed PostgreSQL 16 with PITR; email provider (SPF/DKIM/DMARC);
 Razorpay live keys and GST details; legal review of `docs/legal/`; an external penetration test; an outside uptime monitor.
 
+## After launch readiness (2026-12-25)
+- **NVR / DVR import:** Cameras → Import from NVR adds many channels of one Dahua (CP Plus, Imou), Hikvision or
+  Uniview recorder at once, through an Edge device or directly. Includes a SmartPSS Lite guide in
+  `docs/cameras-and-video.md`. Not yet tried on a real recorder.
+- **PPE & hand hygiene, phase 9 (planned):** plan in `docs/05-ppe-and-hygiene-plan.md`. Built so far:
+  - modules that stay "planned" until a Super Admin releases them with a model and an evaluation report;
+  - the rule types and their settings, and the plan features;
+  - the site survey and camera suitability check;
+  - `hygiene_events` with RLS;
+  - the labelling guide.
+
+  **No detection exists yet.** The models need footage from a pilot site (stages P2–P5).
+
 ## How to resume
 1. `pnpm install`, then start Postgres and Redis and create `.env` (see README).
-2. `pnpm migrate && pnpm test` should show 267 passing, 7 skipped (more pass with `MEDIAMTX_BIN` and the `TEST_S3_*` variables).
-   `services/ai`: `.venv/bin/python -m pytest` shows 20 passing.
+2. `pnpm migrate && pnpm test` should show 294 passing, 7 skipped (more pass with `MEDIAMTX_BIN` and the `TEST_S3_*` variables).
+   `services/ai`: `.venv/bin/python -m pytest` shows 21 passing.
 3. The lab owner account has 2FA on. Keep its secret outside the repository and pass it to the
    e2e scripts as `E2E_OWNER_TOTP_SECRET` (reports, billing) or `E2E_OWNER_TOTP_FILE` (security).
    Use `E2E_ADMIN_TOTP_SECRET` for smoke. If it is lost, run

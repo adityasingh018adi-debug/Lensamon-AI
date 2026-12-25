@@ -95,7 +95,10 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
         SELECT r.id, r.camera_id, r.name, r.detection_type, r.object_classes, r.confidence_threshold, r.min_duration_sec,
                r.cooldown_sec, r.schedule, r.params, z.id AS zone_id, z.name AS zone_name, z.polygon AS zone_polygon
         FROM ai_rules r LEFT JOIN detection_zones z ON z.id = r.zone_id
-        WHERE r.camera_id = ANY($1) AND r.is_enabled AND r.deleted_at IS NULL ORDER BY r.created_at`, [ids])).rows;
+        WHERE r.camera_id = ANY($1) AND r.is_enabled AND r.deleted_at IS NULL
+          -- Rules of an add-on module that is not released are never sent.
+          AND NOT EXISTS (SELECT 1 FROM ai_modules m WHERE m.code = r.detection_type AND m.status <> 'released')
+        ORDER BY r.created_at`, [ids])).rows;
       const excl = (await c.query(
         "SELECT camera_id, polygon FROM detection_zones WHERE camera_id = ANY($1) AND kind = 'exclude'", [ids])).rows;
       return {

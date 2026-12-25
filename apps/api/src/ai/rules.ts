@@ -1,6 +1,7 @@
 /** Validation for AI rules and zones (normalised coordinates, schedules, per-type parameters). */
 import { z } from "zod";
 import { RULE_TYPES } from "./plan.js";
+import { PPE_ITEMS } from "./modules.js";
 
 const point = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
 export const polygon = z.array(point).min(3).max(32);
@@ -34,11 +35,24 @@ export const ruleSchema = z.object({
   params: z.object({
     dwellSec: z.number().int().min(5).max(3600).optional(),
     minHits: z.number().int().min(1).max(10).optional(),
+    // PPE: the items required in the zone (or the whole picture).
+    ppeItems: z.array(z.enum(PPE_ITEMS)).min(1).max(4).optional(),
+    // Hand hygiene: a wash counts after minWashSec of washing; entering the area needs a wash within windowMin.
+    minWashSec: z.number().int().min(10).max(120).optional(),
+    windowMin: z.number().int().min(5).max(240).optional(),
+    targetRatePct: z.number().int().min(50).max(100).optional(),
+    entryZoneId: z.string().uuid().optional(),
   }).default({}),
   isEnabled: z.boolean().default(true),
 }).superRefine((r, ctx) => {
   if (r.detectionType === "intrusion" && !r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Intrusion rules need a zone: draw the restricted area first" });
   if (["tamper", "obstruction"].includes(r.detectionType) && r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Tamper rules watch the whole picture and cannot use a zone" });
+  if (r.detectionType === "ppe" && !r.params.ppeItems?.length) ctx.addIssue({ code: "custom", path: ["params", "ppeItems"], message: "Choose at least one required item" });
+  if (r.detectionType !== "ppe" && r.params.ppeItems) ctx.addIssue({ code: "custom", path: ["params", "ppeItems"], message: "Required items apply only to PPE rules" });
+  if (r.detectionType === "hand_hygiene" && !r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Hand-hygiene rules need a zone around the sink" });
+  const hygieneOnly = ["minWashSec", "windowMin", "targetRatePct", "entryZoneId"] as const;
+  if (r.detectionType !== "hand_hygiene" && hygieneOnly.some((k) => r.params[k] !== undefined)) ctx.addIssue({ code: "custom", path: ["params"], message: "Washing settings apply only to hand-hygiene rules" });
+  if (r.params.entryZoneId && r.params.entryZoneId === r.zoneId) ctx.addIssue({ code: "custom", path: ["params", "entryZoneId"], message: "The entry zone must be different from the sink zone" });
   if (r.objectClasses.length && r.detectionType !== "vehicle") ctx.addIssue({ code: "custom", path: ["objectClasses"], message: "Vehicle types apply only to vehicle rules" });
 });
 export type RuleInput = z.infer<typeof ruleSchema>;
@@ -51,9 +65,12 @@ export const RULE_DEFAULTS: Record<string, Partial<RuleInput>> = {
   loitering: { cooldownSec: 600, priority: "medium", params: { dwellSec: 60 } },
   tamper: { minDurationSec: 10, cooldownSec: 1800, priority: "high" },
   obstruction: { minDurationSec: 15, cooldownSec: 1800, priority: "medium" },
+  ppe: { minDurationSec: 3, cooldownSec: 600, priority: "medium", params: { ppeItems: ["mask", "hairnet"] } },
+  hand_hygiene: { cooldownSec: 900, priority: "medium", params: { minWashSec: 20, windowMin: 30, targetRatePct: 90 } },
 };
 
 export const TYPE_LABEL: Record<string, string> = {
   person: "Person detected", vehicle: "Vehicle detected", intrusion: "Intrusion", loitering: "Loitering",
   tamper: "Camera tampering", obstruction: "Camera view blocked",
+  ppe: "PPE missing", hand_hygiene: "Hand hygiene",
 };

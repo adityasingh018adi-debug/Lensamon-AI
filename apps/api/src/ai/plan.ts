@@ -4,7 +4,10 @@
  */
 import type pg from "pg";
 
-export const RULE_TYPES = ["person", "vehicle", "intrusion", "loitering", "tamper", "obstruction"] as const;
+/** Rule types the existing detector and rule engine run. */
+export const CORE_RULE_TYPES = ["person", "vehicle", "intrusion", "loitering", "tamper", "obstruction"] as const;
+/** Add-on module types; usable only once the module is released (see ai/modules.ts). */
+export const RULE_TYPES = [...CORE_RULE_TYPES, "ppe", "hand_hygiene"] as const;
 export type RuleType = (typeof RULE_TYPES)[number];
 
 const FEATURE_TYPES: Record<string, readonly RuleType[]> = {
@@ -13,9 +16,12 @@ const FEATURE_TYPES: Record<string, readonly RuleType[]> = {
   ai_intrusion: ["intrusion"],
   ai_loitering: ["loitering"],
   ai_tamper: ["tamper", "obstruction"],
-  // Enterprise / custom plans
-  everything_in_business: RULE_TYPES,
-  custom_ai_rules: RULE_TYPES,
+  // Add-on modules: no plan includes them by default; the owner adds the feature to a plan when pricing them.
+  ai_ppe: ["ppe"],
+  ai_hand_hygiene: ["hand_hygiene"],
+  // Enterprise / custom plans. "Everything in Business" covers the core types only.
+  everything_in_business: CORE_RULE_TYPES,
+  custom_ai_rules: CORE_RULE_TYPES,
   ai_all: RULE_TYPES,
 };
 

@@ -14,7 +14,7 @@ import numpy as np
 from .annotate import snapshot
 from .api_client import ApiClient
 from .detector import Detector
-from .rules import CameraRules, Rule, Trigger
+from .rules import SUPPORTED_TYPES, CameraRules, Rule, Trigger
 from .sampler import FrameReader
 from .tamper import TamperAnalyzer
 from .tracker import Tracker
@@ -50,7 +50,13 @@ class CameraWorker:
 
     @staticmethod
     def _parse(cam: dict):
-        rules = [Rule.from_dict(r) for r in cam.get("rules", [])]
+        rules = []
+        for r in cam.get("rules", []):
+            if r.get("type") not in SUPPORTED_TYPES:
+                # Never crash a camera loop on a rule type this service has no model for.
+                log.warning("skipping rule %s: type %r is not supported by this AI service", r.get("id"), r.get("type"))
+                continue
+            rules.append(Rule.from_dict(r))
         exclude = [[(float(x), float(y)) for x, y in z] for z in cam.get("excludeZones", [])]
         return rules, exclude
 

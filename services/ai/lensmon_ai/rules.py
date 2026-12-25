@@ -18,6 +18,8 @@ from .tracker import Track
 
 OBJECT_TYPES = {"person", "vehicle", "object", "intrusion", "loitering"}
 TAMPER_TYPES = {"tamper": {"covered", "defocused", "moved"}, "obstruction": {"obstructed"}}
+# Rule types this service can evaluate. Others (e.g. add-on modules whose models are not installed) are skipped.
+SUPPORTED_TYPES = OBJECT_TYPES | set(TAMPER_TYPES)
 NOUN = {"person": ("person", "people"), "car": ("car", "cars"), "truck": ("truck", "trucks"), "bus": ("bus", "buses"),
         "motorcycle": ("motorcycle", "motorcycles"), "bicycle": ("bicycle", "bicycles")}
 

@@ -1,6 +1,6 @@
 # Lensmon AI: PPE and hand-hygiene modules (plan, not built)
 
-Status: **planned**. None of this is implemented. The product, the website and sales material must not
+Status: **planned**. The detection itself is not implemented. The product, the website and sales material must not
 offer these modules until the evaluation in section 7 passes. The demo may show them only under the
 "Demo — sample data" label.
 
@@ -140,6 +140,22 @@ Measured on the held-out site, published in `ai-evaluation.md`, and agreed with 
 | **P4. Handwashing recogniser** | Keypoints + temporal model, wash events, `hand_hygiene` rule (options A and B), UI, tests | P2 (sink part) |
 | **P5. Field evaluation** | Section 7 report on a held-out site | P3, P4 |
 | **P6. Release** | Plan entitlements switched on for paying customers | P5 passes |
+
+## 9. Built so far (no footage needed)
+
+| Part | Where |
+|---|---|
+| Module catalogue, `planned` until a Super Admin releases it with an active model of the right kind and an evaluation report (also enforced by a CHECK constraint) | migration `0016`, `apps/api/src/ai/modules.ts`, `PATCH /api/platform/ai-modules/:code`, Super Admin → AI modules |
+| Rule types `ppe` and `hand_hygiene` with their settings (required items; minimum wash time, time window, target rate, optional entry zone). Refused with 409 `module_not_released` while planned. | `apps/api/src/ai/rules.ts`, rule editor ("coming later") |
+| Plan features `ai_ppe` and `ai_hand_hygiene`. No plan includes them; the owner adds them when pricing the modules. "Everything in Business" covers the core types only. | `apps/api/src/ai/plan.ts` |
+| The AI service is never sent rules of an unreleased module, and skips rule types it cannot evaluate instead of stopping the camera | `ai-internal.ts` assignments, `services/ai/lensmon_ai/worker.py` |
+| Site survey (what each camera looks at) and a suitability check on the measured sub-stream: placement, online, resolution, frame rate, codec, plus a reminder to check framing by eye | `GET /api/tenant/ai/modules`, `PUT/DELETE /api/tenant/cameras/:id/placement`, AI set-up → PPE & hygiene readiness |
+| `hygiene_events` table (no identity; opaque per-camera track reference), with RLS | migration `0016` |
+| Labelling guide | `ai-labelling-guide.md` |
+| Tests | `apps/api/test/ai-modules.test.ts`, `services/ai/tests/test_rules.py` |
+
+Not built: the models, the PPE classifier, the handwashing recogniser, writing `hygiene_events`, compliance
+rollups and reports. These are stages P2–P5.
 
 P3 and P4 can run in parallel once data exists. Work that does not need footage can start straight away:
 * the rule types;

@@ -110,3 +110,15 @@ def test_rule_update_keeps_state_only_for_unchanged_rules():
     assert run(e, [[person(0.3)]] * 4, start=1010) == []          # same rule: still cooling down
     e.update_rules([rule(cooldownSec=600, confidence=0.4)], [])
     assert len(run(e, [[person(0.3)]] * 4, start=1020)) == 1       # edited rule: fresh state
+
+
+def test_worker_skips_rule_types_it_cannot_evaluate():
+    """Add-on module rules (no model installed here) are skipped, not a crash of the camera loop."""
+    from lensmon_ai.worker import CameraWorker
+
+    rules, _ = CameraWorker._parse({"rules": [
+        {"id": "a", "type": "intrusion", "zone": {"id": "z", "name": "Bay", "polygon": [[0, 0], [1, 0], [1, 1]]}},
+        {"id": "b", "type": "hand_hygiene", "params": {"minWashSec": 20}},
+        {"id": "c", "type": "ppe", "params": {"ppeItems": ["mask"]}},
+    ]})
+    assert [r.id for r in rules] == ["a"]

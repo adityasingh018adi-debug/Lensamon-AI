@@ -9,6 +9,7 @@ import { audit } from "../lib/audit.js";
 import { sendSecurityEmail } from "../lib/security-email.js";
 import { resetUserMfa } from "./mfa.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { MODULE_MODEL_TASKS, MODULE_TYPES } from "../ai/modules.js";
 import { assignSubscription, subscriptionInput } from "../lib/subscriptions.js";
 import { inviteLink, issueUserToken } from "../lib/users.js";
 
@@ -477,6 +478,46 @@ export default async function platformRoutes(app: FastifyInstance) {
       if (!r.rowCount) throw notFound("Plan not found");
       await audit(c, { ...meta(req, a), tenantId: null, action: "platform.plan_updated", targetType: "plan", targetId: id, metadata: body });
       return r.rows[0];
+    });
+  });
+
+  // ------------------------------------------------------------------ add-on AI modules
+  // A module goes live for customers only through this route, and only with an active, licensed model of
+  // the right kind plus the evaluation report that justified the release (the table's CHECK enforces it too).
+  app.get("/ai-modules", async (req) => {
+    const a = requireSuperAdmin(req);
+    return db.tx(dbContext(a), async (c) => ({
+      modules: (await c.query(`
+        SELECT m.code, m.name, m.status, m.evaluation_report, m.released_at, m.updated_at,
+               md.id AS model_id, md.name AS model_name, md.version AS model_version, md.licence AS model_licence,
+               (SELECT count(*)::int FROM ai_rules r WHERE r.detection_type = m.code AND r.deleted_at IS NULL) AS rules
+        FROM ai_modules m LEFT JOIN ai_models md ON md.id = m.model_id ORDER BY m.code`)).rows,
+      candidateModels: (await c.query(
+        "SELECT id, name, version, task, licence FROM ai_models WHERE is_active AND task IN ('classification', 'action_recognition') ORDER BY created_at DESC")).rows,
+    }));
+  });
+
+  app.patch("/ai-modules/:code", async (req) => {
+    const a = requireSuperAdmin(req);
+    const { code } = z.object({ code: z.enum(MODULE_TYPES) }).parse(req.params);
+    const b = z.discriminatedUnion("status", [
+      z.object({ status: z.literal("released"), modelId: z.string().uuid(), evaluationReport: z.string().trim().min(3).max(500) }),
+      z.object({ status: z.literal("planned") }),
+    ]).parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      if (b.status === "released") {
+        const m = (await c.query("SELECT task, licence, is_active FROM ai_models WHERE id = $1", [b.modelId])).rows[0];
+        if (!m || !m.is_active) throw badRequest("Choose an active, registered model", "bad_model");
+        if (!MODULE_MODEL_TASKS[code].includes(m.task)) throw badRequest(`This module needs a ${MODULE_MODEL_TASKS[code].join(" or ")} model`, "bad_model");
+      }
+      const r = await c.query(b.status === "released"
+        ? `UPDATE ai_modules SET status = 'released', model_id = $2, evaluation_report = $3, released_at = now(), released_by = $4 WHERE code = $1 RETURNING code, status, released_at`
+        : `UPDATE ai_modules SET status = 'planned', released_at = NULL, released_by = NULL WHERE code = $1 RETURNING code, status, released_at`,
+        b.status === "released" ? [code, b.modelId, b.evaluationReport, a.userId] : [code]);
+      if (!r.rowCount) throw notFound("Module not found");
+      await audit(c, { ...meta(req, a), tenantId: null, action: b.status === "released" ? "platform.ai_module_released" : "platform.ai_module_withdrawn",
+        targetType: "ai_module", metadata: { code, ...(b.status === "released" ? { modelId: b.modelId, evaluationReport: b.evaluationReport } : {}) } });
+      return { module: r.rows[0] };
     });
   });
 

@@ -13,6 +13,7 @@ import { z } from "zod";
 import { dbContext, requireAuth, requireTenantPermission, type Auth } from "../auth/context.js";
 import { RULE_TYPES, tenantAiPlan } from "../ai/plan.js";
 import { RULE_DEFAULTS, ruleSchema, TYPE_LABEL, zoneSchema, type RuleInput } from "../ai/rules.js";
+import { isModuleType, moduleStatuses, MODULE_TYPES, parseResolution, PLACEMENT_ROLES, suitability } from "../ai/modules.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, forbidden, HttpError, notFound } from "../lib/errors.js";
 
@@ -69,11 +70,15 @@ export default async function aiRoutes(app: FastifyInstance) {
     return db.tx(dbContext(a), async (c) => {
       const cam = await camera(c, id);
       const plan = await tenantAiPlan(c);
+      const modules = await moduleStatuses(c);
       const zones = (await c.query("SELECT id, name, kind, polygon, created_at FROM detection_zones WHERE camera_id = $1 ORDER BY created_at", [id])).rows;
       const rules = (await c.query(`SELECT ${RULE_COLS} FROM ai_rules r WHERE r.camera_id = $1 AND r.deleted_at IS NULL ORDER BY r.created_at`, [id])).rows;
       return {
         camera: cam, plan, zones, rules, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers,
-        ruleTypes: RULE_TYPES.map((t) => ({ type: t, label: TYPE_LABEL[t], allowed: plan.types.includes(t), defaults: RULE_DEFAULTS[t] })),
+        ruleTypes: RULE_TYPES.map((t) => {
+          const released = !isModuleType(t) || modules[t].status === "released";
+          return { type: t, label: TYPE_LABEL[t], module: isModuleType(t), released, allowed: released && plan.types.includes(t), defaults: RULE_DEFAULTS[t] };
+        }),
       };
     });
   });
@@ -151,8 +156,74 @@ export default async function aiRoutes(app: FastifyInstance) {
     });
   });
 
+  // ------------------------------------------------------------------ add-on modules and site survey
+  // The modules are not built yet (docs/05-ppe-and-hygiene-plan.md). These routes report their status
+  // and help prepare a site: which camera looks at what, and whether its video is good enough.
+  app.get("/ai/modules", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    return db.tx(dbContext(a), async (c) => {
+      const plan = await tenantAiPlan(c);
+      const modules = await moduleStatuses(c);
+      const cams = (await c.query(`
+        SELECT cam.id, cam.name, b.name AS branch_name, cam.status, cam.resolution, cam.fps::float AS fps, cam.video_codec,
+               s.width AS sub_width, s.height AS sub_height, s.fps::float AS sub_fps, s.codec AS sub_codec,
+               p.role, p.notes, p.updated_at AS placement_updated_at
+        FROM cameras cam JOIN branches b ON b.id = cam.branch_id
+        LEFT JOIN camera_streams s ON s.camera_id = cam.id AND s.kind = 'sub'
+        LEFT JOIN camera_placements p ON p.camera_id = cam.id
+        WHERE cam.deleted_at IS NULL ORDER BY b.name, cam.name`)).rows;
+      return {
+        modules: MODULE_TYPES.map((m) => ({ ...modules[m], inPlan: plan.types.includes(m) })),
+        roles: PLACEMENT_ROLES,
+        cameras: cams.map((x) => {
+          const main = parseResolution(x.resolution);
+          const sub = x.sub_width && x.sub_height;
+          const facts = {
+            status: x.status, usesSubStream: !!sub, role: x.role ?? null,
+            width: sub ? x.sub_width : main?.width ?? null, height: sub ? x.sub_height : main?.height ?? null,
+            fps: (sub ? x.sub_fps : x.fps) ?? null, codec: (sub ? x.sub_codec : x.video_codec) ?? null,
+          };
+          return {
+            id: x.id, name: x.name, branchName: x.branch_name, status: x.status, role: x.role ?? null, notes: x.notes ?? null,
+            video: { width: facts.width, height: facts.height, fps: facts.fps, codec: facts.codec, usesSubStream: facts.usesSubStream },
+            suitability: MODULE_TYPES.map((m) => suitability(m, facts)),
+          };
+        }),
+      };
+    });
+  });
+
+  app.put("/cameras/:id/placement", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const b = z.object({ role: z.enum(PLACEMENT_ROLES), notes: z.string().trim().max(500).nullable().default(null) }).parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      await camera(c, id);
+      const placement = (await c.query(
+        `INSERT INTO camera_placements (tenant_id, camera_id, role, notes, updated_by) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (tenant_id, camera_id) DO UPDATE SET role = EXCLUDED.role, notes = EXCLUDED.notes, updated_by = EXCLUDED.updated_by, updated_at = now()
+         RETURNING camera_id, role, notes, updated_at`, [a.tenantId, id, b.role, b.notes || null, a.userId])).rows[0];
+      await audit(c, { ...meta(req, a), action: "camera.placement_set", targetType: "camera", targetId: id, metadata: { role: b.role } });
+      return { placement };
+    });
+  });
+
+  app.delete("/cameras/:id/placement", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    return db.tx(dbContext(a), async (c) => {
+      await camera(c, id);
+      await c.query("DELETE FROM camera_placements WHERE camera_id = $1", [id]);
+      await audit(c, { ...meta(req, a), action: "camera.placement_cleared", targetType: "camera", targetId: id });
+      return { ok: true };
+    });
+  });
+
   // ------------------------------------------------------------------ rules
   async function checkRule(c: pg.PoolClient, cameraId: string, r: RuleInput) {
+    if (isModuleType(r.detectionType) && (await moduleStatuses(c))[r.detectionType].status !== "released") {
+      throw conflict(`${TYPE_LABEL[r.detectionType]} is not available yet. It is switched on only after its model passes evaluation.`, "module_not_released");
+    }
     const plan = await tenantAiPlan(c);
     if (!plan.types.includes(r.detectionType)) {
       throw forbidden(`${TYPE_LABEL[r.detectionType]} is not included in your plan.`, "rule_type_not_in_plan");
@@ -161,6 +232,10 @@ export default async function aiRoutes(app: FastifyInstance) {
       const z = (await c.query("SELECT kind FROM detection_zones WHERE id = $1 AND camera_id = $2", [r.zoneId, cameraId])).rows[0];
       if (!z) throw badRequest("Choose a zone drawn on this camera", "bad_zone");
       if (z.kind !== "include") throw badRequest("Ignore zones cannot be used as a rule's area", "bad_zone");
+    }
+    if (r.params.entryZoneId) {
+      const z = (await c.query("SELECT kind FROM detection_zones WHERE id = $1 AND camera_id = $2", [r.params.entryZoneId, cameraId])).rows[0];
+      if (!z || z.kind !== "include") throw badRequest("Choose an entry zone drawn on this camera", "bad_zone");
     }
     if (r.notifyChannels.includes("email") && !plan.email) throw forbidden("Email alerts are not included in your plan.", "email_not_in_plan");
   }
