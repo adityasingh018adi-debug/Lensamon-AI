@@ -134,7 +134,7 @@ Measured on the held-out site, published in `ai-evaluation.md`, and agreed with 
 
 | Stage | Output | Depends on |
 |---|---|---|
-| **P1. Site survey and cameras** | Camera list per site (entries, sinks, tables), resolution check in the wizard | Owner picks a pilot site |
+| **P1. Site survey and cameras** | Camera list per site (entries, sinks, tables), resolution check in the wizard | Owner picks a pilot site (proposed: BHIWANDI, see `pilots/bhiwandi-pilot.md`) |
 | **P2. Data collection and labelling** | Consented footage, labelling guide, labelled sets in section 6 | P1; labelling time or budget |
 | **P3. PPE module** | Classifier, track voting, `ppe` rule type, compliance rollup, UI, tests | P2 (PPE part) |
 | **P4. Handwashing recogniser** | Keypoints + temporal model, wash events, `hand_hygiene` rule (options A and B), UI, tests | P2 (sink part) |
