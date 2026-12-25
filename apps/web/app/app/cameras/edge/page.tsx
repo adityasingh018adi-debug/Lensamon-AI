@@ -6,6 +6,8 @@ import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { relative } from "@/lib/format";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td, Th } from "@/components/ui";
+import { WindowsSteps } from "./WindowsSteps";
+import { CopyBlock } from "./CopyBlock";
 
 type Device = { id: string; name: string; branch_id: string; branch_name: string; status: string; agent_version: string | null; hostname: string | null;
   last_seen_at: string | null; enrollment_expires_at: string | null; created_at: string; cameras: number };
@@ -14,20 +16,9 @@ type Enrollment = { name: string; code: string; apiUrl: string };
 const IMAGE = process.env.NEXT_PUBLIC_EDGE_DOCKER_IMAGE ?? "lensmon-edge:1.0.0";
 const online = (d: Device) => d.status === "active" && !!d.last_seen_at && Date.now() - new Date(d.last_seen_at).getTime() < 3 * 60_000;
 
-function CopyBlock({ text, label }: { text: string; label: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <div className="relative">
-      <pre className="overflow-x-auto rounded-lg border border-ink-700 bg-ink-950 p-3 pr-16 text-xs text-ink-100" aria-label={label}>{text}</pre>
-      <button className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-ink-600 px-2 py-1 text-[11px] text-ink-200 hover:bg-ink-750"
-        onClick={() => { void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }); }}>
-        <Copy className="size-3" />{done ? "Copied" : "Copy"}</button>
-    </div>
-  );
-}
-
 export default function EdgeDevicesPage() {
   const { data, error, reload } = useApi<{ devices: Device[] }>("/tenant/edge-devices");
+  const [os, setOs] = useState<"windows" | "docker">("windows");
   const meta = useApi<{ branches: { id: string; name: string }[] }>("/tenant/cameras/meta");
   const [creating, setCreating] = useState(false);
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
@@ -99,11 +90,17 @@ export default function EdgeDevicesPage() {
             <div className="text-xs text-ink-300">Enrolment code</div>
             <div className="mt-1 font-mono text-2xl font-semibold tracking-wider text-white">{enrollment.code}</div>
           </div>
-          <div>
+          <div className="flex gap-1 border-b border-ink-700" role="tablist" aria-label="Site computer">
+            {([["windows", "Windows PC (e.g. the SmartPSS computer)"], ["docker", "Linux / Docker"]] as const).map(([k, label]) => (
+              <button key={k} type="button" role="tab" aria-selected={os === k} onClick={() => setOs(k)}
+                className={os === k ? "-mb-px border-b-2 border-accent-500 px-3 py-2 text-xs font-medium text-white" : "px-3 py-2 text-xs text-ink-400 hover:text-white"}>{label}</button>
+            ))}
+          </div>
+          {os === "windows" ? <WindowsSteps apiUrl={enrollment.apiUrl} code={enrollment.code} /> : <div>
             <p className="mb-2 font-medium text-white">On the site computer, with Docker installed, run:</p>
             <CopyBlock label="Docker command" text={`docker run -d --name lensmon-edge --restart unless-stopped --network host \\\n  -e LENSMON_API_URL=${enrollment.apiUrl} \\\n  -e LENSMON_ENROLL_CODE=${enrollment.code} \\\n  -v lensmon-edge:/data ${IMAGE}`} />
             <p className="mt-2 text-xs text-ink-400">Without Docker (Node.js 20+ and ffmpeg installed): <code className="text-ink-200">lensmon-edge enroll --api {enrollment.apiUrl} --code {enrollment.code}</code>, then <code className="text-ink-200">lensmon-edge run</code>.</p>
-          </div>
+          </div>}
           <p className="text-xs text-ink-300">The device appears as Online here within a minute. Then add cameras and choose this device as their connection.</p>
           <div className="flex justify-end"><Button onClick={() => setEnrollment(null)}>Done</Button></div>
         </div>}

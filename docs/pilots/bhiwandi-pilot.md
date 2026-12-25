@@ -23,7 +23,7 @@ cameras at that area's entry and sinks. Where the sinks are is still to be found
 
 | Item | Detail |
 |---|---|
-| **Edge PC** | Always on, wired to the same network as the NVR, and on a UPS. The SmartPSS PC works if it stays on. It needs Docker, or Node.js 20+ and ffmpeg (`cameras-and-video.md`, "Edge agent"). |
+| **Edge PC** | **The SmartPSS PC** (Windows). Always on, wired to the same network as the NVR, and on a UPS. Use the "Windows PC" steps on the enrolment screen. It needs Docker, or Node.js 20+ and ffmpeg (`cameras-and-video.md`, "Edge agent"). |
 | **Upload bandwidth** (unknown, measure first) | Run a speed test (for example speedtest.net or fast.com, "upload" figure) on the Edge PC itself, three times: morning, evening and during the night shift. Use the **lowest** result. Each camera's sub-stream is about 0.3–1 Mbps and is sent continuously, so 20 cameras need roughly **6–20 Mbps of constant upload**. Measure the line first. If it is short, lower the sub-stream to 704×576 at 10 fps and about 384–512 kbps, or connect the cameras in stages (below). The NVR import screen shows the estimate for the channels selected. |
 | **NVR settings** | A view-only user for Lensmon. RTSP enabled on port 554. Each channel's sub-stream set to H.264 with smart codec off, 704×576, 10–15 fps. |
 | **Plan** | A pilot subscription that covers the cameras connected (Super Admin → Clients). PPE / hand-hygiene features are not added until those modules are released. |
@@ -141,7 +141,7 @@ a second site is still needed before release.
 |---|---|---|---|
 | 1 | Is there a production area with hygiene rules? Where are the sinks? | **Yes.** Sink locations not given. | Find the sinks and entries on the week-0 walk-through, and photograph each spot |
 | 2 | Upload speed? | **Not known** | Speed test on the Edge PC, three times a day (section 2) |
-| 3 | Which PC can run the Edge agent around the clock? | **Not answered** | Still open: needed before week 1 |
+| 3 | Which PC can run the Edge agent around the clock? | **Yes, the SmartPSS PC** (taken from the owner's "yes"; confirm on site) | Follow the Windows steps on the Edge device enrolment screen. Set Sleep to Never and put the PC on a UPS. |
 | 4 | Who signs the consent agreement, and who is the staff contact? | **Not known** | The business owner signs. Name a staff contact for each shift (a supervisor) for the notice. |
 | 5 | Which cameras matter most? | **All** | Connect all, at 512 kbps sub-streams, in the order in section 2 if the upload is short |
 | 6 | Night shift? | **Yes** | Walk tests and Track B recording cover the night shift too |

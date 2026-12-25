@@ -164,6 +164,29 @@ docker run -d --name lensmon-edge --restart unless-stopped --network host \
 * Node.js 20+ and ffmpeg without Docker: `node lensmon-edge.mjs enroll --api … --code …`, then
   `node lensmon-edge.mjs run`.
 
+### Windows PC (no Docker)
+
+For a site where the Edge agent runs on the Windows PC that already runs SmartPSS or iVMS. The enrolment window
+on **Cameras → Edge devices** shows these steps with the real API address and code filled in.
+
+1. Install Node.js 22 LTS and ffmpeg (`C:\ffmpeg\bin\ffmpeg.exe`).
+2. Download `lensmon-edge.mjs` (served by the web app at `/downloads/lensmon-edge.mjs`) into `C:\LensmonEdge`.
+3. Enrol from an administrator PowerShell with `LENSMON_DATA_DIR=C:\LensmonEdge\data`. Then restrict that folder
+   to SYSTEM and Administrators with `icacls`, because it holds the device key.
+4. Save `run-edge.cmd`. It sets `LENSMON_DATA_DIR` and `FFMPEG_PATH`, runs the agent, and restarts it after 10 s if it
+   stops. The pause uses `ping`, because `timeout` fails without a console.
+5. Register a scheduled task that runs at start-up as SYSTEM (`schtasks /SC ONSTART /RU SYSTEM`), and start it.
+6. Set Windows Sleep to Never. A UPS is recommended. The log is `C:\LensmonEdge\data\edge.log`.
+
+Agent details for Windows:
+* It uses `os.homedir()` when `LENSMON_DATA_DIR` is not set.
+* It stops cleanly on Ctrl+C and Ctrl+Break.
+* It relies on Windows folder permissions to protect the key, because Unix file modes do not apply.
+* The bundle is built by `pnpm edge:bundle` (development) and by the web image's `edge` stage (production).
+
+**Not yet verified:** these steps have not been run on a real Windows PC. On Linux, the downloaded bundle was
+checked to enrol with `LENSMON_DATA_DIR` and to save its key with mode 0600.
+
 ## Camera encoder settings
 - **Turn off B-frames** (sometimes called "smart codec", "H.264+", or a "high" profile with
   B-frames) on the stream used for live view. Browsers cannot play H.264 with B-frames over WebRTC:

@@ -8,6 +8,7 @@
   "scripts": {
     "dev:api": "pnpm --filter @lensmon/api dev",
     "dev:web": "pnpm --filter @lensmon/web dev",
+    "edge:bundle": "pnpm --filter @lensmon/edge build && mkdir -p apps/web/public/downloads && cp apps/edge/dist/lensmon-edge.mjs apps/web/public/downloads/lensmon-edge.mjs",
     "migrate": "pnpm --filter @lensmon/api migrate",
     "seed": "pnpm --filter @lensmon/api seed",
     "test": "pnpm --filter @lensmon/api test",

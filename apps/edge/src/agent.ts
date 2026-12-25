@@ -12,7 +12,7 @@
  * Or in Docker: set LENSMON_API_URL and (first start only) LENSMON_ENROLL_CODE.
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { hostname } from "node:os";
+import { homedir, hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { probeCamera, type ProbeReport } from "../../api/src/cameras/probe.js";
 import { Relay } from "./relay.js";
@@ -27,7 +27,9 @@ type CameraCfg = {
 };
 type Config = { pollSeconds: number; healthSeconds: number; liveVideo: boolean; gateway: { rtspUrl: string; user: string }; cameras: CameraCfg[] };
 
-const stateFile = process.env.LENSMON_STATE_FILE ?? join(process.env.LENSMON_DATA_DIR ?? join(process.env.HOME ?? ".", ".lensmon-edge"), "state.json");
+// os.homedir() works on Windows too (HOME is usually unset there). Set LENSMON_DATA_DIR to a fixed folder when the
+// agent runs as a service, so enrolment and the service use the same file.
+const stateFile = process.env.LENSMON_STATE_FILE ?? join(process.env.LENSMON_DATA_DIR ?? join(homedir(), ".lensmon-edge"), "state.json");
 const log = {
   info: (m: string) => console.log(`${new Date().toISOString()} INFO  ${m}`),
   warn: (m: string) => console.warn(`${new Date().toISOString()} WARN  ${m}`),
@@ -41,7 +43,7 @@ function loadState(): State | null {
 function saveState(s: State) {
   mkdirSync(dirname(stateFile), { recursive: true, mode: 0o700 });
   writeFileSync(stateFile, JSON.stringify(s, null, 2), { mode: 0o600 });
-  chmodSync(stateFile, 0o600); // the device token is a secret
+  chmodSync(stateFile, 0o600); // the device token is a secret (on Windows, protect the folder with icacls instead)
 }
 
 async function api<T>(state: Pick<State, "apiUrl"> & Partial<State>, method: string, path: string, body?: unknown): Promise<T> {
@@ -215,6 +217,7 @@ async function main() {
   const shutdown = () => { log.info("stopping"); agent.stop(); setTimeout(() => process.exit(0), 500); };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+  if (process.platform === "win32") process.on("SIGBREAK", shutdown); // console window closed / Ctrl+Break
   await agent.start();
 }
 
