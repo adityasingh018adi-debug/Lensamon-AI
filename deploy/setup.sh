@@ -8,6 +8,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [ -f .env ] || { cp .env.prod.example .env; echo "Created deploy/.env from the example. Fill in the domains, database, email and storage, then run ./setup.sh again."; }
 chmod 600 .env
+# Docker Compose reads "KEY=   # comment" as the value "# comment", so an empty setting followed by a comment
+# would break start-up (e.g. SENTRY_DSN: Invalid URL). Empty such values properly.
+if grep -qE '^[A-Z_0-9]+=[[:space:]]+#' .env; then
+  sed -i -E 's/^([A-Z_0-9]+)=[[:space:]]+#.*$/\1=/' .env; echo "fixed empty settings that were followed by a comment"
+fi
 
 rand() { openssl rand -base64 "$1" | tr -d '\n/+=' | cut -c1-"$2"; }
 fill() { # fill KEY VALUE (only when KEY= is empty)

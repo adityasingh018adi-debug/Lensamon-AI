@@ -13,6 +13,34 @@ in hPanel.
 Do everything below yourself, in hPanel and over SSH. Never paste passwords, keys or the filled-in
 `deploy/.env` into a chat, ticket or email.
 
+## Quick path: the install script
+
+After the VPS exists and the code is on it (steps 1, 2 and the "get the code" part of step 4), one script does
+steps 3 to 6:
+
+```bash
+cd /opt/lensmon && sudo bash deploy/install-vps.sh
+```
+
+It asks for:
+* the domain (default `lensmonai.com`, so the app is `app.lensmonai.com`);
+* the server IP (detected);
+* your email for certificate notices;
+* the IP allowed to use SSH (your current one is suggested);
+* the sending mailbox and its password (typed on the server, not shown);
+* the backup public key (`age1…`).
+
+Then it:
+* installs Docker and the firewall rules;
+* writes `deploy/.env`, generating every password and key;
+* builds the images, starts the database and storage, creates the evidence bucket and migrates;
+* starts everything, including AI, and checks health;
+* offers to create the Super Admin;
+* adds the nightly backup when a backup bucket is set.
+
+Running it again keeps the generated secrets. The sections below explain each step, for checking or doing it
+by hand.
+
 ## 1. Choose the VPS
 
 | What | Choice | Why |
