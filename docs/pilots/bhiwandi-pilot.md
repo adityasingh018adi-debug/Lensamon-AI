@@ -151,3 +151,7 @@ a second site is still needed before release.
 The owner has a domain and a Hostinger account (2026-12-25). The pilot server is a Hostinger VPS, set up with
 `../operations/hostinger-vps.md` (KVM 4 at least; KVM 8 for AI on all cameras). Next: buy the VPS, add the
 `app` and `video` DNS records, then follow that guide.
+
+**Update (2026-12-25):** for now the server is the owner's Windows PC at BHIWANDI, on the NVR's network, reached
+through Tailscale (`../operations/windows-pc-server.md`). The Edge agent runs on the same PC, so no camera video
+uses the internet upload. The VPS (`app.lensmonai.com`) comes later.

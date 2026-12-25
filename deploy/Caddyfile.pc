@@ -1,0 +1,28 @@
+# Lensmon on an on-site PC behind Tailscale (docker-compose.pc.yml). Tailscale serve handles HTTPS and
+# certificates, so Caddy only listens on plain HTTP, on the PC's loopback (127.0.0.1:8080).
+{
+	admin localhost:2019
+	auto_https off
+	servers {
+		metrics
+	}
+}
+
+:80 {
+	encode zstd gzip
+	@internal path /api/internal /api/internal/*
+	respond @internal 404
+	reverse_proxy web:3000 {
+		# Every request reached Tailscale over HTTPS before it was forwarded here.
+		header_up X-Forwarded-Proto https
+	}
+	header -Server
+	log {
+		output stdout
+		format json
+	}
+}
+
+:2020 {
+	metrics /metrics
+}

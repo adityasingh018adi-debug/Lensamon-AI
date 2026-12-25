@@ -5,6 +5,9 @@
 #
 #   cd /opt/lensmon && sudo bash deploy/install-vps.sh
 #
+# On an on-site Windows PC instead (Docker Desktop + WSL Ubuntu + Tailscale; guide docs/operations/windows-pc-server.md):
+#   cd ~/lensmon && bash deploy/install-vps.sh --pc
+#
 # Safe to run again: answers you gave are asked again, generated secrets are kept.
 # It never prints a password or key. Type passwords only into this script, never into a chat.
 #
@@ -15,7 +18,10 @@
 #   SKIP_SYSTEM=1   do not install packages or change the firewall
 #   SKIP_START=1    write the settings only; do not build or start anything
 #   SKIP_ADMIN=1    do not ask to create the Super Admin
+#   PC mode only: TS_NAME (the PC's name.tailnet.ts.net) and TS_IP (its 100.x address), detected when possible
 set -euo pipefail
+MODE=vps
+case "${1:-}" in --pc) MODE=pc ;; "") ;; *) echo "Usage: install-vps.sh [--pc]"; exit 1 ;; esac
 
 DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DEPLOY_DIR"
@@ -50,7 +56,11 @@ urlenc() { V="$1" python3 -c 'import os, urllib.parse; print(urllib.parse.quote(
 
 # ---------------------------------------------------------------------------------------------------
 say "1/8 System packages and Docker"
-if [ "${SKIP_SYSTEM:-}" = 1 ]; then
+if [ "$MODE" = pc ]; then
+  docker info >/dev/null 2>&1 || die "Docker is not reachable. Start Docker Desktop and turn on Settings → Resources → WSL integration for this Ubuntu."
+  ok "$(docker --version) (Docker Desktop)"
+  SKIP_SYSTEM=1
+elif [ "${SKIP_SYSTEM:-}" = 1 ]; then
   warn "SKIP_SYSTEM=1: not installing packages"
 else
   [ "$(id -u)" = 0 ] || die "run with sudo (packages, firewall and Docker need root)"
@@ -68,11 +78,26 @@ for c in openssl python3 awk; do command -v "$c" >/dev/null || die "$c is not in
 # ---------------------------------------------------------------------------------------------------
 say "2/8 Questions"
 detect_ip() { ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if ($i=="src") print $(i+1)}' | head -1; }
-ask LENSMON_BASE_DOMAIN "Domain (the app will be app.<domain>, video at video.<domain>)" "lensmonai.com"
-LENSMON_BASE_DOMAIN="${LENSMON_BASE_DOMAIN#app.}"
-ask PUBLIC_IP "This server's public IPv4 address" "$(detect_ip)"
-ask ACME_EMAIL "Your email for HTTPS certificate notices" "$(envget ACME_EMAIL | grep -v example || true)"
-ask SSH_ALLOW_FROM "IP allowed to use SSH (empty = any; your current IP is shown)" "${SSH_CLIENT:+${SSH_CLIENT%% *}}"
+if [ "$MODE" = pc ]; then
+  TSEXE="$(command -v tailscale.exe || true)"
+  [ -n "$TSEXE" ] || [ ! -x "/mnt/c/Program Files/Tailscale/tailscale.exe" ] || TSEXE="/mnt/c/Program Files/Tailscale/tailscale.exe"
+  if [ -n "$TSEXE" ]; then
+    : "${TS_IP:=$("$TSEXE" ip -4 2>/dev/null | tr -d '\r' | head -1 || true)}"
+    : "${TS_NAME:=$("$TSEXE" status --json 2>/dev/null | tr -d '\r' | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null || true)}"
+  else warn "tailscale.exe not found from WSL: type the PC's Tailscale name and IP (Tailscale app → this device)"; fi
+  ask TS_NAME "This PC's Tailscale name (like desktop-ik50q9h.tail1234.ts.net)" ""
+  ask TS_IP "This PC's Tailscale IP (starts with 100.)" ""
+  [[ "$TS_NAME" == *.ts.net ]] || die "\"$TS_NAME\" is not a Tailscale name (it ends in .ts.net). Turn on MagicDNS and HTTPS in the Tailscale admin console."
+  [[ "$TS_IP" =~ ^100\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "\"$TS_IP\" is not a Tailscale IP (100.x.y.z)"
+  LENSMON_BASE_DOMAIN="${LENSMON_BASE_DOMAIN:-lensmonai.com}"; PUBLIC_IP="$TS_IP"; SSH_ALLOW_FROM=""
+  ask ACME_EMAIL "Your email (for notices)" "$(envget ACME_EMAIL | grep -v example || true)"
+else
+  ask LENSMON_BASE_DOMAIN "Domain (the app will be app.<domain>, video at video.<domain>)" "lensmonai.com"
+  LENSMON_BASE_DOMAIN="${LENSMON_BASE_DOMAIN#app.}"
+  ask PUBLIC_IP "This server's public IPv4 address" "$(detect_ip)"
+  ask ACME_EMAIL "Your email for HTTPS certificate notices" "$(envget ACME_EMAIL | grep -v example || true)"
+  ask SSH_ALLOW_FROM "IP allowed to use SSH (empty = any; your current IP is shown)" "${SSH_CLIENT:+${SSH_CLIENT%% *}}"
+fi
 echo "   Email for alerts and invitations: a mailbox on your domain (Hostinger email works)."
 ask SMTP_USER "Sending mailbox address (e.g. alerts@$LENSMON_BASE_DOMAIN)" "$(envget EMAIL_FROM | sed -nE 's/.*<([^>]+@[^>]+)>.*/\1/p' | grep -v example || true)"
 if [ -n "$SMTP_USER" ] && unset_or_placeholder SMTP_URL; then ask SMTP_PASSWORD "Password of that mailbox (not shown)" "" secret; fi
@@ -93,7 +118,14 @@ WITH_AI="${WITH_AI:-1}"
 say "3/8 Settings (deploy/.env)"
 [ -f .env ] || cp .env.prod.example .env
 chmod 600 .env
-APP="app.$LENSMON_BASE_DOMAIN"; VIDEO="video.$LENSMON_BASE_DOMAIN"
+if [ "$MODE" = pc ]; then
+  # Tailscale serve: https://<name> → Caddy, https://<name>:8443 → live video signalling. The Edge agent runs on this PC.
+  APP="$TS_NAME"; VIDEO="$TS_NAME:8443"
+  envset MEDIA_RTSP_INGEST_URL "rtsp://127.0.0.1:8554"
+else
+  APP="app.$LENSMON_BASE_DOMAIN"; VIDEO="video.$LENSMON_BASE_DOMAIN"
+  envset MEDIA_RTSP_INGEST_URL "rtsp://$VIDEO:8554"
+fi
 envset LENSMON_DOMAIN "$APP"
 envset LENSMON_MEDIA_DOMAIN "$VIDEO"
 envset MEDIA_PUBLIC_HOST "$PUBLIC_IP"
@@ -133,23 +165,39 @@ if [ -n "$SMTP_USER" ]; then
   ok "email: $SMTP_USER via $SMTP_HOST"
 fi
 [ -z "${BACKUP_AGE_RECIPIENT:-}" ] || envset BACKUP_AGE_RECIPIENT "$BACKUP_AGE_RECIPIENT"
-CPUS="$(nproc)"; envset AI_CPUS "$(( CPUS > 2 ? CPUS - 2 : 1 ))"
+CPUS="$(nproc)"
+if [ "$MODE" = pc ]; then envset AI_CPUS "$(( CPUS > 3 ? CPUS / 2 : 1 ))"   # leave room for Windows and SmartPSS
+else envset AI_CPUS "$(( CPUS > 2 ? CPUS - 2 : 1 ))"; fi
 ok "AI may use $(envget AI_CPUS) of $CPUS CPU cores"
 
 ./setup.sh || die "fix the settings listed above in deploy/.env (nano deploy/.env), then run this script again"
 
 # ---------------------------------------------------------------------------------------------------
 say "4/8 DNS"
+if [ "$MODE" = pc ]; then ok "Tailscale provides the name $APP (no DNS records needed)"; else
 for h in "$APP" "$VIDEO"; do
   got="$(getent ahostsv4 "$h" 2>/dev/null | awk 'NR==1{print $1}' || true)"
   if [ "$got" = "$PUBLIC_IP" ]; then ok "$h → $got"
   else warn "$h points to '${got:-nothing}', not $PUBLIC_IP. Add an A record for it in hPanel (DNS records). HTTPS will start working once it does."
   fi
 done
+fi
 
 # ---------------------------------------------------------------------------------------------------
 say "5/8 Firewall"
-if [ "${SKIP_SYSTEM:-}" = 1 ]; then warn "SKIP_SYSTEM=1: firewall not changed"
+if [ "$MODE" = pc ]; then
+  ok "web and video listen on this PC's loopback only; Tailscale serves them over HTTPS"
+  serve_ok=0
+  if [ -n "${TSEXE:-}" ] && "$TSEXE" serve --bg --https=443 http://127.0.0.1:8080 >/dev/null 2>&1 \
+     && "$TSEXE" serve --bg --https=8443 http://127.0.0.1:8889 >/dev/null 2>&1; then serve_ok=1; ok "tailscale serve: https://$APP and https://$VIDEO"; fi
+  if [ "$serve_ok" = 0 ]; then
+    warn "Run these in PowerShell (as Administrator) on this PC:"
+    echo "       tailscale serve --bg --https=443 http://127.0.0.1:8080"
+    echo "       tailscale serve --bg --https=8443 http://127.0.0.1:8889"
+  fi
+  warn "For live video, allow UDP 8189 on the Tailscale network, in PowerShell (as Administrator):"
+  echo '       New-NetFirewallRule -DisplayName "Lensmon live video" -Direction Inbound -Protocol UDP -LocalPort 8189 -InterfaceAlias Tailscale -Action Allow'
+elif [ "${SKIP_SYSTEM:-}" = 1 ]; then warn "SKIP_SYSTEM=1: firewall not changed"
 else
   ufw --force reset >/dev/null
   ufw default deny incoming >/dev/null && ufw default allow outgoing >/dev/null
@@ -164,8 +212,10 @@ fi
 [ "${SKIP_START:-}" = 1 ] && { say "SKIP_START=1: settings written, nothing started"; exit 0; }
 
 # ---------------------------------------------------------------------------------------------------
+FILES=(-f docker-compose.prod.yml); [ "$MODE" = pc ] && FILES+=(-f docker-compose.pc.yml)
 PROFILES=(--profile db --profile storage); [ "$WITH_AI" = 1 ] && PROFILES+=(--profile ai)
-dc() { docker compose -f docker-compose.prod.yml "${PROFILES[@]}" "$@"; }
+dc() { docker compose "${FILES[@]}" "${PROFILES[@]}" "$@"; }
+dc config -q || die "Docker Compose could not read the configuration (PC mode needs Docker Desktop 4.27 or newer)"
 
 say "6/8 Build (10–20 minutes the first time)"
 dc build
@@ -204,7 +254,11 @@ if [ "${SKIP_ADMIN:-}" != 1 ] && interactive; then
   if [[ ! "$a" =~ ^[Nn] ]]; then dc run --rm -it api node dist/scripts/create-super-admin.js; fi
 fi
 
-if [ -n "$(envget BACKUP_S3_ACCESS_KEY_ID)" ]; then
+if [ -n "$(envget BACKUP_S3_ACCESS_KEY_ID)" ] && [ "$MODE" = pc ]; then
+  dc --profile backup build backup
+  ok "backup image built. Schedule it in Windows (PowerShell as Administrator):"
+  echo "       schtasks /Create /TN \"Lensmon backup\" /SC DAILY /ST 02:15 /RU SYSTEM /TR \"wsl.exe -d ${WSL_DISTRO_NAME:-Ubuntu} -u root -- bash -lc 'cd $DEPLOY_DIR && docker compose -f docker-compose.prod.yml -f docker-compose.pc.yml --profile backup run --rm backup'\""
+elif [ -n "$(envget BACKUP_S3_ACCESS_KEY_ID)" ]; then
   dc --profile backup build backup
   # Ubuntu's cron follows the server clock (Hostinger VPSs are usually on UTC): 02:15 India time = 20:45 UTC.
   if [ "$(date +%z)" = "+0530" ]; then WHEN="15 2"; else WHEN="45 20"; [ "$(date +%z)" = "+0000" ] || warn "server clock is $(date +%Z), not UTC: check the time in /etc/cron.d/lensmon-backup"; fi
@@ -216,6 +270,20 @@ else
   warn "No backup bucket yet: fill BACKUP_S3_* in deploy/.env (see the guide, step 8) and run this script again"
 fi
 
+if [ "$MODE" = pc ]; then cat <<EOF
+
+Done.
+  App:   https://$APP   (from this PC and any device signed in to your Tailscale network)
+  Keep a copy of deploy/.env in your password manager now. Without CREDENTIALS_ENCRYPTION_KEYS,
+  saved camera passwords cannot be recovered.
+  Next (docs/operations/windows-pc-server.md):
+    1. Docker Desktop: turn on "Start Docker Desktop when you sign in"; Windows: Sleep = Never.
+    2. Install Tailscale on your phone and sign in with the same account; open https://$APP.
+    3. Lensmon → Cameras → Edge devices → Add → Windows PC tab, on THIS PC, with the API address https://$APP.
+    4. Cameras → Import from NVR, using that Edge device.
+EOF
+exit 0
+fi
 cat <<EOF
 
 Done.
