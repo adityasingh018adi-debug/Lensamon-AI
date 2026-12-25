@@ -145,3 +145,9 @@ a second site is still needed before release.
 | 4 | Who signs the consent agreement, and who is the staff contact? | **Not known** | The business owner signs. Name a staff contact for each shift (a supervisor) for the notice. |
 | 5 | Which cameras matter most? | **All** | Connect all, at 512 kbps sub-streams, in the order in section 2 if the upload is short |
 | 6 | Night shift? | **Yes** | Walk tests and Track B recording cover the night shift too |
+
+## 10. Hosting
+
+The owner has a domain and a Hostinger account (2026-12-25). The pilot server is a Hostinger VPS, set up with
+`../operations/hostinger-vps.md` (KVM 4 at least; KVM 8 for AI on all cameras). Next: buy the VPS, add the
+`app` and `video` DNS records, then follow that guide.

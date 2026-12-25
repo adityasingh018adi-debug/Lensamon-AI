@@ -1,5 +1,8 @@
 # Launch checklist
 
+For the first pilot on a single Hostinger VPS (database and storage on the server), follow
+`hostinger-vps.md`. The "Required" lines below still apply before paying customers.
+
 Tick each line with a date and initials. **Do not take paying customers until every "Required" line
 is done.** Lines marked *(owner)* need a business decision, an account or a signature that engineering
 cannot provide.
