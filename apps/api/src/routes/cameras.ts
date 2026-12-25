@@ -294,6 +294,118 @@ export default async function cameraRoutes(app: FastifyInstance) {
     return { camera: { id: cam.id, name: cam.name }, report: report ? publicReport(report) : null };
   });
 
+  // ---------------------------------------------------------------- NVR / DVR: import many channels at once
+  // One recorder (Dahua, Hikvision, Uniview…) carries many cameras as channels on the same address and
+  // login. This adds the chosen channels in one step instead of one wizard run per channel.
+  // Direct mode: every channel is tested first and only working channels are added.
+  // Edge mode: the recorder is on the site's LAN, so the Edge device tests each channel after saving.
+  // Plan limits are checked for the whole batch: either every channel fits, or nothing is added.
+  const nvrImportSchema = z.object({
+    branchId: uuid,
+    connectionMode: z.enum(["direct", "edge"]),
+    edgeDeviceId: uuid.optional().nullable(),
+    host: connectionFields.host,
+    rtspPort: port.default(554),
+    vendorTemplate: z.enum(["dahua", "hikvision", "uniview"]),
+    rtspTransport: z.enum(["tcp", "udp"]).default("tcp"),
+    username: z.string().max(128).optional(),
+    password: z.string().max(256).optional(),
+    aiEnabled: z.boolean().default(false),
+    manufacturer: text(80),
+    channels: z.array(z.object({
+      channel: z.coerce.number().int().min(1).max(256),
+      name: z.string().trim().max(120).optional(),
+    })).min(1).max(64),
+  }).superRefine((v, ctx) => {
+    const seen = new Set<number>();
+    v.channels.forEach((ch, i) => {
+      if (seen.has(ch.channel)) ctx.addIssue({ code: "custom", path: ["channels", i, "channel"], message: `Channel ${ch.channel} is listed twice.` });
+      seen.add(ch.channel);
+    });
+  });
+
+  app.post("/cameras/nvr-import", { config: { rateLimit: { max: 10, timeWindow: "1 minute", keyGenerator: (r: FastifyRequest) => `nvr-import:${r.auth?.userId ?? r.ip}` } } }, async (req, reply) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const body = nvrImportSchema.parse(req.body);
+    const creds = body.username || body.password ? { username: body.username ?? "", password: body.password ?? "" } : null;
+    const wanted = body.channels.map((ch) => {
+      const t = applyTemplate(body.vendorTemplate, ch.channel)!;
+      return { channel: ch.channel, name: ch.name || `Channel ${ch.channel}`, main: t.main, sub: t.sub };
+    });
+
+    // Skip channels of this recorder that are already cameras, so a second import adds only new ones.
+    const existing = await db.tx(dbContext(a), async (c) => new Set<number>((await c.query(
+      `SELECT nvr_channel FROM cameras WHERE deleted_at IS NULL AND host = $1 AND port = $2 AND vendor_template = $3 AND nvr_channel IS NOT NULL`,
+      [body.host, body.rtspPort, body.vendorTemplate])).rows.map((r) => r.nvr_channel as number)));
+    const fresh = wanted.filter((w) => !existing.has(w.channel));
+    const skipped = wanted.filter((w) => existing.has(w.channel)).map((w) => ({ channel: w.channel, name: w.name, reason: "already_added" as const }));
+
+    // Direct mode: SSRF rules first (one check for the shared address), then test each channel, 4 at a time.
+    const reports = new Map<number, ProbeReport>();
+    if (body.connectionMode === "direct" && fresh.length) {
+      const r = await cameraNet.checkEndpoint(body.host, body.rtspPort);
+      if (!r.ok) throw badRequest(r.message, r.code);
+      const queue = [...fresh];
+      await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+        for (let w = queue.shift(); w; w = queue.shift()) {
+          reports.set(w.channel, await runProbe({ protocol: "nvr_channel", host: body.host, rtspPort: body.rtspPort, path: w.main, subPath: w.sub,
+            onvifPort: null, username: creds?.username, password: creds?.password }));
+        }
+      }));
+      const fatal = [...reports.values()].find((rep) => ["private_address", "port_not_allowed", "invalid_host"].includes(rep.code ?? ""));
+      if (fatal) throw badRequest(fatal.message ?? "This address cannot be used.", fatal.code!);
+    }
+    const failed = fresh.filter((w) => reports.get(w.channel) && !reports.get(w.channel)!.ok)
+      .map((w) => ({ channel: w.channel, name: w.name, code: reports.get(w.channel)!.code, message: reports.get(w.channel)!.message }));
+    const toAdd = fresh.filter((w) => !reports.get(w.channel) || reports.get(w.channel)!.ok);
+
+    const added = await db.tx(dbContext(a), async (c) => {
+      if (!toAdd.length) return [] as { id: string; name: string; channel: number }[];
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended('camera-limit:' || $1, 0))", [a.tenantId]);
+      const sub = (await c.query("SELECT effective_status, total_camera_limit FROM current_subscriptions")).rows[0];
+      if (!sub) throw forbidden("Your company does not have a subscription yet. Contact Lensmon AI to activate one.", "no_subscription");
+      if (!["active", "trialing"].includes(sub.effective_status)) {
+        throw forbidden(`Your subscription is ${sub.effective_status.replace("_", " ")}. Renew it to add cameras.`, "subscription_inactive");
+      }
+      const used = (await c.query("SELECT count(*)::int AS n FROM cameras WHERE deleted_at IS NULL")).rows[0].n as number;
+      const free = Math.max(0, sub.total_camera_limit - used);
+      if (toAdd.length > free) {
+        throw new HttpError(409, "camera_limit_reached",
+          `This would add ${toAdd.length} cameras, but your plan has ${free} free of ${sub.total_camera_limit}. Choose fewer channels or upgrade your plan.`,
+          { used, limit: sub.total_camera_limit, requested: toAdd.length, free });
+      }
+      const edgeId = await assertEdgeDevice(c, body.connectionMode, body.edgeDeviceId, body.branchId);
+      const out: { id: string; name: string; channel: number }[] = [];
+      for (const w of toAdd) {
+        const rep = reports.get(w.channel) ?? null;
+        const subFailed = rep?.steps.some((st) => st.step === "sub_stream" && !st.ok) ?? false;
+        const subPath = rep?.sub?.path ?? (subFailed ? null : w.sub);
+        const row = (await c.query(`
+          INSERT INTO cameras (tenant_id, branch_id, name, manufacturer, connection_mode, protocol, host, port,
+            rtsp_path, rtsp_sub_path, rtsp_transport, vendor_template, nvr_channel, edge_device_id, tags, ai_enabled, status)
+          VALUES ($1,$2,$3,$4,$5,'nvr_channel',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'not_configured')
+          RETURNING *`,
+          [a.tenantId, body.branchId, w.name, body.manufacturer, body.connectionMode, body.host, body.rtspPort,
+           rep?.main?.path ?? w.main, subPath, body.rtspTransport, body.vendorTemplate, w.channel, edgeId, ["nvr"], body.aiEnabled])).rows[0] as CameraRow;
+        await saveCredentials(c, vault, a.tenantId!, row.id, creds);
+        for (const kind of ["main", "sub"] as const) {
+          if (kind === "sub" && !subPath) continue;
+          await c.query("INSERT INTO camera_streams (tenant_id, camera_id, kind, gateway_path) VALUES ($1, $2, $3, $4)",
+            [a.tenantId, row.id, kind, streamPath(row.id, kind)]);
+        }
+        if (rep) await recordHealth(c, row, healthFromProbe(rep));
+        out.push({ id: row.id, name: row.name, channel: w.channel });
+      }
+      await audit(c, { ...meta(req, a), action: "camera.nvr_imported", targetType: "branch", targetId: body.branchId,
+        metadata: { host: body.host, mode: body.connectionMode, brand: body.vendorTemplate, added: out.map((x) => x.channel),
+          failed: failed.map((f) => f.channel), skipped: skipped.map((s) => s.channel) } });
+      return out;
+    });
+    for (const cam of added) await syncAfterCommit(a, cam.id, req);
+    reply.status(added.length ? 201 : 200);
+    return { added, failed, skipped, testedOnDevice: body.connectionMode === "edge" };
+  });
+
   // ---------------------------------------------------------------- update
   app.patch("/cameras/:id", async (req) => {
     const a = requireTenantPermission(req, "cameras.manage");

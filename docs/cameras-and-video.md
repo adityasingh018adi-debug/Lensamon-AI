@@ -103,6 +103,47 @@ Every direct camera is probed about once a minute by the worker. Edge cameras ar
 The health dashboard shows counts, status per branch, the last 30 checks per camera, uptime over
 24 h / 7 days, latency and Edge devices. Status colour is always paired with a text label.
 
+## Importing an NVR / DVR (many channels at once)
+
+**Cameras → Import from NVR** adds several channels of one recorder in a single step. It works with Dahua
+(and CP Plus or Imou, which use Dahua firmware), Hikvision and Uniview recorders. You enter the recorder's
+address and login once, pick the channels and give them names if you want to.
+
+* `POST /api/tenant/cameras/nvr-import` accepts up to 64 channels per request and needs `cameras.manage`. Each
+  channel becomes its own camera with protocol `nvr_channel`, the tag `nvr`, its own encrypted copy of the
+  credentials and the brand's stream paths. For Dahua these are `/cam/realmonitor?channel=N&subtype=0`
+  (main) and `…&subtype=1` (sub).
+* **Direct mode:** the address passes the SSRF check once. The cloud then tests every channel (4 at a time).
+  Working channels are added. Channels with no camera or a rejected login are listed with the reason and are
+  not added.
+* **Edge mode:** channels are added straight away, and the site's Edge device tests them on the LAN.
+* Channels already in Lensmon (same host, port, brand and channel) are skipped. Running the import again after
+  a fix only adds the missing ones.
+* **The plan limit is all-or-nothing.** If the selection does not fit in the remaining cameras, nothing is added
+  and the response is 409 `camera_limit_reached`, with the free count. The screen warns about this before
+  sending.
+* There is one audit entry, `camera.nvr_imported`, with the counts and channel numbers and no credentials.
+* Tests: `apps/api/test/nvr-import.test.ts`.
+
+### Connecting a Dahua NVR seen in SmartPSS Lite
+
+1. **Find the recorder's IP.** In SmartPSS Lite open **Devices**: the IP column (often `192.168.1.108`).
+   Note how many channels it shows.
+2. **Create a view-only user on the NVR** (Main Menu → Account), so Lensmon never holds the admin password.
+   Use that login in Lensmon. Never send it in chat or email.
+3. **Set the sub-stream of each channel to H.264 with no "smart codec"** (Main Menu → Camera → Encode → Sub
+   Stream). 704×576 at 10–15 fps is enough.
+4. **Run the Edge agent on a computer at the site.** The PC that runs SmartPSS works: it must stay on and be on the
+   same network as the NVR. In Lensmon go to **Cameras → Edge devices → Add**, then run the `docker run` command
+   below with the enrolment code.
+5. **Cameras → Import from NVR:** choose that Edge device, brand **Dahua**, the NVR IP, port 554, the channel
+   count, then pick and name the channels.
+6. Within about a minute each channel shows Online, or a reason such as "login rejected" or "no camera on this
+   channel". A channel that is red in SmartPSS will also be offline in Lensmon.
+
+RTSP port 554 must be enabled on the NVR (Main Menu → Network → Port). Nothing has to be opened on the router:
+the Edge agent connects outward.
+
 ## Edge agent
 
 ```bash
@@ -142,6 +183,9 @@ second MediaMTX in `infra/lab/camera-sim.yml`, the real Edge agent, a real brows
   removed.
 * Wizard refuses a private address in direct mode.
 * 116 API tests, including probing against the simulator and hook/token/RLS tests.
+* NVR import: 10 API tests with a fake prober (working, empty and wrong-login channels, re-import, plan limit,
+  SSRF, Edge mode, permissions, tenant isolation), and the import screen driven in a browser against the dev
+  stack in Edge mode. No real NVR has been imported yet.
 
 **Not yet verified:**
 
