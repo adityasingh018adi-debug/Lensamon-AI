@@ -73,6 +73,7 @@ export async function enroll(apiUrl: string, code: string): Promise<State> {
 }
 
 const enc = encodeURIComponent;
+const loginKey = (c: CameraCfg) => `${c.host}|${c.rtspPort}|${c.username ?? ""}|${c.password ?? ""}`;
 const camUrl = (c: CameraCfg, path: string) =>
   `rtsp://${c.username ? `${enc(c.username)}:${enc(c.password ?? "")}@` : ""}${c.host.includes(":") ? `[${c.host}]` : c.host}:${c.rtspPort}${path}`;
 const gatewayUrl = (cfg: Config, token: string, path: string) => {
@@ -85,6 +86,10 @@ export class Agent {
   private relays = new Map<string, Relay>();
   private discovered = new Map<string, { main: string | null; sub: string | null }>();
   private wantedMain = new Set<string>();
+  /** Camera id -> the login that last passed a check. */
+  private loginChecked = new Map<string, string>();
+  /** Cameras whose login was rejected: no relay, and no new check until this time (ms), so a wrong password cannot lock the recorder. */
+  private authBackoff = new Map<string, { until: number; strikes: number; login: string }>();
   private timers: NodeJS.Timeout[] = [];
   private stopping = false;
 
@@ -92,8 +97,10 @@ export class Agent {
 
   async start() {
     log.info(`Lensmon Edge ${AGENT_VERSION} starting as "${this.state.name}"`);
-    await this.refresh();
+    // Check logins before any video relay starts, so a wrong password costs one failed login, not one per channel.
+    this.cfg = await api<Config>(this.state, "GET", "/config");
     await this.health();
+    this.applyRelays();
     this.loop(() => this.refresh(), () => (this.cfg?.pollSeconds ?? 30) * 1000);
     this.loop(() => this.health(), () => (this.cfg?.healthSeconds ?? 60) * 1000);
     this.loop(() => this.demand(), () => 5000);
@@ -116,6 +123,11 @@ export class Agent {
 
   async refresh() {
     this.cfg = await api<Config>(this.state, "GET", "/config");
+    // A changed address or login (edited in Lensmon AI) gets checked again straight away.
+    for (const c of this.cfg.cameras) {
+      const b = this.authBackoff.get(c.id);
+      if (b && b.login !== loginKey(c)) this.authBackoff.delete(c.id);
+    }
     this.applyRelays();
   }
 
@@ -134,6 +146,8 @@ export class Agent {
     const want = new Map<string, { input: string; output: string; transport: "tcp" | "udp" }>();
     if (this.cfg?.liveVideo) {
       for (const c of this.cfg.cameras) {
+        // Relay only cameras whose login has been checked and not rejected: retrying a rejected login only adds failed logins.
+        if (this.loginChecked.get(c.id) !== loginKey(c) || this.authBackoff.has(c.id)) continue;
         const found = this.discovered.get(c.id);
         const main = c.rtspPath ?? found?.main ?? null;
         const sub = c.rtspSubPath ?? found?.sub ?? null;
@@ -162,7 +176,21 @@ export class Agent {
   async health() {
     if (!this.cfg) return;
     const results = [];
+    const now = Date.now();
+    const known = new Set(this.cfg.cameras.map((c) => c.id));
+    for (const id of this.authBackoff.keys()) if (!known.has(id)) this.authBackoff.delete(id);
+    for (const id of this.loginChecked.keys()) if (!known.has(id)) this.loginChecked.delete(id);
+    // One login check per recorder address while its login is being rejected, so the recorder sees one failure, not one per channel.
+    const rejectedHosts = new Set<string>();
     for (const c of this.cfg.cameras) {
+      const b = this.authBackoff.get(c.id);
+      if (b && now < b.until) continue;
+      const hostKey = loginKey(c);
+      if (rejectedHosts.has(hostKey)) {
+        this.markAuthFailed(c, now);
+        results.push({ cameraId: c.id, ok: false, code: "auth_failed", message: "Same recorder login was just rejected; not retried." });
+        continue;
+      }
       let r: ProbeReport;
       try {
         r = await probeCamera({
@@ -172,6 +200,14 @@ export class Agent {
       } catch (e) {
         results.push({ cameraId: c.id, ok: false, code: "error", message: (e as Error).message.slice(0, 200) });
         continue;
+      }
+      if (r.code === "auth_failed") {
+        rejectedHosts.add(hostKey);
+        this.markAuthFailed(c, now);
+      } else {
+        const fresh = this.loginChecked.get(c.id) !== loginKey(c);
+        this.loginChecked.set(c.id, loginKey(c));
+        if (this.authBackoff.delete(c.id) || fresh) this.applyRelays();
       }
       if (r.ok && c.protocol === "onvif") {
         const before = this.discovered.get(c.id);
@@ -188,6 +224,14 @@ export class Agent {
     if (results.length) await api(this.state, "POST", "/health", { results });
     const ok = results.filter((r) => r.ok).length;
     log.info(`health: ${ok}/${results.length} cameras reachable, ${[...this.relays.values()].filter((r) => r.publishing).length} streams publishing`);
+  }
+
+  private markAuthFailed(c: CameraCfg, now: number) {
+    const id = c.id;
+    const strikes = (this.authBackoff.get(id)?.strikes ?? 0) + 1;
+    // 5 min, 10, 20, then every 30 min. Editing the camera's login in Lensmon AI clears this at the next config refresh.
+    this.authBackoff.set(id, { until: now + Math.min(30, 5 * 2 ** (strikes - 1)) * 60_000, strikes, login: loginKey(c) });
+    if (strikes === 1) { log.warn(`camera ${id}: login rejected; pausing its video and checks to avoid locking the recorder`); this.applyRelays(); }
   }
 
   stop() {
