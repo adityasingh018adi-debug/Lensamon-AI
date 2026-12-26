@@ -15,6 +15,7 @@
 #   LENSMON_BASE_DOMAIN  (default lensmonai.com)   ACME_EMAIL   PUBLIC_IP   SSH_ALLOW_FROM
 #   SMTP_USER  SMTP_PASSWORD  SMTP_HOST (default smtp.hostinger.com)  SMTP_PORT (default 465)
 #   BACKUP_AGE_RECIPIENT  WITH_AI (1/0, default 1)
+#   The mailbox and the backup key are required: without a terminal, the script stops early if either is missing.
 #   SKIP_SYSTEM=1   do not install packages or change the firewall
 #   SKIP_START=1    write the settings only; do not build or start anything
 #   SKIP_ADMIN=1    do not ask to create the Super Admin
@@ -113,6 +114,10 @@ WITH_AI="${WITH_AI:-1}"
 [[ "$PUBLIC_IP" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || die "\"$PUBLIC_IP\" is not an IPv4 address"
 [[ "$ACME_EMAIL" == *@*.* ]] || die "an email address for certificate notices is needed"
 [ -z "${BACKUP_AGE_RECIPIENT:-}" ] || [[ "$BACKUP_AGE_RECIPIENT" == age1* ]] || die "the backup key must be the PUBLIC key, starting with age1"
+# Production settings refuse to start without these two, so stop here, before the long steps, with a clear reason.
+if [ -z "${SMTP_USER:-}" ] && unset_or_placeholder SMTP_URL; then die "a sending mailbox is needed (set SMTP_USER and SMTP_PASSWORD, or run this in a terminal to be asked)"; fi
+if [ -n "${SMTP_USER:-}" ] && unset_or_placeholder SMTP_URL && [ -z "${SMTP_PASSWORD:-}" ]; then die "the password of $SMTP_USER is needed (SMTP_PASSWORD, or run this in a terminal to be asked)"; fi
+if [ -z "${BACKUP_AGE_RECIPIENT:-}" ] && unset_or_placeholder BACKUP_AGE_RECIPIENT 2>/dev/null; then die "a backup public key (age1...) is needed (BACKUP_AGE_RECIPIENT, or run this in a terminal to be asked)"; fi
 
 # ---------------------------------------------------------------------------------------------------
 say "3/8 Settings (deploy/.env)"
