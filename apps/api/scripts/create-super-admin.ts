@@ -17,8 +17,38 @@ if (!url) throw new Error("DATABASE_URL is not set");
 const rl = createInterface({ input: stdin, output: stdout });
 const email = (process.env.SUPER_ADMIN_EMAIL || (await rl.question("Super Admin email: "))).trim().toLowerCase();
 const name = (process.env.SUPER_ADMIN_NAME || (await rl.question("Full name: "))).trim() || "Platform Owner";
-const password = process.env.SUPER_ADMIN_PASSWORD || (await rl.question("Password (min 10 chars, mixed): "));
 rl.close();
+
+/** Reads a line from the terminal without showing what is typed. */
+function hiddenQuestion(prompt: string): Promise<string> {
+  if (!stdin.isTTY) throw new Error("No terminal to type the password in: set SUPER_ADMIN_PASSWORD instead.");
+  stdout.write(prompt);
+  stdin.setRawMode(true);
+  stdin.resume();
+  stdin.setEncoding("utf8");
+  return new Promise((resolve, reject) => {
+    let value = "";
+    const onData = (chunk: string) => {
+      for (const ch of chunk) {
+        if (ch === "\r" || ch === "\n") { done(); resolve(value); return; }
+        if (ch === "\u0003") { done(); reject(new Error("Cancelled")); return; }
+        if (ch === "\u007f" || ch === "\b") value = value.slice(0, -1);
+        else if (ch >= " ") value += ch;
+      }
+    };
+    const done = () => { stdin.off("data", onData); stdin.setRawMode(false); stdin.pause(); stdout.write("\n"); };
+    stdin.on("data", onData);
+  });
+}
+
+let password = process.env.SUPER_ADMIN_PASSWORD ?? "";
+if (!password) {
+  password = await hiddenQuestion("Password (min 10 chars, mixed; not shown): ");
+  if ((await hiddenQuestion("Type it again: ")) !== password) {
+    console.error("The two passwords do not match.");
+    process.exit(1);
+  }
+}
 
 const problem = passwordProblem(password, email);
 if (problem) {
