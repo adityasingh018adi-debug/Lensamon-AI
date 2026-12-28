@@ -37,3 +37,19 @@ export function Prose({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+export function Faq({ items }: { items: { q: string; a: ReactNode }[] }) {
+  return (
+    <div className="divide-y divide-ink-700 rounded-xl border border-ink-700 bg-ink-900/60">
+      {items.map(({ q, a }) => (
+        <details key={q} className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium text-white">
+            {q}
+            <span aria-hidden className="text-ink-400 transition group-open:rotate-45">+</span>
+          </summary>
+          <div className="mt-3 text-sm leading-relaxed text-ink-300">{a}</div>
+        </details>
+      ))}
+    </div>
+  );
+}

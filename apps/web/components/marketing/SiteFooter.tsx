@@ -17,7 +17,7 @@ export function SiteFooter() {
           <Logo size={30} tagline />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-400">AI-assisted camera monitoring for businesses across India.</p>
         </div>
-        {col("Product", [["/features", "Features"], ["/ai-monitoring", "AI Monitoring"], ["/camera-compatibility", "Camera compatibility"], ["/pricing", "Pricing"]])}
+        {col("Product", [["/solutions", "Solutions"], ["/features", "Features"], ["/ai-monitoring", "AI Monitoring"], ["/camera-compatibility", "Camera compatibility"], ["/pricing", "Pricing"]])}
         {col("Company", [["/about", "About us"], ["/contact", "Contact"], ["/register", "Start a trial"]])}
         {col("Legal", [["/privacy", "Privacy policy"], ["/terms", "Terms & conditions"]])}
       </div>

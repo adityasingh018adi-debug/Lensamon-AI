@@ -1,6 +1,17 @@
 import Link from "next/link";
 import { Bell, Building2, Cctv, ChartColumn, Lock, ScanEye, ShieldCheck, Users, Video, Wifi } from "lucide-react";
-import { FeatureGrid } from "@/components/marketing/blocks";
+import type { Metadata } from "next";
+import { Faq, FeatureGrid } from "@/components/marketing/blocks";
+import { SolutionTabs } from "@/components/marketing/solutions";
+import { INDUSTRIES } from "@/components/marketing/solutions-data";
+import { DemoRequestForm } from "@/components/marketing/DemoRequestForm";
+
+export const metadata: Metadata = {
+  title: { absolute: "Lensmon AI | AI camera monitoring on your existing CCTV" },
+  description: "Lensmon AI connects to the CCTV and NVRs you already own, alerts your team to intrusions, after-hours activity and camera failures, and shows every branch in one secure dashboard. Plans from ₹999/month.",
+};
+
+const BRANDS = ["Hikvision", "Dahua", "CP Plus", "Uniview", "Axis", "TP-Link VIGI", "Hanwha Wisenet", "ONVIF cameras"];
 
 function ProductIllustration() {
   const tiles = [
@@ -68,6 +79,16 @@ export default function Home() {
         </div>
       </section>
 
+      <section aria-labelledby="works-with" className="border-t border-white/5">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <h2 id="works-with" className="text-center text-xs font-semibold uppercase tracking-[0.18em] text-ink-400">Works with the cameras and NVRs you already have</h2>
+          <ul className="mt-4 flex flex-wrap justify-center gap-x-8 gap-y-2 text-sm font-medium text-ink-300">
+            {BRANDS.map((b) => <li key={b}>{b}</li>)}
+          </ul>
+          <p className="mt-3 text-center text-xs text-ink-400"><Link href="/camera-compatibility" className="hover:text-ink-200">Check your camera →</Link></p>
+        </div>
+      </section>
+
       <section className="border-y border-white/5 bg-ink-900/50">
         <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
@@ -76,7 +97,7 @@ export default function Home() {
           </div>
           <ol className="mt-10 grid gap-6 md:grid-cols-3">
             {[
-              { icon: Cctv, t: "1. Connect your cameras", b: "Add RTSP or ONVIF cameras and NVR channels through a guided wizard. Cameras on your local network connect through the secure Lensmon Edge gateway, with no port forwarding." },
+              { icon: Cctv, t: "1. Connect your cameras", b: "Import every channel of your NVR in one go, or add cameras one by one. A small Lensmon Edge app on any always-on PC at the site connects them securely, with no port forwarding and no new hardware." },
               { icon: ScanEye, t: "2. Choose what to watch for", b: "Set AI rules per camera: people in restricted zones, vehicles, loitering, or camera tampering, each with its own schedule, sensitivity and priority." },
               { icon: Bell, t: "3. Act on verified alerts", b: "Alerts arrive with a snapshot and a confidence score. Your team acknowledges, verifies or dismisses each one, and every action is logged." },
             ].map(({ icon: Icon, t, b }) => (
@@ -87,6 +108,29 @@ export default function Home() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        <div className="max-w-2xl">
+          <h2 className="text-2xl font-semibold tracking-tight text-white">Solutions by outcome</h2>
+          <p className="mt-2 text-ink-300">Start with what you need to know about your sites. Add more as you go.</p>
+        </div>
+        <div className="mt-8"><SolutionTabs /></div>
+      </section>
+
+      <section className="border-y border-white/5 bg-ink-900/50">
+        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+          <h2 className="text-2xl font-semibold tracking-tight text-white">Built for Indian multi-site businesses</h2>
+          <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {INDUSTRIES.map(({ icon: Icon, name, body }) => (
+              <li key={name} className="rounded-xl border border-ink-700 bg-ink-800/60 p-5">
+                <Icon className="size-5 text-accent-400" aria-hidden />
+                <h3 className="mt-3 font-semibold text-white">{name}</h3>
+                <p className="mt-1.5 text-sm text-ink-300">{body}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
@@ -131,10 +175,34 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-20 text-center sm:px-6 lg:px-8">
-        <h2 className="text-2xl font-semibold tracking-tight text-white">See Lensmon AI on your own cameras</h2>
-        <p className="mx-auto mt-3 max-w-xl text-ink-300">Tell us about your sites and we&apos;ll set up a guided trial.</p>
-        <Link href="/contact" className="mt-7 inline-block rounded-lg bg-accent-500 px-5 py-2.5 text-sm font-medium text-white hover:bg-accent-600">Request a demo</Link>
+      <section className="mx-auto max-w-3xl px-4 py-20 sm:px-6">
+        <h2 className="text-2xl font-semibold tracking-tight text-white">Questions we hear most</h2>
+        <div className="mt-8">
+          <Faq items={[
+            { q: "Do I need to buy new cameras or hardware?", a: "No. Lensmon AI works with the IP cameras and NVRs you already have. At each site, a small Lensmon Edge app runs on any always-on Windows or Linux PC on the same network as your recorder." },
+            { q: "Which camera brands work?", a: <>Most IP cameras and NVRs that offer RTSP or ONVIF, including Hikvision, Dahua, CP Plus, Uniview, Axis, TP-Link VIGI and Hanwha. Older analogue DVRs work if the DVR exposes RTSP. <Link href="/camera-compatibility" className="text-accent-400 hover:text-accent-300">See camera compatibility</Link>.</> },
+            { q: "Do I have to open ports on my router?", a: "No. The Edge app only makes outgoing connections, so your recorder is never exposed to the internet." },
+            { q: "Does Lensmon record my footage?", a: "Your recordings stay on your NVR. Lensmon keeps alert snapshots as evidence for the period your plan and settings allow." },
+            { q: "Do you use facial recognition?", a: "No. Lensmon detects objects and events, such as a person in a zone or a covered camera. It does not identify people." },
+            { q: "How accurate is the AI?", a: "It depends on camera position, lighting and resolution, so we do not quote a single figure. Every alert shows its confidence, and your team can mark false alarms." },
+            { q: "How much does it cost?", a: <>Plans start at ₹999/month for 4 cameras, GST extra. <Link href="/pricing" className="text-accent-400 hover:text-accent-300">See pricing</Link>.</> },
+          ]} />
+        </div>
+      </section>
+
+      <section id="demo" className="border-t border-white/5 bg-ink-900/50">
+        <div className="mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:px-8">
+          <div>
+            <h2 className="text-2xl font-semibold tracking-tight text-white">See Lensmon AI on your own cameras</h2>
+            <p className="mt-3 max-w-md text-ink-300">Tell us about your sites and cameras. We&apos;ll reply within one business day and set up a guided trial on your own CCTV.</p>
+            <ul className="mt-6 space-y-2 text-sm text-ink-200">
+              <li>✓ Works with your existing cameras and NVRs</li>
+              <li>✓ No port forwarding, no new hardware</li>
+              <li>✓ Guided set-up for every camera and NVR</li>
+            </ul>
+          </div>
+          <DemoRequestForm />
+        </div>
       </section>
     </>
   );
