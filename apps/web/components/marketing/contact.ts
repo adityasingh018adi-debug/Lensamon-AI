@@ -4,11 +4,11 @@
  */
 export const CONTACT = {
   /** WhatsApp business number in international format without "+" or spaces, e.g. "919800000000". */
-  whatsapp: null as string | null,
+  whatsapp: "917304586878" as string | null,
   /** Phone number as it should be displayed, e.g. "+91 98000 00000". */
-  phone: null as string | null,
+  phone: "+91 73045 86878" as string | null,
   /** Public contact email, e.g. "hello@lensmonai.com". */
-  email: null as string | null,
+  email: "adityasingh018adi@gmail.com" as string | null,
   /** Office address lines. */
-  address: null as string[] | null,
+  address: ["Mumbai, India"] as string[] | null,
 };
