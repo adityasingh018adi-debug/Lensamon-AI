@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight, Bell, BrainCircuit, Building2, ChartColumn, Cloud, Cctv, Lock, MonitorPlay, ScanEye, ShieldCheck, Users,
@@ -6,7 +7,7 @@ import {
 import { Faq } from "@/components/marketing/blocks";
 import { SolutionTabs } from "@/components/marketing/solutions";
 import { INDUSTRIES } from "@/components/marketing/solutions-data";
-import { DashboardPreview, HeroCameraScene } from "@/components/marketing/visuals";
+import { DashboardPreview, HeroPhotoOverlays } from "@/components/marketing/visuals";
 import { DemoRequestForm } from "@/components/marketing/DemoRequestForm";
 import type { PublicPlan } from "@/components/marketing/PricingTable";
 import { humanize, rupees } from "@/lib/format";
@@ -44,9 +45,11 @@ export default async function Home() {
     <>
       {/* 1. Hero */}
       <section className="relative overflow-hidden bg-navy-900 text-white" style={{ colorScheme: "dark" }}>
-        <div className="absolute inset-0 [background-image:radial-gradient(60%_70%_at_80%_20%,rgba(7,85,245,0.45),transparent),radial-gradient(40%_50%_at_0%_100%,rgba(7,85,245,0.25),transparent)]" aria-hidden />
-        <div className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:44px_44px]" aria-hidden />
-        <div className={`relative ${container} grid items-center gap-14 pb-24 pt-16 lg:grid-cols-2 lg:pt-24`}>
+        <Image src="/hero-kitchen.jpg" alt="" fill priority sizes="100vw" className="object-cover object-[70%_center]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-navy-900 via-navy-900/85 to-navy-900/10" aria-hidden />
+        <div className="absolute inset-0 bg-gradient-to-t from-navy-900/80 via-transparent to-navy-900/30" aria-hidden />
+        <span className="absolute bottom-14 right-4 z-10 text-[10px] text-slate-400 sm:right-6">Illustrative image, not a customer site or live feed</span>
+        <div className={`relative ${container} grid items-center gap-14 pb-28 pt-20 lg:grid-cols-2 lg:pb-32 lg:pt-28`}>
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-brand-100">
               <ScanEye className="size-3.5" aria-hidden /> AI camera monitoring for Indian businesses
@@ -68,7 +71,7 @@ export default async function Home() {
               <li>✓ Works with your existing cameras</li><li>✓ No port forwarding</li><li>✓ Camera-wise monthly plans</li>
             </ul>
           </div>
-          <HeroCameraScene />
+          <HeroPhotoOverlays />
         </div>
       </section>
 

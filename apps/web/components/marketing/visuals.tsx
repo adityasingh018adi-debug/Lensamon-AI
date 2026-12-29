@@ -5,60 +5,30 @@ import { Bell, Building2, Cctv, CheckCircle2, CircleAlert, ScanEye, WifiOff } fr
  * sample data where it is shown, so nobody takes it for a live feed or a real customer's numbers.
  */
 
-/** Hero: an illustrated camera view with detection boxes. The mask check is marked as in pilot. */
-export function HeroCameraScene() {
+/**
+ * Hero: overlays drawn over the background photo. The photo is an AI-generated stock-style image, not a customer site,
+ * so the cards here are labelled as an example and the hygiene check is marked as in pilot.
+ */
+export function HeroPhotoOverlays() {
   return (
-    <figure className="relative">
-      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-navy-800 shadow-2xl shadow-black/40">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 text-[11px] text-slate-300">
-          <span className="inline-flex items-center gap-2"><Cctv className="size-3.5 text-brand-100" aria-hidden />Loading Bay · Warehouse</span>
-          <span className="inline-flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-good" />Online</span>
-        </div>
-        <div className="relative aspect-[16/10]">
-          {/* Scene: floor, racks, door, drawn with gradients */}
-          <svg viewBox="0 0 640 400" className="absolute inset-0 size-full" aria-hidden>
-            <defs>
-              <linearGradient id="hc-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#14306a" /><stop offset="1" stopColor="#0a1d45" /></linearGradient>
-              <linearGradient id="hc-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1b3a78" /><stop offset="1" stopColor="#0b1f4a" /></linearGradient>
-            </defs>
-            <rect width="640" height="400" fill="url(#hc-sky)" />
-            <polygon points="0,250 640,230 640,400 0,400" fill="url(#hc-floor)" />
-            {[60, 150, 240].map((x) => (
-              <g key={x} opacity=".55">
-                <rect x={x} y="70" width="70" height="175" fill="none" stroke="#5f86d6" strokeWidth="2" />
-                {[110, 150, 190].map((y) => <line key={y} x1={x} y1={y} x2={x + 70} y2={y} stroke="#5f86d6" strokeWidth="2" />)}
-              </g>
-            ))}
-            <rect x="470" y="60" width="120" height="175" fill="#0e2659" stroke="#5f86d6" strokeOpacity=".6" strokeWidth="2" />
-            {/* people silhouettes */}
-            <g fill="#a9c2f2" opacity=".85">
-              <circle cx="372" cy="150" r="14" /><rect x="356" y="166" width="32" height="80" rx="12" />
-              <circle cx="520" cy="160" r="12" /><rect x="506" y="174" width="28" height="68" rx="10" />
-            </g>
-            {/* restricted zone */}
-            <polygon points="440,240 630,232 630,330 430,340" fill="#0755f5" fillOpacity=".12" stroke="#4d93ff" strokeDasharray="6 5" strokeWidth="2" />
-          </svg>
-          <div className="absolute left-[54%] top-[30%] h-[36%] w-[11%] rounded border-2 border-brand-100">
-            <span className="absolute -top-6 left-0 whitespace-nowrap rounded bg-brand-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">Person · 0.91</span>
-          </div>
-          <div className="absolute left-[77%] top-[33%] h-[30%] w-[9%] rounded border-2 border-critical">
-            <span className="absolute -bottom-6 right-0 whitespace-nowrap rounded bg-critical px-1.5 py-0.5 text-[10px] font-semibold text-white">Restricted zone</span>
-          </div>
-          <div className="lm-scan absolute inset-x-0 top-1/2 h-px bg-gradient-to-r from-transparent via-brand-100 to-transparent" />
-          <div className="absolute right-3 top-3 rounded-md bg-navy-950/80 px-2 py-1 text-[10px] text-slate-300">Mask check · <span className="text-amber-300">in pilot</span></div>
-        </div>
+    <div className="relative hidden h-[440px] lg:block" aria-hidden>
+      <div className="absolute right-[18%] top-[14%] rounded-lg border border-white/15 bg-navy-950/70 px-3 py-2 text-[11px] text-slate-200 backdrop-blur">
+        <span className="inline-flex items-center gap-2"><Cctv className="size-3.5 text-brand-100" />Central Kitchen · Cam 04<span className="ml-2 inline-flex items-center gap-1"><span className="size-1.5 rounded-full bg-good" />Online</span></span>
       </div>
-      <div className="absolute -bottom-6 -left-4 hidden w-64 rounded-xl border border-slate-200 bg-white p-3 text-navy-text shadow-xl sm:block">
+      <div className="absolute right-[6%] top-[42%] w-72 rounded-xl border border-slate-200 bg-white p-3.5 text-navy-text shadow-2xl shadow-black/30">
         <div className="flex items-start gap-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-critical"><Bell className="size-4" aria-hidden /></span>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-critical"><Bell className="size-4" /></span>
           <div className="text-xs">
-            <div className="font-semibold">Person in restricted zone</div>
-            <div className="mt-0.5 text-slate-500">Loading Bay · just now · 91% confidence</div>
+            <div className="text-sm font-semibold">Person in kitchen after hours</div>
+            <div className="mt-0.5 text-slate-500">Central Kitchen · 11:42 pm · 91% confidence</div>
+            <div className="mt-2 inline-flex rounded bg-brand-50 px-2 py-0.5 font-medium text-brand-600">Verify alert</div>
           </div>
         </div>
       </div>
-      <figcaption className="mt-3 text-right text-[11px] text-slate-400 sm:mt-4">Illustration, not a live camera feed.</figcaption>
-    </figure>
+      <div className="absolute bottom-[8%] right-[30%] rounded-lg border border-white/15 bg-navy-950/70 px-3 py-2 text-[11px] text-slate-200 backdrop-blur">
+        <span className="inline-flex items-center gap-2"><ScanEye className="size-3.5 text-brand-100" />Cap &amp; apron check · <span className="text-amber-300">in pilot</span></span>
+      </div>
+    </div>
   );
 }
 
