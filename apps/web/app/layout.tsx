@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Lensmon AI — See More. Know More. Monitor Smarter.", template: "%s · Lensmon AI" },
+  title: { default: "Lensmon AI — See. Detect. Protect.", template: "%s · Lensmon AI" },
   description: "AI camera monitoring for businesses: connect your CCTV, get intelligent alerts, and manage every site from one secure dashboard.",
   icons: { icon: "/favicon.svg" },
 };

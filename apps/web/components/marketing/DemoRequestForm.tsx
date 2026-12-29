@@ -31,7 +31,7 @@ export function DemoRequestForm({ intent }: { intent?: string }) {
 
   if (state === "sent") {
     return (
-      <div className="rounded-xl border border-good/30 bg-good/5 p-8 text-center">
+      <div className="rounded-xl border border-good/30 bg-good/10 p-8 text-center">
         <CheckCircle2 className="mx-auto size-8 text-good" aria-hidden />
         <h2 className="mt-3 font-semibold text-white">Thank you, we&apos;ve received your request.</h2>
         <p className="mt-1 text-sm text-ink-300">Our team will contact you shortly.</p>
@@ -39,7 +39,7 @@ export function DemoRequestForm({ intent }: { intent?: string }) {
     );
   }
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-xl border border-ink-700 bg-ink-800/60 p-6">
+    <form onSubmit={submit} className="space-y-4">
       {error && <Alert tone="critical">{error}</Alert>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name"><Input name="fullName" required maxLength={120} autoComplete="name" /></Field>

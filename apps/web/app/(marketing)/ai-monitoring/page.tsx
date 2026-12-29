@@ -12,7 +12,7 @@ export default function AiMonitoring() {
         Every alert shows what was detected and how confident the model was, so a person makes the final call.
       </PageHero>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <h2 className="mb-8 text-xl font-semibold text-white">Detection modules</h2>
+        <h2 className="mb-8 text-xl font-semibold text-navy-900">Detection modules</h2>
         <FeatureGrid items={[
           { icon: User, title: "Person detection", body: "Detect people in view, during the hours you choose." },
           { icon: Car, title: "Vehicle detection", body: "Cars, trucks, two-wheelers and buses at gates, yards and parking areas." },
@@ -27,14 +27,14 @@ export default function AiMonitoring() {
             { icon: ShieldAlert, t: "Confidence, not certainty", b: "AI can be wrong. We show confidence scores, let your team mark false positives, and never present a detection as proof of wrongdoing." },
             { icon: EyeOff, t: "No facial recognition", b: "Lensmon AI does not identify people or perform biometric matching." },
           ].map(({ icon: Icon, t, b }) => (
-            <div key={t} className="rounded-xl border border-ink-700 bg-ink-900/60 p-6">
-              <Icon className="size-5 text-accent-400" aria-hidden />
-              <h3 className="mt-3 font-semibold text-white">{t}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-300">{b}</p>
+            <div key={t} className="rounded-xl border border-slate-200 bg-white p-6">
+              <Icon className="size-5 text-brand-600" aria-hidden />
+              <h3 className="mt-3 font-semibold text-navy-900">{t}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">{b}</p>
             </div>
           ))}
         </div>
-        <p className="mt-10 text-xs leading-relaxed text-ink-400">
+        <p className="mt-10 text-xs leading-relaxed text-slate-500">
           Detection performance depends on camera position, lighting, resolution and scene. We publish measured results
           for our models as they are evaluated and do not quote accuracy figures we have not tested.
         </p>

@@ -23,6 +23,16 @@
   --color-accent-600: #1f66e0;
   --color-accent-700: #1a52b4;
 
+  /* Marketing site: blue, white and navy */
+  --color-brand-50: #eef5ff;
+  --color-brand-100: #dce9ff;
+  --color-brand-600: #0755f5;
+  --color-brand-700: #0546cc;
+  --color-navy-950: #050f28;
+  --color-navy-900: #071b43;
+  --color-navy-800: #0c2657;
+  --color-navy-text: #17233d;
+
   /* Chart series (validated for the dark surface #111c30) */
   --color-series-1: #338ced;
   --color-series-2: #e76624;
@@ -38,6 +48,9 @@
 html { color-scheme: dark; }
 body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-font-smoothing: antialiased; }
 
+/* Public website: light blue-and-white scheme (the signed-in app stays dark) */
+.site-light { color-scheme: light; background: #fff; color: var(--color-navy-text); }
+.site-light :focus-visible { outline-color: var(--color-brand-600); }
 /* Marketing light sections opt out of the dark scheme */
 .surface-light { color-scheme: light; background: #f6f8fb; color: #0d172a; }
 

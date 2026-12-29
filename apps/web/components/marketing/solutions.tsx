@@ -22,7 +22,7 @@ export function SolutionTabs() {
           return (
             <button key={s.id} id={`${base}-tab-${s.id}`} role="tab" aria-selected={on} aria-controls={`${base}-panel`}
               tabIndex={on ? 0 : -1} onClick={() => setActive(s.id)}
-              className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${on ? "border-accent-500 bg-accent-500/15 text-white" : "border-ink-700 text-ink-300 hover:border-ink-500 hover:text-white"}`}>
+              className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 text-slate-600 hover:border-brand-600 hover:text-brand-600"}`}>
               {s.label}
             </button>
           );
@@ -30,21 +30,21 @@ export function SolutionTabs() {
       </div>
       <div id={`${base}-panel`} role="tabpanel" aria-labelledby={`${base}-tab-${current.id}`} className="mt-8">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="max-w-2xl text-lg text-ink-100">{current.outcome}</p>
+          <p className="max-w-2xl text-lg text-navy-text">{current.outcome}</p>
           {current.status === "pilot" && <PilotBadge />}
         </div>
         <ul className="mt-8 grid gap-5 sm:grid-cols-2">
           {current.cases.map(({ icon: Icon, title, body }) => (
-            <li key={title} className="flex gap-4 rounded-xl border border-ink-700 bg-ink-800/60 p-5">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent-500/12 text-accent-400"><Icon className="size-5" aria-hidden /></span>
+            <li key={title} className="flex gap-4 rounded-xl border border-slate-200 bg-white p-5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600"><Icon className="size-5" aria-hidden /></span>
               <div>
-                <h3 className="font-semibold text-white">{title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-ink-300">{body}</p>
+                <h3 className="font-semibold text-navy-900">{title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{body}</p>
               </div>
             </li>
           ))}
         </ul>
-        <Link href={`/solutions#${current.id}`} className="mt-6 inline-block text-sm font-medium text-accent-400 hover:text-accent-300">
+        <Link href={`/solutions#${current.id}`} className="mt-6 inline-block text-sm font-medium text-brand-600 hover:text-brand-600">
           More about {current.label.toLowerCase()} →
         </Link>
       </div>

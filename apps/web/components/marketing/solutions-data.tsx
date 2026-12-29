@@ -1,6 +1,6 @@
 import {
   Activity, Bell, Building2, Car, ChartColumn, ChefHat, Clock, EyeOff, Factory, Footprints, HandPlatter, HardHat,
-  Hotel, ShieldAlert, ShoppingBag, Truck, User, WifiOff, type LucideIcon,
+  Hotel, ShieldAlert, ShoppingBag, Stethoscope, Truck, User, WifiOff, type LucideIcon,
 } from "lucide-react";
 
 export type UseCase = { icon: LucideIcon; title: string; body: string };
@@ -55,17 +55,17 @@ export const SOLUTIONS: Solution[] = [
 
 export function PilotBadge() {
   return (
-    <span className="inline-flex items-center rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning">
+    <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
       In pilot, not yet generally available
     </span>
   );
 }
 
 export const INDUSTRIES: { icon: LucideIcon; name: string; body: string }[] = [
-  { icon: ChefHat, name: "Central kitchens & food processing", body: "Camera health across production areas today; hygiene and PPE checks in pilot." },
-  { icon: HandPlatter, name: "Restaurant & QSR chains", body: "One view of every outlet, after-hours alerts and branch-wise reports." },
+  { icon: Factory, name: "Factories & manufacturing", body: "Restricted zones, after-hours presence and cameras that stay working across every shed and gate." },
+  { icon: ChefHat, name: "Restaurants & central kitchens", body: "One view of every outlet and kitchen. Hygiene and PPE checks are in pilot." },
   { icon: Truck, name: "Warehouses & logistics", body: "Loading bays, gates and yards: vehicles, intrusion and loitering." },
-  { icon: Factory, name: "Manufacturing", body: "Restricted zones, after-hours presence and cameras that stay working." },
   { icon: ShoppingBag, name: "Retail stores", body: "Cash counters, stock rooms and closing time across every store." },
-  { icon: Hotel, name: "Offices, hotels & campuses", body: "Perimeters, server rooms and multi-building camera health." },
+  { icon: Stethoscope, name: "Hospitals & clinics", body: "Pharmacy stores, records rooms and after-hours entries, with camera uptime across every wing." },
+  { icon: Hotel, name: "Offices, campuses & public spaces", body: "Perimeters, server rooms, parking and multi-building camera health." },
 ];

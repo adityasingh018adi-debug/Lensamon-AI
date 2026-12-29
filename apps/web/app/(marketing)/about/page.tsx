@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "About Us" };
 export default function About() {
   return (
     <>
-      <PageHero eyebrow="About us" title="See More. Know More. Monitor Smarter." />
+      <PageHero eyebrow="About us" title="See. Detect. Protect." />
       <Prose>
         <p>Most businesses already have CCTV, but almost nobody watches it. Footage gets reviewed after something has gone wrong,
           and cameras that stopped working weeks ago go unnoticed.</p>
