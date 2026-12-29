@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowRight, Bell, BrainCircuit, Building2, ChartColumn, Cloud, Cctv, Lock, MonitorPlay, ScanEye, ShieldCheck, Users,
+  ArrowRight, BrainCircuit, Building2, ChartColumn, Cloud, Lock, MonitorPlay, ScanEye, ShieldCheck,
 } from "lucide-react";
 import { Faq } from "@/components/marketing/blocks";
 import { SolutionTabs } from "@/components/marketing/solutions";
 import { INDUSTRIES } from "@/components/marketing/solutions-data";
-import { DashboardPreview, HeroPhotoOverlays } from "@/components/marketing/visuals";
+import { DashboardPreview } from "@/components/marketing/visuals";
+import { HeroSlides } from "@/components/marketing/HeroSlides";
 import { DemoRequestForm } from "@/components/marketing/DemoRequestForm";
 import type { PublicPlan } from "@/components/marketing/PricingTable";
 import { humanize, rupees } from "@/lib/format";
@@ -37,43 +37,32 @@ const container = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
 export default async function Home() {
   const plans = await getPlans();
-  const standard = (plans ?? []).filter((p) => !p.is_custom && p.price_monthly_paise != null);
-  const custom = (plans ?? []).find((p) => p.is_custom);
-  const teaser = [...standard.slice(0, custom ? 2 : 3), ...(custom ? [custom] : [])];
+  const teaser = plans ?? [];
 
   return (
     <>
       {/* 1. Hero */}
-      <section className="relative overflow-hidden bg-navy-900 text-white" style={{ colorScheme: "dark" }}>
-        <Image src="/hero-kitchen.jpg" alt="" fill priority sizes="100vw" className="object-cover object-[70%_center]" />
-        <div className="absolute inset-0 bg-gradient-to-r from-navy-900 via-navy-900/85 to-navy-900/10" aria-hidden />
-        <div className="absolute inset-0 bg-gradient-to-t from-navy-900/80 via-transparent to-navy-900/30" aria-hidden />
-        <span className="absolute bottom-14 right-4 z-10 text-[10px] text-slate-400 sm:right-6">Illustrative image, not a customer site or live feed</span>
-        <div className={`relative ${container} grid items-center gap-14 pb-28 pt-20 lg:grid-cols-2 lg:pb-32 lg:pt-28`}>
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-brand-100">
-              <ScanEye className="size-3.5" aria-hidden /> AI camera monitoring for Indian businesses
-            </span>
-            <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
-              See every site.<br /><span className="text-[#5b92ff]">Detect</span> what matters.<br />Protect your business.
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-300">
-              Lensmon AI connects to the CCTV you already own, watches for intrusions, after-hours activity and failing cameras,
-              and alerts your team with evidence they can verify, across every branch.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/register" className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-600/40 hover:bg-brand-700">
-                Start free trial <ArrowRight className="size-4" aria-hidden />
-              </Link>
-              <Link href="#demo" className="rounded-lg border border-white/25 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10">Book a demo</Link>
-            </div>
-            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-300">
-              <li>✓ Works with your existing cameras</li><li>✓ No port forwarding</li><li>✓ Camera-wise monthly plans</li>
-            </ul>
-          </div>
-          <HeroPhotoOverlays />
+      <HeroSlides>
+        <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-brand-100">
+          <ScanEye className="size-3.5" aria-hidden /> See • Detect • Protect
+        </span>
+        <h1 className="mt-6 text-4xl font-bold tracking-tight sm:text-5xl lg:text-[3.75rem] lg:leading-[1.05]">
+          AI that watches your CCTV, <span className="text-[#5b92ff]">so you don&apos;t have to.</span>
+        </h1>
+        <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-300">
+          Lensmon AI connects to the cameras you already own, spots intrusions, after-hours activity and failing cameras,
+          and alerts your team with evidence they can verify, across every branch.
+        </p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/register" className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-600/40 hover:bg-brand-700">
+            Start free trial <ArrowRight className="size-4" aria-hidden />
+          </Link>
+          <Link href="#demo" className="rounded-lg border border-white/25 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10">Book a demo</Link>
         </div>
-      </section>
+        <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-300">
+          <li>✓ Works with your existing cameras</li><li>✓ No port forwarding</li><li>✓ Camera-wise monthly plans</li>
+        </ul>
+      </HeroSlides>
 
       {/* 2. Feature strip */}
       <section className="relative z-10 -mt-10">
@@ -111,20 +100,6 @@ export default async function Home() {
           <p className="mt-4 text-slate-600">Live monitoring, AI alerts, camera health, incident history and reports, for your team and your branches, with the right access for each person.</p>
         </div>
         <div className="mt-14"><DashboardPreview /></div>
-        <ul className="mx-auto mt-16 grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { icon: Cctv, t: "Multi-branch cameras", b: "Organise cameras by site and import whole NVRs in one step." },
-            { icon: Bell, t: "Real-time alerts", b: "Snapshot, confidence and a clear reason, by app and email." },
-            { icon: ChartColumn, t: "Incident history & reports", b: "Daily to monthly reports, exportable to PDF, Excel and CSV." },
-            { icon: Users, t: "Roles & permissions", b: "Company admins, branch managers and viewers, each with their own login." },
-          ].map(({ icon: Icon, t, b }) => (
-            <li key={t}>
-              <Icon className="size-6 text-brand-600" aria-hidden />
-              <h3 className="mt-3 font-semibold text-navy-900">{t}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{b}</p>
-            </li>
-          ))}
-        </ul>
       </section>
 
       {/* How it works */}
@@ -187,11 +162,11 @@ export default async function Home() {
           <p className="mt-3 text-slate-600">Monthly plans by number of cameras. Every plan includes live monitoring, AI alerts and camera health. GST extra.</p>
         </div>
         {teaser.length > 0 ? (
-          <ul className={`mx-auto mt-12 grid max-w-5xl gap-6 ${teaser.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-            {teaser.map((p, i) => {
-              const hl = i === 1 && !p.is_custom;
+          <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {teaser.map((p) => {
+              const hl = p.code === "professional";
               return (
-                <li key={p.code} className={`flex flex-col rounded-2xl border p-7 ${hl ? "border-brand-600 bg-navy-900 text-white shadow-xl shadow-brand-600/20" : "border-slate-200 bg-white shadow-sm"}`}>
+                <li key={p.code} className={`flex flex-col rounded-2xl border p-6 ${hl ? "border-brand-600 bg-navy-900 text-white shadow-xl shadow-brand-600/20" : "border-slate-200 bg-white shadow-sm"}`}>
                   <div className="flex items-center justify-between">
                     <h3 className={`text-lg font-semibold ${hl ? "text-white" : "text-navy-900"}`}>{p.name}</h3>
                     {hl && <span className="rounded-full bg-brand-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">Popular</span>}
@@ -200,14 +175,15 @@ export default async function Home() {
                   <div className="mt-6">
                     {p.is_custom || p.price_monthly_paise == null
                       ? <span className="text-3xl font-bold">Custom</span>
-                      : <><span className="text-4xl font-bold tabular-nums">{rupees(p.price_monthly_paise)}</span><span className={hl ? "text-slate-300" : "text-slate-500"}>/month</span></>}
+                      : <><span className="text-3xl font-bold tabular-nums">{rupees(p.price_monthly_paise)}</span><span className={hl ? "text-slate-300" : "text-slate-500"}>/month</span></>}
                   </div>
                   <ul className={`mt-6 flex-1 space-y-2 text-sm ${hl ? "text-slate-200" : "text-slate-600"}`}>
                     {p.features.slice(0, 5).map((f) => <li key={f} className="flex gap-2"><span className={hl ? "text-[#5b92ff]" : "text-brand-600"}>✓</span>{humanize(f)}</li>)}
+                    {p.features.length > 5 && <li className={hl ? "text-slate-400" : "text-slate-500"}>+ {p.features.length - 5} more</li>}
                   </ul>
                   <Link href={p.is_custom ? "/contact" : `/register?plan=${p.code}`}
                     className={`mt-7 rounded-lg px-4 py-2.5 text-center text-sm font-semibold ${hl ? "bg-brand-600 text-white hover:bg-brand-700" : p.is_custom ? "border border-slate-300 text-navy-900 hover:border-brand-600 hover:text-brand-600" : "bg-brand-50 text-brand-600 hover:bg-brand-100"}`}>
-                    {p.is_custom ? "Contact sales" : p.trial_days ? `Start ${p.trial_days}-day free trial` : "Get started"}
+                    {p.is_custom ? "Contact sales" : p.trial_days ? `Start ${p.trial_days}-day trial` : "Get started"}
                   </Link>
                 </li>
               );

@@ -1,36 +1,9 @@
-import { Bell, Building2, Cctv, CheckCircle2, CircleAlert, ScanEye, WifiOff } from "lucide-react";
+import { Bell, Building2, CheckCircle2, CircleAlert, ScanEye, WifiOff } from "lucide-react";
 
 /**
  * Illustrations for the public site. They are drawn, not captured: each one is labelled as an illustration or as
  * sample data where it is shown, so nobody takes it for a live feed or a real customer's numbers.
  */
-
-/**
- * Hero: overlays drawn over the background photo. The photo is an AI-generated stock-style image, not a customer site,
- * so the cards here are labelled as an example and the hygiene check is marked as in pilot.
- */
-export function HeroPhotoOverlays() {
-  return (
-    <div className="relative hidden h-[440px] lg:block" aria-hidden>
-      <div className="absolute right-[18%] top-[14%] rounded-lg border border-white/15 bg-navy-950/70 px-3 py-2 text-[11px] text-slate-200 backdrop-blur">
-        <span className="inline-flex items-center gap-2"><Cctv className="size-3.5 text-brand-100" />Central Kitchen · Cam 04<span className="ml-2 inline-flex items-center gap-1"><span className="size-1.5 rounded-full bg-good" />Online</span></span>
-      </div>
-      <div className="absolute right-[6%] top-[42%] w-72 rounded-xl border border-slate-200 bg-white p-3.5 text-navy-text shadow-2xl shadow-black/30">
-        <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-red-50 text-critical"><Bell className="size-4" /></span>
-          <div className="text-xs">
-            <div className="text-sm font-semibold">Person in kitchen after hours</div>
-            <div className="mt-0.5 text-slate-500">Central Kitchen · 11:42 pm · 91% confidence</div>
-            <div className="mt-2 inline-flex rounded bg-brand-50 px-2 py-0.5 font-medium text-brand-600">Verify alert</div>
-          </div>
-        </div>
-      </div>
-      <div className="absolute bottom-[8%] right-[30%] rounded-lg border border-white/15 bg-navy-950/70 px-3 py-2 text-[11px] text-slate-200 backdrop-blur">
-        <span className="inline-flex items-center gap-2"><ScanEye className="size-3.5 text-brand-100" />Cap &amp; apron check · <span className="text-amber-300">in pilot</span></span>
-      </div>
-    </div>
-  );
-}
 
 /** Product preview in a laptop frame, filled with sample data and labelled so. */
 export function DashboardPreview() {
