@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, CreditCard, FileText } from "lucide-react";
+import { CreditCard, FileText } from "lucide-react";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { date, humanize, money, rupees } from "@/lib/format";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Select, Spinner, SubscriptionBadge, Table, Td, Th, cx } from "@/components/ui";
+import { PlanFeature } from "@/components/PlanFeature";
 
 type Cycle = "monthly" | "quarterly" | "yearly";
 type Plan = { id: string; code: string; name: string; description: string | null; camera_limit: number | null; price_monthly_paise: number | null;
@@ -169,7 +170,7 @@ export default function SubscriptionPage() {
               )}
               {c.features.length > 0 && <>
                 <h3 className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-400">Included</h3>
-                <ul className="mt-2 grid gap-1.5 text-sm text-ink-200 sm:grid-cols-2">{c.features.map((f) => <li key={f} className="flex gap-2"><Check className="mt-0.5 size-4 text-accent-400" />{humanize(f)}</li>)}</ul>
+                <ul className="mt-2 grid gap-1.5 text-sm text-ink-200 sm:grid-cols-2">{c.features.map((f) => <PlanFeature key={f} feature={f} iconClass="text-accent-400" />)}</ul>
               </>}
             </div>
           ) : <EmptyState title="No subscription yet">Choose a plan below.</EmptyState>}

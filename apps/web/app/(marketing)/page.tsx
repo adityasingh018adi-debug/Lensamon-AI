@@ -5,12 +5,13 @@ import {
 } from "lucide-react";
 import { Faq } from "@/components/marketing/blocks";
 import { SolutionTabs } from "@/components/marketing/solutions";
+import { PlanFeature } from "@/components/PlanFeature";
 import { INDUSTRIES } from "@/components/marketing/solutions-data";
 import { DashboardPreview } from "@/components/marketing/visuals";
 import { HeroSlides } from "@/components/marketing/HeroSlides";
 import { DemoRequestForm } from "@/components/marketing/DemoRequestForm";
 import type { PublicPlan } from "@/components/marketing/PricingTable";
-import { humanize, rupees } from "@/lib/format";
+import { rupees } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: { absolute: "Lensmon AI | See. Detect. Protect. AI camera monitoring on your existing CCTV" },
@@ -178,7 +179,7 @@ export default async function Home() {
                       : <><span className="text-3xl font-bold tabular-nums">{rupees(p.price_monthly_paise)}</span><span className={hl ? "text-slate-300" : "text-slate-500"}>/month</span></>}
                   </div>
                   <ul className={`mt-6 flex-1 space-y-2 text-sm ${hl ? "text-slate-200" : "text-slate-600"}`}>
-                    {p.features.slice(0, 5).map((f) => <li key={f} className="flex gap-2"><span className={hl ? "text-[#5b92ff]" : "text-brand-600"}>✓</span>{humanize(f)}</li>)}
+                    {p.features.slice(0, 5).map((f) => <PlanFeature key={f} feature={f} iconClass={hl ? "text-[#5b92ff]" : "text-brand-600"} />)}
                     {p.features.length > 5 && <li className={hl ? "text-slate-400" : "text-slate-500"}>+ {p.features.length - 5} more</li>}
                   </ul>
                   <Link href={p.is_custom ? "/contact" : `/register?plan=${p.code}`}

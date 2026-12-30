@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Check } from "lucide-react";
-import { humanize, rupees } from "@/lib/format";
+import { PlanFeature } from "@/components/PlanFeature";
+import { rupees } from "@/lib/format";
 
 export type PublicPlan = {
   code: string; name: string; description: string | null; camera_limit: number | null;
@@ -46,7 +46,7 @@ export function PricingTable({ plans }: { plans: PublicPlan[] }) {
                 <div className="mt-1 text-sm text-slate-700">{p.camera_limit ? `Up to ${p.camera_limit} cameras` : "Custom camera limit"}</div>
               </div>
               <ul className="mt-5 flex-1 space-y-2 text-sm text-slate-700">
-                {p.features.map((f) => <li key={f} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden />{humanize(f)}</li>)}
+                {p.features.map((f) => <PlanFeature key={f} feature={f} iconClass="text-brand-600" />)}
               </ul>
               <Link href={p.is_custom ? "/contact" : `/register?plan=${p.code}`}
                 className={`mt-6 rounded-lg px-4 py-2 text-center text-sm font-medium ${hl ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-slate-200 text-navy-text hover:border-brand-600"}`}>
