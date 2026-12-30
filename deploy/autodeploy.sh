@@ -28,7 +28,8 @@ if [ "$MODE" = --install ]; then
 fi
 
 exec 9>"$LOCK"
-if ! flock -n 9; then [ -z "$MODE" ] || say "another deploy is still running; try again in a few minutes"; exit 0; fi
+if [ -z "$MODE" ]; then flock -n 9 || exit 0
+else flock -w 600 9 || { say "another deploy is still running; try again in a few minutes"; exit 1; }; fi
 
 cd "$REPO"
 git fetch -q origin "$BRANCH"
