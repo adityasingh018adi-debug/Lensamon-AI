@@ -53,7 +53,9 @@ if [ "$MODE" = --all ]; then
   dc --profile tools run --rm migrate
   dc up -d
 else
-  dc up -d --build web
+  dc build web
 fi
+# Counts as deployed only once the website passes its health check.
+dc up -d --wait --wait-timeout 180 web
 echo "$new" > "$MARK"
 say "deployed ${new:0:7}"
