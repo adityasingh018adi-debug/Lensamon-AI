@@ -37,6 +37,8 @@ const COMPANY_PARTS: Part[] = [
   { file: "edge_devices.json", sql: "SELECT * FROM edge_devices WHERE tenant_id = $1" },
   { file: "ai_rules.json", sql: "SELECT * FROM ai_rules WHERE tenant_id = $1" },
   { file: "detection_zones.json", sql: "SELECT * FROM detection_zones WHERE tenant_id = $1" },
+  { file: "area_reference_photos.json", sql: "SELECT zone_id, taken_by, taken_at FROM zone_references WHERE tenant_id = $1",
+    note: "The approved area photos are not included in the export; they can be seen on each camera's AI page." },
   { file: "alerts.json", sql: "SELECT * FROM alerts WHERE tenant_id = $1 ORDER BY first_seen_at DESC" },
   { file: "alert_actions.json", sql: "SELECT * FROM alert_actions WHERE tenant_id = $1 ORDER BY created_at DESC" },
   { file: "ai_events.json", sql: "SELECT * FROM ai_events WHERE tenant_id = $1 ORDER BY frame_ts DESC",

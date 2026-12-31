@@ -216,14 +216,16 @@ cameras granted to them, and the checklist and temperatures of those cameras' br
 | POST | `/cameras/:id/rules` | See "Rule body" below. At most 20 rules per camera. A type outside the plan returns 403 `rule_type_not_in_plan`; email without the plan feature returns 403 `email_not_in_plan` |
 | PATCH | `/rules/:id` | Partial update, merged and validated as a whole |
 | DELETE | `/rules/:id` | Soft delete; its alerts are kept |
+| GET | `/ai/live?cameras=id,id` | `cameras.view`, at most 16, only cameras the user can see. Newest AI boxes, zones and their state per camera (`state`: on, off, no_rules, starting, problem). Results older than 10 s are never returned. Nothing is stored |
+| POST / GET | `/zones/:id/reference` | The approved photo for an area check. POST takes one from the camera now; 409 `person_in_area` when somebody is there, 502 `no_video` |
 | GET | `/ai/modules` | PPE / hand-hygiene readiness: module status and whether the plan includes it, placement roles, and each camera's site-survey role, measured video and suitability per module (`suitable`, `check`, `unsuitable`, `unknown`). Nothing is detected |
 | PUT / DELETE | `/cameras/:id/placement` | `{role: entry\|sink\|work_table\|overview, notes?}`: what the camera looks at (site survey). Audited |
 
 **Rule body.**
-`{name, detectionType: person|vehicle|intrusion|loitering|tamper|obstruction|ppe|hand_hygiene, zoneId?, objectClasses?: [car|motorcycle|bus|truck], confidenceThreshold: 0.2–0.95, minDurationSec: 0–3600, cooldownSec: 10–86400, priority: critical|high|medium|low, notifyChannels: [in_app, email?], schedule?: {tz, windows:[{days:[1–7, Monday = 1], start:"HH:MM", end:"HH:MM"}]} | null, params?: {dwellSec?, ppeItems?: [mask|hairnet|gloves|uniform], minWashSec?: 10–120, windowMin?: 5–240, targetRatePct?: 50–100, entryZoneId?}, isEnabled}`
+`{name, detectionType: person|vehicle|intrusion|loitering|tamper|obstruction|area_check|ppe|hand_hygiene, zoneId?, objectClasses?: [car|motorcycle|bus|truck], confidenceThreshold: 0.2–0.95, minDurationSec: 0–3600, cooldownSec: 10–86400, priority: critical|high|medium|low, notifyChannels: [in_app, email?], schedule?: {tz, windows:[{days:[1–7, Monday = 1], start:"HH:MM", end:"HH:MM"}]} | null, params?: {dwellSec?, ppeItems?: [mask|hairnet|gloves|uniform], minWashSec?: 10–120, windowMin?: 5–240, targetRatePct?: 50–100, entryZoneId?, mode?: items|clean, minChangedPct?: 3–80}, isEnabled}`
 
 Rules for these fields:
-- Intrusion needs a zone.
+- Intrusion and area checks need a zone. An area check also needs its approved photo before it can alert.
 - Tamper and obstruction cannot have one.
 - Vehicle types apply only to vehicle rules.
 - `ppe` and `hand_hygiene` return 409 `module_not_released` until a Super Admin releases the module. PPE needs at least one item; hand hygiene needs a sink zone, and its entry zone must be a different zone on the same camera.

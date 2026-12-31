@@ -79,7 +79,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
               <dt className="text-ink-400">First seen</dt><dd className="text-ink-100">{dateTime(a.first_seen_at)}</dd>
               <dt className="text-ink-400">Last seen</dt><dd className="text-ink-100">{dateTime(a.last_seen_at)}</dd>
               <dt className="text-ink-400">Detections</dt><dd className="text-ink-100">{a.event_count}</dd>
-              {a.max_confidence !== null && <><dt className="text-ink-400">Top confidence</dt><dd className="text-ink-100">{Math.round(a.max_confidence * 100)}%</dd></>}
+              {a.max_confidence !== null && <><dt className="text-ink-400">{a.detection_type === "area_check" ? "Looks different" : "Top confidence"}</dt><dd className="text-ink-100">{Math.round(a.max_confidence * 100)}%</dd></>}
               {a.acknowledged_at && <><dt className="text-ink-400">Acknowledged</dt><dd className="text-ink-100">{a.acknowledged_by_name ?? "—"}, {dateTime(a.acknowledged_at)}</dd></>}
               {a.resolved_at && <><dt className="text-ink-400">Closed</dt><dd className="text-ink-100">{a.resolved_by_name ?? "—"}, {dateTime(a.resolved_at)}</dd></>}
               {a.resolution_note && <><dt className="text-ink-400">Note</dt><dd className="text-ink-100">{a.resolution_note}</dd></>}

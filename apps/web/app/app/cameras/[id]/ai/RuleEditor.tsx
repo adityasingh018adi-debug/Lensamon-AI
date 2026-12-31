@@ -12,20 +12,20 @@ export type Rule = {
   confidence_threshold: number; schedule: Schedule; min_duration_sec: number; cooldown_sec: number; priority: string;
   notify_channels: string[]; params: RuleParams; is_enabled: boolean;
 };
-type RuleParams = { dwellSec?: number; minHits?: number; ppeItems?: string[]; minWashSec?: number; windowMin?: number; targetRatePct?: number; entryZoneId?: string };
+type RuleParams = { dwellSec?: number; minHits?: number; ppeItems?: string[]; minWashSec?: number; windowMin?: number; targetRatePct?: number; entryZoneId?: string; mode?: "items" | "clean"; minChangedPct?: number };
 export type RuleType = { type: string; label: string; allowed: boolean; module?: boolean; released?: boolean;
   defaults: Partial<{ minDurationSec: number; cooldownSec: number; priority: string; params: RuleParams }> };
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const VEHICLES = [["car", "Cars"], ["motorcycle", "Motorcycles"], ["bus", "Buses"], ["truck", "Trucks"]] as const;
 const NO_ZONE = new Set(["tamper", "obstruction"]);
-const ZONE_REQUIRED = new Set(["intrusion", "hand_hygiene"]);
+const ZONE_REQUIRED = new Set(["intrusion", "hand_hygiene", "area_check"]);
 const PPE = [["mask", "Face mask"], ["hairnet", "Hairnet or cap"], ["gloves", "Gloves"], ["uniform", "Uniform"]] as const;
 
 type Form = {
   name: string; type: string; zoneId: string; classes: string[]; confidence: number; minDuration: number; dwell: number;
   cooldown: number; priority: string; email: boolean; scheduled: boolean; windows: { days: number[]; start: string; end: string }[]; enabled: boolean;
-  ppeItems: string[]; minWash: number; windowMin: number; targetRate: number; entryZoneId: string;
+  ppeItems: string[]; minWash: number; windowMin: number; targetRate: number; entryZoneId: string; mode: "items" | "clean"; minChanged: number;
 };
 
 export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
@@ -35,7 +35,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
   const fromType = (type: string): Partial<Form> => {
     const d = setup.ruleTypes.find((t) => t.type === type)?.defaults ?? {};
     return { minDuration: d.minDurationSec ?? 0, cooldown: d.cooldownSec ?? 300, priority: d.priority ?? "medium", dwell: d.params?.dwellSec ?? 60,
-      ppeItems: d.params?.ppeItems ?? [], minWash: d.params?.minWashSec ?? 20, windowMin: d.params?.windowMin ?? 30, targetRate: d.params?.targetRatePct ?? 90 };
+      ppeItems: d.params?.ppeItems ?? [], minWash: d.params?.minWashSec ?? 20, windowMin: d.params?.windowMin ?? 30, targetRate: d.params?.targetRatePct ?? 90, mode: d.params?.mode ?? "items", minChanged: d.params?.minChangedPct ?? 10 };
   };
   const [f, setF] = useState<Form>(() => rule ? {
     name: rule.name, type: rule.detection_type, zoneId: rule.zone_id ?? "", classes: rule.object_classes, confidence: rule.confidence_threshold,
@@ -43,10 +43,11 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
     email: rule.notify_channels.includes("email"), scheduled: !!rule.schedule, windows: rule.schedule?.windows ?? [{ days: [1, 2, 3, 4, 5, 6, 7], start: "22:00", end: "06:00" }],
     enabled: rule.is_enabled, ppeItems: rule.params.ppeItems ?? [], minWash: rule.params.minWashSec ?? 20, windowMin: rule.params.windowMin ?? 30,
     targetRate: rule.params.targetRatePct ?? 90, entryZoneId: rule.params.entryZoneId ?? "",
+    mode: rule.params.mode ?? "items", minChanged: rule.params.minChangedPct ?? 10,
   } : {
     name: "", type: firstType, zoneId: "", classes: [], confidence: 0.5, minDuration: 0, dwell: 60, cooldown: 300, priority: "medium", email: false,
     scheduled: false, windows: [{ days: [1, 2, 3, 4, 5, 6, 7], start: "22:00", end: "06:00" }], enabled: true,
-    ppeItems: [], minWash: 20, windowMin: 30, targetRate: 90, entryZoneId: "", ...fromType(firstType),
+    ppeItems: [], minWash: 20, windowMin: 30, targetRate: 90, entryZoneId: "", mode: "items", minChanged: 10, ...fromType(firstType),
   });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,6 +67,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
       notifyChannels: f.email ? ["in_app", "email"] : ["in_app"],
       schedule: f.scheduled ? { tz: "Asia/Kolkata", windows: f.windows } : null,
       params: f.type === "loitering" ? { dwellSec: f.dwell }
+        : f.type === "area_check" ? { mode: f.mode, minChangedPct: f.minChanged }
         : f.type === "ppe" ? { ppeItems: f.ppeItems }
         : f.type === "hand_hygiene" ? { minWashSec: f.minWash, windowMin: f.windowMin, targetRatePct: f.targetRate, ...(f.entryZoneId ? { entryZoneId: f.entryZoneId } : {}) }
         : {},
@@ -93,14 +95,29 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
         </div>
 
         {!NO_ZONE.has(f.type) && (
-          <Field label={f.type === "intrusion" ? "Restricted zone (required)" : f.type === "hand_hygiene" ? "Sink zone (required)" : "Zone"}
+          <Field label={f.type === "intrusion" ? "Restricted zone (required)" : f.type === "area_check" ? "Area to check (required)" : f.type === "hand_hygiene" ? "Sink zone (required)" : "Zone"}
             hint={!includeZones.length ? "Draw a zone on the camera picture first." : f.type === "hand_hygiene" ? "Draw it around the basin and tap, where hands are washed."
+              : f.type === "area_check" ? "Then take its photo in the Zones list while it is clear and clean."
               : "Only people or vehicles whose feet/base are inside the zone count."}>
             <Select value={f.zoneId} onChange={(e) => set({ zoneId: e.target.value })} required={ZONE_REQUIRED.has(f.type)}>
               <option value="">{ZONE_REQUIRED.has(f.type) ? "Choose a zone…" : "Whole picture"}</option>
               {includeZones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
             </Select>
           </Field>
+        )}
+
+        {f.type === "area_check" && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="What it is for">
+              <Select value={f.mode} onChange={(e) => set({ mode: e.target.value as Form["mode"] })}>
+                <option value="items">Keep clear: nothing may be left here</option>
+                <option value="clean">Cleanliness: should look like the clean photo</option>
+              </Select>
+            </Field>
+            <Field label="Alert when this much looks different (%)" hint="Lower finds smaller things but gives more false alarms.">
+              <Input type="number" min={3} max={80} required value={f.minChanged} onChange={(e) => set({ minChanged: Number(e.target.value) })} />
+            </Field>
+          </div>
         )}
 
         {f.type === "ppe" && (
@@ -164,7 +181,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
           </Field>
         </div>
 
-        {!NO_ZONE.has(f.type) && (
+        {!NO_ZONE.has(f.type) && f.type !== "area_check" && (
           <Field label={`Minimum confidence: ${Math.round(f.confidence * 100)}%`} hint="Higher means fewer false alarms but more missed detections.">
             <input type="range" min={0.2} max={0.95} step={0.05} value={f.confidence} onChange={(e) => set({ confidence: Number(e.target.value) })} className="w-full accent-[#3b9eff]" />
           </Field>

@@ -24,7 +24,7 @@ const PURGE_TABLES = [
   "hygiene_temperature_logs", "hygiene_temperature_points", "hygiene_checklist_entries", "hygiene_checklist_items",
   "hygiene_photos", "hygiene_photo_schedules", "hygiene_settings", "hygiene_events", "camera_placements",
   "ai_events", "alert_actions", "notifications", "media_objects", "recordings_metadata", "alerts",
-  "detection_zones", "ai_rules", "notification_rules", "camera_daily_stats", "camera_health", "camera_streams",
+  "zone_references", "ai_rules", "detection_zones", "notification_rules", "camera_daily_stats", "camera_health", "camera_streams",
   "camera_credentials", "user_camera_grants", "user_camera_favourites", "cameras", "edge_devices", "branches",
   "support_ticket_messages", "support_tickets", "usage_records",
   "user_sessions", "password_reset_tokens", "mfa_recovery_codes",

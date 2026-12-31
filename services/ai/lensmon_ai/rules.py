@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from .area import AreaResult
 from .geometry import point_in_polygon
 from .labels import DEFAULT_CLASSES
 from .schedule import is_active
@@ -19,7 +20,8 @@ from .tracker import Track
 OBJECT_TYPES = {"person", "vehicle", "object", "intrusion", "loitering"}
 TAMPER_TYPES = {"tamper": {"covered", "defocused", "moved"}, "obstruction": {"obstructed"}}
 # Rule types this service can evaluate. Others (e.g. add-on modules whose models are not installed) are skipped.
-SUPPORTED_TYPES = OBJECT_TYPES | set(TAMPER_TYPES)
+AREA_TYPE = "area_check"
+SUPPORTED_TYPES = OBJECT_TYPES | set(TAMPER_TYPES) | {AREA_TYPE}
 NOUN = {"person": ("person", "people"), "car": ("car", "cars"), "truck": ("truck", "trucks"), "bus": ("bus", "buses"),
         "motorcycle": ("motorcycle", "motorcycles"), "bicycle": ("bicycle", "bicycles")}
 
@@ -40,6 +42,9 @@ class Rule:
     dwell: float = 60.0
     min_box_area: float = 0.0005
     min_hits: int = 2
+    mode: str = "items"           # area_check: "items" (keep clear) or "clean"
+    min_changed: float = 0.1      # area_check: share of the area that must look different
+    reference: str | None = None  # area_check: version of the approved photo, None when not taken yet
 
     @staticmethod
     def from_dict(d: dict) -> "Rule":
@@ -56,6 +61,8 @@ class Rule:
             zone=[(float(x), float(y)) for x, y in zone["polygon"]] if zone else None,
             dwell=float(p.get("dwellSec", 60)), min_box_area=float(p.get("minBoxArea", 0.0005)),
             min_hits=int(p.get("minHits", 2)),
+            mode=str(p.get("mode", "items")), min_changed=float(p.get("minChangedPct", 10)) / 100,
+            reference=d.get("reference"),
         )
 
 
@@ -90,6 +97,7 @@ class CameraRules:
         self.exclude = exclude_zones or []
         self.gap = max(2.0, 2.5 / max(sample_fps, 0.1))
         self.state: dict[str, _State] = {r.id: _State() for r in rules}
+        self.holding: set[str] = set()  # rules whose condition held in the newest frame (live view)
 
     @property
     def needs_detector(self) -> bool:
@@ -119,8 +127,10 @@ class CameraRules:
             out.append(t)
         return out
 
-    def process(self, ts: float, now: datetime, tracks: list[Track], tamper: TamperResult | None) -> list[Trigger]:
+    def process(self, ts: float, now: datetime, tracks: list[Track], tamper: TamperResult | None,
+                areas: dict[str, AreaResult] | None = None) -> list[Trigger]:
         fired: list[Trigger] = []
+        holding: set[str] = set()
         for r in self.rules:
             st = self.state[r.id]
             if not is_active(r.schedule, now):
@@ -150,6 +160,12 @@ class CameraRules:
                     else:
                         msg = f"{_plural(label, len(m))} detected{where}"
                     trig = Trigger(r, label, best.det.confidence, best.det.box, [t.det.box for t in m], best.id, msg, len(m))
+            elif r.type == AREA_TYPE:
+                a = (areas or {}).get(r.id)
+                if a and a.state == "changed" and a.changed >= r.min_changed:
+                    what = "does not look like the clean photo" if r.mode == "clean" else "is not clear: something looks different from the approved photo"
+                    trig = Trigger(r, "area_changed", max(0.01, min(1.0, a.changed)), a.boxes[0], list(a.boxes), None,
+                                   f"{r.zone_name or 'The area'} {what} (about {round(a.changed * 100)}% of it). Please check.")
             else:
                 if tamper and tamper.condition in TAMPER_TYPES[r.type]:
                     trig = Trigger(r, tamper.condition, max(0.01, min(1.0, tamper.score)), None, [], None,
@@ -162,7 +178,9 @@ class CameraRules:
             if st.since is None or (st.last_true is not None and ts - st.last_true > self.gap):
                 st.since = ts
             st.last_true = ts
+            holding.add(r.id)
             if ts - st.since >= r.min_duration and (st.last_fired is None or ts - st.last_fired >= r.cooldown):
                 st.last_fired = ts
                 fired.append(trig)
+        self.holding = holding
         return fired

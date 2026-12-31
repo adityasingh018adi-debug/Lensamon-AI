@@ -42,11 +42,16 @@ export const ruleSchema = z.object({
     windowMin: z.number().int().min(5).max(240).optional(),
     targetRatePct: z.number().int().min(50).max(100).optional(),
     entryZoneId: z.string().uuid().optional(),
+    // Area check: "items" = keep the area clear, "clean" = should look like the clean photo.
+    mode: z.enum(["items", "clean"]).optional(),
+    minChangedPct: z.number().int().min(3).max(80).optional(),
   }).default({}),
   isEnabled: z.boolean().default(true),
 }).superRefine((r, ctx) => {
   if (r.detectionType === "intrusion" && !r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Intrusion rules need a zone: draw the restricted area first" });
   if (["tamper", "obstruction"].includes(r.detectionType) && r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Tamper rules watch the whole picture and cannot use a zone" });
+  if (r.detectionType === "area_check" && !r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Draw the area to check first" });
+  if (r.detectionType !== "area_check" && (r.params.mode || r.params.minChangedPct !== undefined)) ctx.addIssue({ code: "custom", path: ["params"], message: "Area settings apply only to area checks" });
   if (r.detectionType === "ppe" && !r.params.ppeItems?.length) ctx.addIssue({ code: "custom", path: ["params", "ppeItems"], message: "Choose at least one required item" });
   if (r.detectionType !== "ppe" && r.params.ppeItems) ctx.addIssue({ code: "custom", path: ["params", "ppeItems"], message: "Required items apply only to PPE rules" });
   if (r.detectionType === "hand_hygiene" && !r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Hand-hygiene rules need a zone around the sink" });
@@ -65,6 +70,7 @@ export const RULE_DEFAULTS: Record<string, Partial<RuleInput>> = {
   loitering: { cooldownSec: 600, priority: "medium", params: { dwellSec: 60 } },
   tamper: { minDurationSec: 10, cooldownSec: 1800, priority: "high" },
   obstruction: { minDurationSec: 15, cooldownSec: 1800, priority: "medium" },
+  area_check: { minDurationSec: 120, cooldownSec: 1800, priority: "medium", params: { mode: "items", minChangedPct: 10 } },
   ppe: { minDurationSec: 3, cooldownSec: 600, priority: "medium", params: { ppeItems: ["mask", "hairnet"] } },
   hand_hygiene: { cooldownSec: 900, priority: "medium", params: { minWashSec: 20, windowMin: 30, targetRatePct: 90 } },
 };
@@ -72,5 +78,6 @@ export const RULE_DEFAULTS: Record<string, Partial<RuleInput>> = {
 export const TYPE_LABEL: Record<string, string> = {
   person: "Person detected", vehicle: "Vehicle detected", intrusion: "Intrusion", loitering: "Loitering",
   tamper: "Camera tampering", obstruction: "Camera view blocked",
+  area_check: "Area not clear or clean",
   ppe: "PPE missing", hand_hygiene: "Hand hygiene",
 };

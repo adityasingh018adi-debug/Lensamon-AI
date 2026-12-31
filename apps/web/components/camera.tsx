@@ -38,9 +38,12 @@ const waitForIce = (pc: RTCPeerConnection, ms: number) => new Promise<void>((res
  * and reconnects with backoff when the camera or network drops. Grid tiles use the sub-stream;
  * full screen uses the main stream.
  */
-export function LivePlayer({ cameraId, stream = "sub", className, muted = true, onState }: {
+export function LivePlayer({ cameraId, stream = "sub", className, muted = true, onState, overlay }: {
   cameraId: string; stream?: "main" | "sub"; className?: string; muted?: boolean; onState?: (s: PlayerState["kind"]) => void;
+  /** Drawn over the video while it plays; gets the video's own size. */
+  overlay?: (size: { w: number; h: number }) => React.ReactNode;
 }) {
+  const [size, setSize] = useState({ w: 0, h: 0 });
   const videoRef = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<PlayerState>({ kind: "connecting" });
   const [actual, setActual] = useState<"main" | "sub" | null>(null);
@@ -128,7 +131,9 @@ export function LivePlayer({ cameraId, stream = "sub", className, muted = true, 
 
   return (
     <div className={cx("relative overflow-hidden bg-black", className)}>
-      <video ref={videoRef} muted={muted} playsInline autoPlay className="size-full object-contain" aria-label="Live camera video" />
+      <video ref={videoRef} onResize={(e) => setSize({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })}
+        onLoadedMetadata={(e) => setSize({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })} muted={muted} playsInline autoPlay className="size-full object-contain" aria-label="Live camera video" />
+      {state.kind === "playing" && size.w > 0 && overlay?.(size)}
       {state.kind !== "playing" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink-950/80 p-3 text-center text-xs text-ink-200">
           {state.kind === "connecting" && <><Loader2 className="size-5 animate-spin text-accent-400" aria-hidden /> Connecting…</>}

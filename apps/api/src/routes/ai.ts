@@ -54,6 +54,92 @@ export default async function aiRoutes(app: FastifyInstance) {
     return cam;
   }
 
+  /** One picture from the same stream the AI service reads. The address holds the gateway login, so it is never logged or returned. */
+  async function livePhoto(req: FastifyRequest, id: string, hasSub: boolean): Promise<Buffer | null> {
+    const url = `${config.MEDIA_RTSP_READ_URL.replace("://", `://${encodeURIComponent(config.MEDIAMTX_API_USER)}:${encodeURIComponent(config.MEDIAMTX_API_PASSWORD ?? "")}@`).replace(/\/$/, "")}/${streamPath(id, hasSub ? "sub" : "main")}`;
+    return app.deps.grab(url, 20_000).catch((e) => { req.log.warn({ camera: id, err: (e as Error).message }, "no picture from camera"); return null; });
+  }
+
+  /**
+   * AI results for the live view: newest boxes, zones and their state, for cameras this user may see.
+   * Polled about once a second while the page is open; numbers only, nothing is stored.
+   */
+  app.get("/ai/live", { config: { rateLimit: { max: 1200, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const a = requireTenantPermission(req, "cameras.view");
+    const ids = z.string().max(16 * 37).transform((s) => [...new Set(s.split(","))]).pipe(z.array(uuid).min(1).max(16)).parse((req.query as { cameras?: string }).cameras ?? "");
+    const { plan, cams, zones } = await db.tx(dbContext(a), async (c) => ({
+      plan: await tenantAiPlan(c),
+      cams: (await c.query(`
+        SELECT cam.id, cam.ai_enabled, cam.ai_status, cam.ai_last_seen_at,
+               (SELECT array_agg(DISTINCT r.detection_type) FROM ai_rules r WHERE r.camera_id = cam.id AND r.is_enabled AND r.deleted_at IS NULL) AS types
+        FROM cameras cam WHERE cam.id = ANY($1) AND cam.deleted_at IS NULL ${visible(a, "cam.id")}`, [ids])).rows,
+      zones: (await c.query(`
+        SELECT r.id AS rule_id, r.name AS rule_name, r.camera_id, r.detection_type, r.params->>'mode' AS mode, z.name, z.polygon
+        FROM ai_rules r JOIN detection_zones z ON z.id = r.zone_id JOIN cameras cam ON cam.id = r.camera_id
+        WHERE r.camera_id = ANY($1) AND r.is_enabled AND r.deleted_at IS NULL ${visible(a, "r.camera_id")} ORDER BY r.created_at`, [ids])).rows,
+    }));
+    const on = plan.active ? cams.filter((x) => x.ai_enabled) : [];
+    const live = on.length && app.deps.liveBoxes
+      ? await app.deps.liveBoxes(on.map((x) => x.id)).catch((e) => { req.log.warn({ err: (e as Error).message }, "live boxes unavailable"); return null; }) : null;
+    return reply.header("cache-control", "no-store").send({
+      cameras: Object.fromEntries(cams.map((cam) => {
+        const works = ((cam.types ?? []) as string[]).some((t) => (plan.types as string[]).includes(t));
+        const frame = cam.ai_enabled && works ? live?.[cam.id] : undefined;
+        const fresh = !!frame && frame.ageSec < 10;
+        const state = !plan.active || !cam.ai_enabled ? "off" : !works ? "no_rules" : fresh ? "on"
+          : cam.ai_status === "pending" ? "starting" : "problem";
+        const byRule = new Map((fresh ? frame!.zones : []).map((x) => [x.ruleId, x]));
+        return [cam.id, {
+          state, looksForPeople: fresh && frame!.looksForPeople, detections: fresh ? frame!.detections : [],
+          zones: !cam.ai_enabled ? [] : zones.filter((x) => x.camera_id === cam.id && (plan.types as string[]).includes(x.detection_type)).map((x) => {
+            const f = byRule.get(x.rule_id);
+            return { ruleId: x.rule_id, rule: x.rule_name, type: x.detection_type, mode: x.mode, name: x.name, polygon: x.polygon,
+              alert: !!f?.holding || f?.state === "changed", state: f?.state ?? null, changed: f?.changed ?? null, boxes: f?.boxes ?? [] };
+          }),
+        }];
+      })),
+    });
+  });
+
+  /** Approves how an area should look: takes one photo now, refused while a person is in the area. */
+  app.post("/zones/:id/reference", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const s = await db.tx(dbContext(a), async (c) => {
+      const zone = (await c.query("SELECT id, camera_id, kind, polygon FROM detection_zones WHERE id = $1", [id])).rows[0];
+      if (!zone) throw notFound("Zone not found");
+      if (zone.kind !== "include") throw badRequest("Ignored areas are not checked, so they need no photo", "bad_zone");
+      const plan = await tenantAiPlan(c);
+      if (!plan.types.includes("area_check")) throw forbidden(`${TYPE_LABEL.area_check} is not included in your plan.`, "rule_type_not_in_plan");
+      return { zone, cam: await camera(c, zone.camera_id) };
+    });
+    if (!config.MEDIA_GATEWAY_ENABLED) throw new HttpError(503, "live_video_unavailable", "Live video is not enabled on this Lensmon AI installation yet.");
+    const photo = await livePhoto(req, s.cam.id, s.cam.has_sub);
+    if (!photo) throw new HttpError(502, "no_video", "The camera did not send a picture just now. Check that it is online and try again.");
+    const people = app.deps.detect ? await app.deps.detect(photo).catch(() => []) : [];
+    const poly = s.zone.polygon as [number, number][];
+    const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
+    const inArea = people.some(({ label, confidence, box: [x1, y1, x2, y2] }) => label === "person" && confidence >= 0.3
+      && x1 < Math.max(...xs) && x2 > Math.min(...xs) && y1 < Math.max(...ys) && y2 > Math.min(...ys));
+    if (inArea) throw conflict("A person is in or near the area. Take the photo when nobody is there.", "person_in_area");
+    return db.tx(dbContext(a), async (c) => {
+      const r = (await c.query(
+        `INSERT INTO zone_references (zone_id, tenant_id, jpeg, taken_by) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (zone_id) DO UPDATE SET jpeg = EXCLUDED.jpeg, taken_by = EXCLUDED.taken_by, taken_at = now(), version = gen_random_uuid()
+         RETURNING taken_at`, [id, a.tenantId, photo, a.userId])).rows[0];
+      await audit(c, { ...meta(req, a), action: "zone.reference_taken", targetType: "camera", targetId: s.cam.id, metadata: { zoneId: id } });
+      return { takenAt: r.taken_at };
+    });
+  });
+
+  app.get("/zones/:id/reference", async (req, reply) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const r = await db.tx(dbContext(a), async (c) => (await c.query("SELECT jpeg FROM zone_references WHERE zone_id = $1", [id])).rows[0]);
+    if (!r) throw notFound("No approved photo yet");
+    return reply.type("image/jpeg").header("cache-control", "private, no-store").send(r.jpeg);
+  });
+
   // ------------------------------------------------------------------ AI overview + per-camera set-up
   app.get("/ai/overview", async (req) => {
     const a = requireTenantPermission(req, "cameras.manage");
@@ -90,9 +176,7 @@ export default async function aiRoutes(app: FastifyInstance) {
     });
     let photo: Buffer | null = null;
     if (s.plan.active && config.MEDIA_GATEWAY_ENABLED) {
-      // The same stream the AI service reads. The address holds the gateway login, so it is never logged or returned.
-      const url = `${config.MEDIA_RTSP_READ_URL.replace("://", `://${encodeURIComponent(config.MEDIAMTX_API_USER)}:${encodeURIComponent(config.MEDIAMTX_API_PASSWORD ?? "")}@`).replace(/\/$/, "")}/${streamPath(id, s.cam.has_sub ? "sub" : "main")}`;
-      photo = await app.deps.grab(url, 20_000).catch((e) => { req.log.warn({ camera: id, err: (e as Error).message }, "AI check: no picture"); return null; });
+      photo = await livePhoto(req, id, s.cam.has_sub);
     }
     const detections = photo && app.deps.detect && s.plan.types.length
       ? await app.deps.detect(photo).catch((e) => { req.log.warn({ camera: id, err: (e as Error).message }, "AI check: detector failed"); return null; }) : null;
@@ -161,7 +245,8 @@ export default async function aiRoutes(app: FastifyInstance) {
       const cam = await camera(c, id);
       const plan = await tenantAiPlan(c);
       const modules = await moduleStatuses(c);
-      const zones = (await c.query("SELECT id, name, kind, polygon, created_at FROM detection_zones WHERE camera_id = $1 ORDER BY created_at", [id])).rows;
+      const zones = (await c.query(`SELECT z.id, z.name, z.kind, z.polygon, z.created_at, ref.taken_at AS reference_at
+        FROM detection_zones z LEFT JOIN zone_references ref ON ref.zone_id = z.id WHERE z.camera_id = $1 ORDER BY z.created_at`, [id])).rows;
       const rules = (await c.query(`SELECT ${RULE_COLS} FROM ai_rules r WHERE r.camera_id = $1 AND r.deleted_at IS NULL ORDER BY r.created_at`, [id])).rows;
       return {
         camera: cam, plan, zones, rules, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers,

@@ -83,6 +83,9 @@ cameras, and page through. Grid tiles use the camera's lower-quality stream; ful
 the camera's own page, switches to full quality. **Full-screen wall** shows the whole grid. Video
 reconnects by itself if the connection drops.
 
+**AI boxes on live video.** Green boxes are people (or vehicles, if you made a vehicle rule), blue areas are watched zones, and red means an alert.
+Boxes are about 1 to 2 seconds behind the video. Each camera also says if AI is on, off, starting or not working. Turn the boxes off with **Show AI boxes**.
+
 ## Camera health
 Each camera is checked about once a minute. **Online**, **Unstable** (recent checks failing),
 **Offline**, **Login failed** and **Error** are always shown with their name, not just a colour. The
@@ -122,6 +125,15 @@ features your plan includes are shown at the top. Open a camera to set it up:
    camera is not sending video.
 
 Rule types your plan does not include are shown but cannot be chosen.
+
+**Quick set-up** (open a camera, then **AI analysis**):
+- **Danger zone**: draw it on the floor. You get an alert when a person steps in.
+- **Keep machine clear**: draw it tightly around the machine top while it is empty. You get an alert when something is left there for about 3 minutes.
+- **Cleanliness check**: draw it around a clean table or floor. You get an alert when it no longer looks like the clean photo.
+
+The last two compare the camera with a photo taken when you press Save, so the area must be clear, clean and with nobody in it. Look at the photo with
+**See approved photo**, and use **Take again** after moving equipment or the camera. They show that something looks different, not what it is, and
+can miss thin dirt. During normal work a busy table always looks different: set the rule's times to when it should be clean.
 
 ## AI alerts
 **AI alerts** shows alerts from cameras you can see, newest first.

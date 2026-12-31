@@ -157,6 +157,37 @@ Until this is done:
 - the product must not state an accuracy figure;
 - the web site must only describe what the system detects, not how accurately.
 
+## 5a. Area check: keep clear / cleanliness (`lensmon_ai/area.py`)
+
+Compares a marked area with a photo a camera manager approved. **It is image comparison, not a trained model: it
+reports that an area looks different, never that it is dirty or what the item is.**
+
+Measured 2026-12-31 with `eval/evaluate_area.py` on 9 still pictures (kitchens, cold room, warehouse) and one real CCTV clip
+(OpenCV `vtest.avi`), with camera noise, JPEG blocks and shake added. **The placed items are synthetic and no customer
+camera is included, so this is not a field accuracy claim.**
+
+| Case (alert level 10%) | Areas | Reported as changed |
+|---|---|---|
+| nothing added, same light | 80 | 0 (0%) |
+| nothing added, darker | 80 | 0 (0%) |
+| nothing added, brighter | 80 | 0 (0%) |
+| nothing added, soft shadow on half of it | 80 | 4 (5%) |
+| nothing added, real video, people moving | 40 | 0 (0%) |
+| item covering 8% of the area | 80 | 14 (18%) |
+| item covering 16% of the area | 80 | 78 (98%) |
+| item covering 31% of the area | 80 | 80 (100%) |
+
+- Items covering less than about 10% of the marked area are mostly missed: draw the area tightly around the machine top.
+- Thin dirt, grease or stains with low contrast, and dirt the same colour as the surface, will be missed.
+- Hard-edged shadows, reflections on wet steel and moved equipment can give false alarms.
+- Compared every 10 s using the median of the last minute. With the default 120 s, an alert comes about 2.5 to 3 minutes after an item is left.
+- When light or camera position changes too much it reports "cannot compare" and does not alert.
+
+**Closer look at zones.** When a person rule has a zone, the detector also runs on that zone alone, which helps with small
+people and cameras looking down. On one real top-down kitchen picture, YOLOX-Tiny found 1 person at 37% in the whole picture and 2
+at 82% and 64% in the zone (3 were present). One picture only, so an indication, not a measurement. Each such zone (at most 2 per camera) adds
+one detector run per frame, so CPU use for that camera doubles or triples.
+
 ## 6. Known limitations
 
 - **Small or distant people are often missed** (section 2). Zones should cover areas where people

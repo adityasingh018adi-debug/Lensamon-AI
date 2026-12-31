@@ -33,7 +33,7 @@ import type { Registry } from "prom-client";
 import { createMetrics, instrumentFastify } from "./observability/metrics.js";
 import { reportError } from "./observability/errors.js";
 import { trainingRoutes } from "./routes/training.js";
-import { createDetect, type Detect } from "./ai/check.js";
+import { createDetect, createLiveBoxes, type Detect, type LiveBoxes } from "./ai/check.js";
 import { grabFrame, type Grab } from "./hygiene/capture.js";
 import { createObjectStore, type ObjectStore } from "./storage/objects.js";
 import { checkCameraEndpoint, type EndpointCheck } from "./security/ssrf.js";
@@ -62,6 +62,8 @@ export type Deps = {
   grab: Grab;
   /** Runs the AI detector on one picture. Null when the AI service is not configured. */
   detect: Detect | null;
+  /** Newest AI boxes per camera for the live view. Null when the AI service is not configured. */
+  liveBoxes: LiveBoxes | null;
 };
 
 declare module "fastify" {
@@ -104,6 +106,7 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
     objects: overrides.objects !== undefined ? overrides.objects : createObjectStore(config),
     grab: overrides.grab ?? grabFrame,
     detect: overrides.detect !== undefined ? overrides.detect : createDetect(config.AI_SERVICE_URL, config.AI_SERVICE_TOKEN),
+    liveBoxes: overrides.liveBoxes !== undefined ? overrides.liveBoxes : createLiveBoxes(config.AI_SERVICE_URL, config.AI_SERVICE_TOKEN),
     cameraNet: overrides.cameraNet ?? {
       probe: (input, opts) => probeCamera(input, opts),
       checkEndpoint: (host, port) => checkCameraEndpoint(host, port),

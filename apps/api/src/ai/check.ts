@@ -15,6 +15,17 @@ export const createDetect = (url: string | undefined, token: string | undefined)
   return ((await r.json()) as { detections: Detection[] }).detections;
 });
 
+/** What the AI service saw in the newest frame of a camera; kept in its memory only. */
+export type LiveZone = { ruleId: string; zoneId: string; holding: boolean; state?: "no_photo" | "waiting" | "clear" | "changed" | "hidden" | "cannot_compare"; changed?: number; boxes?: Detection["box"][] };
+export type LiveFrame = { ageSec: number; looksForPeople: boolean; zones: LiveZone[]; detections: Detection[] };
+export type LiveBoxes = (cameraIds: string[]) => Promise<Record<string, LiveFrame>>;
+
+export const createLiveBoxes = (url: string | undefined, token: string | undefined): LiveBoxes | null => (!url || !token ? null : async (ids) => {
+  const r = await fetch(`${url.replace(/\/$/, "")}/v1/live?cameras=${ids.join(",")}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(3_000) });
+  if (!r.ok) throw new Error(`AI service answered ${r.status}`);
+  return ((await r.json()) as { cameras: Record<string, LiveFrame> }).cameras;
+});
+
 type Point = [number, number];
 type Schedule = { tz?: string; windows: { days?: number[]; start: string; end: string }[] } | null;
 export type CheckRule = { id: string; name: string; detection_type: string; object_classes: string[]; confidence_threshold: number;
@@ -62,6 +73,7 @@ export function seenText(dets: Detection[]): string {
 /** Why each rule does or does not match this one picture. */
 export function ruleResult(r: CheckRule, dets: Detection[], exclude: Point[][], now: Date): { match: boolean; reason: string } {
   if (!scheduleActive(r.schedule, now)) return { match: false, reason: `This rule works only ${hours(r.schedule)} (India time), so it is resting now.` };
+  if (r.detection_type === "area_check") return { match: false, reason: `Comparing "${r.zone_name}" with its approved photo all the time. See the result on the live view.` };
   const classes = CLASSES[r.detection_type];
   if (!classes) return { match: false, reason: "Watching the camera for covering, turning or blur. This needs video over time, so one photo cannot show it." };
   const what = r.detection_type === "vehicle" ? "vehicle" : "person";

@@ -13,13 +13,16 @@ import numpy as np
 
 from .annotate import snapshot
 from .api_client import ApiClient
-from .detector import Detector
-from .rules import SUPPORTED_TYPES, CameraRules, Rule, Trigger
+from .area import AreaCheck, AreaResult
+from .detector import Detection, Detector, detect_zoomed, zoom_boxes
+from .labels import PERSON
+from .rules import AREA_TYPE, OBJECT_TYPES, SUPPORTED_TYPES, CameraRules, Rule, Trigger
 from .sampler import FrameReader
 from .tamper import TamperAnalyzer
 from .tracker import Tracker
 
 log = logging.getLogger("lensmon.worker")
+LIVE_MIN_CONF = 0.35  # detections shown on the live view
 RELEARN_AFTER_SEC = 600  # adopt a new scene after it has looked "moved" this long
 
 
@@ -29,14 +32,20 @@ def stream_url(base: str, path: str, token: str) -> str:
 
 
 class CameraWorker:
-    def __init__(self, cam: dict, detector: Detector, api: ApiClient, model_id: str | None, settings, cv_model_id: str | None = None):
+    def __init__(self, cam: dict, detector: Detector, api: ApiClient, model_id: str | None, settings, cv_model_id: str | None = None,
+                 area_model_id: str | None = None):
         self.cam_id = cam["id"]
         self.name = cam.get("name", self.cam_id)
         self.detector, self.api, self.model_id, self.cv_model_id, self.s = detector, api, model_id, cv_model_id, settings
+        self.area_model_id = area_model_id
         self.stream_path = cam["streamPath"]
+        self.areas: dict[str, tuple[tuple, AreaCheck]] = {}  # rule id -> (photo version + zone, check)
+        self.live: dict | None = None
         self.rules = CameraRules(*self._parse(cam), sample_fps=settings.sample_fps)
         self.tracker = Tracker()
         self.tamper = TamperAnalyzer()
+        self._zoom = self._zoom_parts()
+        self._load_areas()
         self.reader = FrameReader(stream_url(settings.rtsp_read_url, self.stream_path, settings.token), settings.sample_fps, self.cam_id[:8])
         self.frames = 0
         self.reported_frames = 0
@@ -72,6 +81,30 @@ class CameraWorker:
     def update(self, cam: dict) -> None:
         self.rules.update_rules(*self._parse(cam))
         self.name = cam.get("name", self.name)
+        self._zoom = self._zoom_parts()
+        self._load_areas()
+
+    def _zoom_parts(self) -> list:
+        return zoom_boxes([r.zone for r in self.rules.rules if r.zone and r.type in OBJECT_TYPES])
+
+    def _load_areas(self) -> None:
+        """Fetches approved photos for new or changed area rules; runs on the manager thread, not the camera loop."""
+        areas: dict[str, tuple[tuple, AreaCheck]] = {}
+        for r in self.rules.rules:
+            if r.type != AREA_TYPE or not r.zone or not r.reference:
+                continue
+            key = (r.reference, tuple(r.zone))
+            old = self.areas.get(r.id)
+            if old and old[0] == key:
+                areas[r.id] = old
+                continue
+            try:
+                img = cv2.imdecode(np.frombuffer(self.api.reference(r.zone_id), np.uint8), cv2.IMREAD_COLOR)
+                if img is not None:
+                    areas[r.id] = (key, AreaCheck(img, r.zone))
+            except Exception as e:  # tried again at the next sync
+                log.warning("camera %s: approved photo for rule %s not loaded: %s", self.cam_id, r.id, e)
+        self.areas = areas
 
     def status(self) -> dict:
         now = time.time()
@@ -104,9 +137,10 @@ class CameraWorker:
     def process(self, frame: np.ndarray, ts: float) -> list[Trigger]:
         self.frames += 1
         tracks = []
+        dets: list[Detection] | None = None
         if self.rules.needs_detector:
             floor = min([r.confidence for r in self.rules.rules] + [0.5]) * 0.8
-            dets, ms = self.detector.detect(frame, min_conf=max(0.2, floor))
+            dets, ms = detect_zoomed(self.detector, frame, self._zoom, max(0.2, min(floor, LIVE_MIN_CONF)))
             self.infer_ms = ms if not self.infer_ms else 0.9 * self.infer_ms + 0.1 * ms
             tracks = self.tracker.update(dets, ts)
         tamper = None
@@ -120,13 +154,41 @@ class CameraWorker:
             else:
                 self._moved_since = None
         now = datetime.fromtimestamp(ts, timezone.utc)
-        triggers = self.rules.process(ts, now, tracks, tamper)
+        areas = {}
+        for rid, (_, check) in list(self.areas.items()):
+            if check.due(ts):
+                if dets is None:  # no person rule on this camera: look for people only when comparing
+                    dets, _ = self.detector.detect(frame, min_conf=0.3)
+                check.add(frame, [d.box for d in dets if d.label == "person" and d.confidence >= 0.3], ts)
+            areas[rid] = check.result
+        triggers = self.rules.process(ts, now, tracks, tamper, areas)
+        self._show(ts, dets if self.rules.needs_detector else None, areas)
         for t in triggers:
             self._emit(t, frame, now)
         return triggers
 
+    def _show(self, ts: float, dets: list[Detection] | None, areas: dict[str, AreaResult]) -> None:
+        """What the live view draws: numbers only, kept in memory and replaced by every frame."""
+        # Only what this camera is asked to look for: a kitchen without a vehicle rule never shows a "bus".
+        wanted = PERSON.union(*(r.classes for r in self.rules.rules if r.type in OBJECT_TYPES))
+        zones = []
+        for r in self.rules.rules:
+            if not r.zone_id:
+                continue
+            z = {"ruleId": r.id, "zoneId": r.zone_id, "holding": r.id in self.rules.holding}
+            if r.type == AREA_TYPE:
+                a = areas.get(r.id)
+                state = "no_photo" if not r.reference else a.state if a else "waiting"
+                if state == "changed" and a.changed < r.min_changed:
+                    state = "clear"
+                z |= {"state": state, "changed": round(a.changed, 3) if a else 0, "boxes": [list(b) for b in a.boxes] if a and state == "changed" else []}
+            zones.append(z)
+        self.live = {"at": ts, "looksForPeople": dets is not None, "zones": zones,
+                     "detections": [{"label": d.label, "confidence": round(d.confidence, 2), "box": [round(v, 4) for v in d.box]}
+                                    for d in (dets or []) if d.confidence >= LIVE_MIN_CONF and d.label in wanted][:50]}
+
     def _emit(self, t: Trigger, frame: np.ndarray, now: datetime) -> None:
-        tamper = t.rule.type in ("tamper", "obstruction")
+        model = {"tamper": self.cv_model_id, "obstruction": self.cv_model_id, AREA_TYPE: self.area_model_id}.get(t.rule.type, self.model_id)
         caption = f"{now.astimezone().strftime('%Y-%m-%d %H:%M:%S')}  {self.name}  {t.rule.name}"
         jpg = snapshot(frame, t.boxes, t.rule.zone, caption, self.s.snapshot_width)
         self.events += 1
@@ -134,6 +196,6 @@ class CameraWorker:
             "eventId": str(uuid.uuid4()), "cameraId": self.cam_id, "ruleId": t.rule.id, "detectionType": t.rule.type,
             "label": t.label, "confidence": round(t.confidence, 4), "bbox": list(t.box) if t.box else None,
             "objectCount": t.count, "trackId": t.track_id, "message": t.message, "frameTs": now.isoformat(),
-            "inferenceMs": None if tamper else round(self.infer_ms),
-            "modelId": self.cv_model_id if tamper else self.model_id,
+            "inferenceMs": None if t.rule.type not in OBJECT_TYPES else round(self.infer_ms),
+            "modelId": model,
         }, jpg)

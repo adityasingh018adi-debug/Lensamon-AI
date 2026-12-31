@@ -57,13 +57,23 @@ def metrics():
     return "\n".join(lines) + "\n"
 
 
+def _authorise(request: Request) -> None:
+    s: Settings = state["settings"]
+    if not hmac.compare_digest(request.headers.get("authorization", "").encode(), f"Bearer {s.token}".encode()):
+        raise HTTPException(401, "unauthorised")
+
+
+@app.get("/v1/live")
+def live(request: Request, cameras: str = ""):
+    """Newest boxes and zone states for the live view. The API checks who may see which camera."""
+    _authorise(request)
+    return {"cameras": state["manager"].live([c for c in cameras.split(",") if c][:64])}
+
+
 @app.post("/v1/detect")
 async def detect(request: Request):
     """Runs the detector on one JPEG/PNG (request body). For evaluation and support, not for cameras."""
-    s: Settings = state["settings"]
-    auth = request.headers.get("authorization", "")
-    if not hmac.compare_digest(auth.encode(), f"Bearer {s.token}".encode()):
-        raise HTTPException(401, "unauthorised")
+    _authorise(request)
     body = await request.body()
     if len(body) > 8 << 20:
         raise HTTPException(413, "image too large")

@@ -74,7 +74,7 @@ Which AI rules a client can use comes from the plan's feature list (Plans & pric
 |---|---|
 | `ai_person_detection` | person |
 | `ai_vehicle_detection` | vehicle |
-| `ai_intrusion` | intrusion |
+| `ai_intrusion` | intrusion, area check (keep clear / cleanliness) |
 | `ai_loitering` | loitering |
 | `ai_tamper` | tamper and view blocked |
 | `email_alerts` | email on alert rules |

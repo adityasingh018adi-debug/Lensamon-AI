@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Grid2x2, Grid3x3, LayoutGrid, Maximize, Maximize2, Square, Star } from "lucide-react";
 import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
-import { Button, Card, EmptyState, PageHeader, Select, Spinner, cx } from "@/components/ui";
+import { Alert, Button, Card, EmptyState, PageHeader, Select, Spinner, cx } from "@/components/ui";
 import { CameraStatusBadge, LivePlayer, NoVideo } from "@/components/camera";
+import { AiBoxes, AiChip, useLiveAi } from "@/components/live-ai";
 import type { Camera, Meta } from "../cameras/types";
 
 const LAYOUTS = [
@@ -23,11 +24,12 @@ export default function LivePage() {
   const [favOnly, setFavOnly] = useState(false);
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [fullTile, setFullTile] = useState<string | null>(null);
+  const [boxes, setBoxes] = useState(true);
   const qs = new URLSearchParams({ ...(branch ? { branchId: branch } : {}), ...(favOnly ? { favourites: "1" } : {}), ...(onlineOnly ? { status: "online" } : {}) });
   const { data, error } = useApi<{ cameras: Camera[] }>(`/tenant/cameras?${qs}`);
   const meta = useApi<Meta>("/tenant/cameras/meta");
 
-  useEffect(() => { const s = Number(localStorage.getItem("lm.liveLayout")); if ([1, 4, 9, 16].includes(s)) setLayout(s); }, []);
+  useEffect(() => { setBoxes(localStorage.getItem("lm.liveAi") !== "off"); const s = Number(localStorage.getItem("lm.liveLayout")); if ([1, 4, 9, 16].includes(s)) setLayout(s); }, []);
   useEffect(() => { localStorage.setItem("lm.liveLayout", String(layout)); setPage(0); }, [layout]);
   useEffect(() => setPage(0), [branch, favOnly, onlineOnly]);
   useEffect(() => {
@@ -41,6 +43,9 @@ export default function LivePage() {
   const shown = cams.slice(page * layout, page * layout + layout);
   const cfg = LAYOUTS.find((l) => l.n === layout)!;
   const live = meta.data?.liveVideoAvailable ?? true;
+
+  const ai = useLiveAi(shown.map((c) => c.id), live);
+  const notReady = shown.filter((c) => ai[c.id]?.state === "off" || ai[c.id]?.state === "no_rules").length;
 
   const goFull = (id: string) => void document.getElementById(id)?.requestFullscreen?.().catch(() => {});
 
@@ -62,12 +67,17 @@ export default function LivePage() {
         </Select>
         <label className="flex items-center gap-2 text-sm text-ink-200"><input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} /><Star className="size-3.5 text-warning" aria-hidden /> Favourites</label>
         <label className="flex items-center gap-2 text-sm text-ink-200"><input type="checkbox" checked={onlineOnly} onChange={(e) => setOnlineOnly(e.target.checked)} /> Online only</label>
+        <label className="flex items-center gap-2 text-sm text-ink-200"><input type="checkbox" checked={boxes} onChange={(e) => { setBoxes(e.target.checked); localStorage.setItem("lm.liveAi", e.target.checked ? "on" : "off"); }} /> Show AI boxes</label>
         <div className="ml-auto flex items-center gap-2 text-xs text-ink-300">
           <Button variant="ghost" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} aria-label="Previous page"><ChevronLeft className="size-4" /></Button>
           <span className="tabular-nums">Page {page + 1} of {pages} · {cams.length} camera{cams.length === 1 ? "" : "s"}</span>
           <Button variant="ghost" onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} disabled={page >= pages - 1} aria-label="Next page"><ChevronRight className="size-4" /></Button>
         </div>
       </Card>
+
+      {notReady > 0 && can("cameras.manage") && (
+        <div className="mb-4"><Alert tone="warning"><strong>AI is not set up on {notReady} of the cameras shown here</strong>, so nothing is highlighted on them. <Link href="/app/ai" className="underline">Start AI on all cameras</Link>.</Alert></div>
+      )}
 
       {error ? <p className="text-sm text-critical">{error}</p> : !data ? <Spinner /> : !live ? (
         <Card><EmptyState title="Live video is not enabled yet">The video gateway has not been configured on this Lensmon AI installation.</EmptyState></Card>
@@ -82,13 +92,15 @@ export default function LivePage() {
             const isFull = fullTile === c.id;
             return (
               <div key={c.id} id={tileId} data-camera={c.id} className="group relative aspect-video overflow-hidden rounded-lg border border-ink-700 bg-black [&:fullscreen]:rounded-none [&:fullscreen]:border-0">
-                <LivePlayer key={`${c.id}-${isFull ? "main" : "sub"}`} cameraId={c.id} stream={isFull || layout === 1 ? "main" : "sub"} className="size-full" />
+                <LivePlayer key={`${c.id}-${isFull ? "main" : "sub"}`} cameraId={c.id} stream={isFull || layout === 1 ? "main" : "sub"} className="size-full"
+                  overlay={boxes ? (size) => <AiBoxes ai={ai[c.id]} size={size} /> : undefined} />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-2.5 pb-2 pt-6">
                   <div className="min-w-0">
                     <div className="truncate text-xs font-medium text-white">{c.is_favourite && <Star className="mr-1 inline size-3 fill-warning text-warning" aria-label="Favourite" />}{c.name}</div>
                     <div className="truncate text-[10px] text-ink-300">{c.branch_name}{c.location ? ` · ${c.location}` : ""}</div>
                   </div>
-                  {c.status !== "online" && <span className="pointer-events-auto"><CameraStatusBadge status={c.status} /></span>}
+                  <span className="flex min-w-0 shrink-0 flex-col items-end gap-1"><AiChip ai={ai[c.id]} cameraId={c.id} manage={can("cameras.manage")} status={c.status} />
+                  {c.status !== "online" && <span className="pointer-events-auto"><CameraStatusBadge status={c.status} /></span>}</span>
                 </div>
                 <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                   <Link href={`/app/cameras/${c.id}`} className="rounded bg-black/60 px-2 py-1 text-[11px] text-white hover:bg-black/80">Details</Link>
@@ -102,6 +114,7 @@ export default function LivePage() {
           ))}
         </div>
       )}
+      {shown.length > 0 && live && <p className="mt-3 text-xs text-ink-400">Green: person or vehicle (dashed when AI is less sure). Blue: watched zone. Red: alert. Boxes follow the video about 1 to 2 seconds behind. AI does not know who a person is.</p>}
     </>
   );
 }

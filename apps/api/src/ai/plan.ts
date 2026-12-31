@@ -5,7 +5,7 @@
 import type pg from "pg";
 
 /** Rule types the existing detector and rule engine run. */
-export const CORE_RULE_TYPES = ["person", "vehicle", "intrusion", "loitering", "tamper", "obstruction"] as const;
+export const CORE_RULE_TYPES = ["person", "vehicle", "intrusion", "loitering", "tamper", "obstruction", "area_check"] as const;
 /** Add-on module types; usable only once the module is released (see ai/modules.ts). */
 export const RULE_TYPES = [...CORE_RULE_TYPES, "ppe", "hand_hygiene"] as const;
 export type RuleType = (typeof RULE_TYPES)[number];
@@ -13,7 +13,7 @@ export type RuleType = (typeof RULE_TYPES)[number];
 const FEATURE_TYPES: Record<string, readonly RuleType[]> = {
   ai_person_detection: ["person"],
   ai_vehicle_detection: ["vehicle"],
-  ai_intrusion: ["intrusion"],
+  ai_intrusion: ["intrusion", "area_check"],
   ai_loitering: ["loitering"],
   ai_tamper: ["tamper", "obstruction"],
   // Add-on modules: no plan includes them by default; the owner adds the feature to a plan when pricing them.

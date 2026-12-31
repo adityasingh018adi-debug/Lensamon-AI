@@ -159,6 +159,58 @@ class Detector:
         return _merge_vehicle_labels(dets), (time.perf_counter() - t0) * 1000
 
 
+def zoom_boxes(zones: list[list[tuple[float, float]]], margin: float = 0.25, limit: int = 2) -> list[tuple[float, float, float, float]]:
+    """Parts of the picture worth a second, closer look: watched zones with some room around them.
+
+    People seen from above or far away are small; looking at the zone alone makes them larger for the model.
+    Zones that already fill most of the picture gain nothing and are left out. At most `limit` (each costs one run).
+    """
+    out: list[tuple[float, float, float, float]] = []
+    for z in zones:
+        xs, ys = [p[0] for p in z], [p[1] for p in z]
+        mx, my = margin * (max(xs) - min(xs)) + 0.03, margin * (max(ys) - min(ys)) + 0.03
+        b = (max(0.0, min(xs) - mx), max(0.0, min(ys) - my), min(1.0, max(xs) + mx), min(1.0, max(ys) + my))
+        if max(b[2] - b[0], b[3] - b[1]) <= 0.8 and b not in out:
+            out.append(b)
+    return out[:limit]
+
+
+def detect_zoomed(detector: "Detector", img: np.ndarray, parts: list[tuple[float, float, float, float]], min_conf: float) -> tuple[list[Detection], float]:
+    """Detections in the whole picture, plus those found by looking closer at each part."""
+    dets, ms = detector.detect(img, min_conf=min_conf)
+    H, W = img.shape[:2]
+    for x1, y1, x2, y2 in parts:
+        crop = img[int(y1 * H):int(y2 * H), int(x1 * W):int(x2 * W)]
+        if min(crop.shape[:2]) < 32:
+            continue
+        more, t = detector.detect(crop, min_conf=min_conf)
+        ms += t
+        w, h = x2 - x1, y2 - y1
+        for d in more:
+            b = (x1 + d.box[0] * w, y1 + d.box[1] * h, x1 + d.box[2] * w, y1 + d.box[3] * h)
+            # Cut off by the edge of the part: the whole-picture run sees all of it.
+            if (d.box[0] < 0.01 and x1 > 0) or (d.box[1] < 0.01 and y1 > 0) or (d.box[2] > 0.99 and x2 < 1) or (d.box[3] > 0.99 and y2 < 1):
+                continue
+            dets.append(Detection(d.label, d.confidence, b))
+    if parts:
+        dets.sort(key=lambda d: -d.confidence)
+        kept: list[Detection] = []
+        for d in dets:
+            if not any(k.label == d.label and _same(k.box, d.box) for k in kept):
+                kept.append(d)
+        dets = _merge_vehicle_labels(kept)
+    return dets, ms
+
+
+def _same(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> bool:
+    if iou(a, b) >= 0.45:
+        return True
+    # One box is mostly inside the other: a part of the same person.
+    ix, iy = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    small = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+    return ix > 0 and iy > 0 and ix * iy >= 0.75 * small
+
+
 def _merge_vehicle_labels(dets: list[Detection], overlap: float = 0.7) -> list[Detection]:
     """The model often reports one vehicle as both "car" and "truck"; keep only the most confident."""
     kept: list[Detection] = []

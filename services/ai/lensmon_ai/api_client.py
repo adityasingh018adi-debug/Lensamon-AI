@@ -38,6 +38,11 @@ class ApiClient:
         r.raise_for_status()
         return r.json()
 
+    def reference(self, zone_id: str) -> bytes:
+        r = self.http.get(f"/api/internal/ai/references/{zone_id}")
+        r.raise_for_status()
+        return r.content
+
     def report_status(self, cameras: list[dict]) -> None:
         self.http.post("/api/internal/ai/status", json={"cameras": cameras}).raise_for_status()
 

@@ -7,6 +7,7 @@ import { useSession } from "@/lib/session";
 import { dateTime, relative } from "@/lib/format";
 import { Alert, Button, ButtonLink, Card, CardHeader, PageHeader, Spinner, Table, Td, Th } from "@/components/ui";
 import { CameraStatusBadge, LivePlayer, NoVideo, STATUS, type CameraStatus } from "@/components/camera";
+import { AiBoxes, AiChip, useLiveAi } from "@/components/live-ai";
 import { CameraWizard } from "../CameraWizard";
 import type { Camera, Meta } from "../types";
 
@@ -21,6 +22,8 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
   const meta = useApi<Meta>(manage ? "/tenant/cameras/meta" : null);
   const [hd, setHd] = useState(true);
   const [editing, setEditing] = useState(false);
+
+  const ai = useLiveAi([id])[id];
 
   if (detail.error) return <Alert tone="critical">{detail.error}</Alert>;
   if (!detail.data) return <Spinner />;
@@ -41,8 +44,9 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="self-start overflow-hidden lg:col-span-2">
           <div id="detail-player" className="relative aspect-video bg-black">
-            {live ? <LivePlayer key={`${c.id}-${hd}`} cameraId={c.id} stream={hd ? "main" : "sub"} className="size-full" />
+            {live ? <LivePlayer key={`${c.id}-${hd}`} cameraId={c.id} stream={hd ? "main" : "sub"} className="size-full" overlay={(size) => <AiBoxes ai={ai} size={size} />} />
               : <NoVideo>Live video is not enabled on this installation yet.</NoVideo>}
+            <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex"><AiChip ai={ai} cameraId={c.id} manage={manage} status={c.status} /></div>
           </div>
           <div className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-300">
             <label className="flex items-center gap-2"><input type="checkbox" checked={hd} onChange={(e) => setHd(e.target.checked)} /> Full quality{c.connection_mode === "edge" ? " (starts on request)" : ""}</label>

@@ -4,6 +4,7 @@
  *
  *   POST /models        register the model the service runs (licence must be on the allow-list)
  *   GET  /assignments   AI-enabled cameras with their active, plan-allowed rules and zones
+ *   GET  /references/:zoneId   the approved photo of an area-check zone
  *   POST /status        per-camera analysis status
  *   POST /events        a rule trigger, with an evidence snapshot -> alert grouping + notifications
  */
@@ -93,8 +94,8 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
       const ids = cams.map((x) => x.id);
       const rules = (await c.query(`
         SELECT r.id, r.camera_id, r.name, r.detection_type, r.object_classes, r.confidence_threshold, r.min_duration_sec,
-               r.cooldown_sec, r.schedule, r.params, z.id AS zone_id, z.name AS zone_name, z.polygon AS zone_polygon
-        FROM ai_rules r LEFT JOIN detection_zones z ON z.id = r.zone_id
+               r.cooldown_sec, r.schedule, r.params, z.id AS zone_id, z.name AS zone_name, z.polygon AS zone_polygon, ref.version AS reference
+        FROM ai_rules r LEFT JOIN detection_zones z ON z.id = r.zone_id LEFT JOIN zone_references ref ON ref.zone_id = z.id
         WHERE r.camera_id = ANY($1) AND r.is_enabled AND r.deleted_at IS NULL
           -- Rules of an add-on module that is not released are never sent.
           AND NOT EXISTS (SELECT 1 FROM ai_modules m WHERE m.code = r.detection_type AND m.status <> 'released')
@@ -112,13 +113,24 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
             rules: rules.filter((r) => r.camera_id === cam.id && allowed.has(r.detection_type)).map((r) => ({
               id: r.id, name: r.name, type: r.detection_type, classes: r.object_classes.length ? r.object_classes : undefined,
               confidence: Number(r.confidence_threshold), minDurationSec: r.min_duration_sec, cooldownSec: r.cooldown_sec,
-              schedule: r.schedule, params: r.params,
+              schedule: r.schedule, params: r.params, reference: r.detection_type === "area_check" ? r.reference : undefined,
               zone: r.zone_id ? { id: r.zone_id, name: r.zone_name, polygon: r.zone_polygon } : null,
             })),
           };
         }).filter((cam) => cam.rules.length > 0),
       };
     });
+  });
+
+  /** The approved photo of an area, for zones that an active area check on an analysed camera uses. */
+  app.get("/references/:zoneId", { config: { rateLimit: false } }, async (req, reply) => {
+    const { zoneId } = z.object({ zoneId: z.string().uuid() }).parse(req.params);
+    const ref = await db.tx(SYSTEM_CONTEXT, async (c) => (await c.query(`
+      SELECT ref.jpeg FROM zone_references ref WHERE ref.zone_id = $1 AND EXISTS (
+        SELECT 1 FROM ai_rules r JOIN cameras cam ON cam.id = r.camera_id AND cam.ai_enabled AND cam.deleted_at IS NULL
+        WHERE r.zone_id = ref.zone_id AND r.detection_type = 'area_check' AND r.is_enabled AND r.deleted_at IS NULL)`, [zoneId])).rows[0]);
+    if (!ref) throw new HttpError(404, "not_found", "No approved photo for this area");
+    return reply.type("image/jpeg").header("cache-control", "no-store").send(ref.jpeg);
   });
 
   app.post("/status", { config: { rateLimit: false } }, async (req) => {
