@@ -1,11 +1,8 @@
 /** The 3D scene behind CameraScene. Everything is built in code: no model or texture files to download. */
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { BLUE, corners, CYAN, figures, flat, GREEN, RED } from "./parts";
+import { openStage, type Options, type SceneLabel } from "./stage";
 
-export type SceneLabel = { text: string; x: number; y: number; show: boolean; alert: boolean };
-type Options = { still: boolean; onFail: () => void; onLabels: (l: SceneLabel[]) => void };
-
-const CYAN = 0x26d9ff, BLUE = 0x4285ff, RED = 0xf05252, GREEN = 0x22c98b;
 const HEAD = new THREE.Vector3(0.1, 3.35, 0); // where the camera head turns
 const PEOPLE = [
   { at: new THREE.Vector3(-1.75, 0, 1.9), alert: false }, { at: new THREE.Vector3(0.25, 0, 2.9), alert: false }, { at: new THREE.Vector3(2.15, 0, 1.75), alert: true },
@@ -13,30 +10,15 @@ const PEOPLE = [
 
 /** Returns a stop function. Throws when WebGL is not available. */
 export function startScene(host: HTMLElement, o: Options): () => void {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  let ratio = Math.min(devicePixelRatio || 1, 1.75);
-  renderer.setPixelRatio(ratio);
-  host.appendChild(renderer.domElement);
-  renderer.domElement.style.cssText = "display:block;width:100%;height:100%";
-
-  const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const env = pmrem.fromScene(room, 0.04);
-  scene.environment = env.texture;
-  scene.environmentIntensity = 0.42;
-  room.dispose(); pmrem.dispose();
-  scene.fog = new THREE.Fog(0x0c1322, 9, 17);
-  const eye = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
+  const { scene, eye, run } = openStage(host, o);
+  scene.fog = new THREE.Fog(0x15161a, 9, 17);
 
   const key = new THREE.DirectionalLight(0xffffff, 2.1); key.position.set(-3, 6, 6);
   const rim = new THREE.DirectionalLight(BLUE, 3.2); rim.position.set(4, 3, -4);
   scene.add(key, rim);
 
   // ---- floor: fine grid that fades out, with the closed area marked
-  const grid = new THREE.GridHelper(16, 32, 0x34445f, 0x223049);
+  const grid = new THREE.GridHelper(16, 32, 0x50535c, 0x2c2e35);
   (grid.material as THREE.Material).transparent = true; (grid.material as THREE.Material).opacity = 0.6;
   scene.add(grid);
   const zone = flat(new THREE.RingGeometry(0.86, 0.9, 4, 1, Math.PI / 4), RED, 0.75); zone.position.set(2.15, 0.012, 1.75);
@@ -45,7 +27,7 @@ export function startScene(host: HTMLElement, o: Options): () => void {
 
   // ---- the CCTV camera
   const shell = new THREE.MeshPhysicalMaterial({ color: 0xdfe6f0, metalness: 0.12, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.2 });
-  const dark = new THREE.MeshPhysicalMaterial({ color: 0x0a0f1a, metalness: 0.4, roughness: 0.22, clearcoat: 1 });
+  const dark = new THREE.MeshPhysicalMaterial({ color: 0x0d0e11, metalness: 0.4, roughness: 0.22, clearcoat: 1 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x8d99ab, metalness: 0.85, roughness: 0.34 });
   const head = new THREE.Group(); head.position.copy(HEAD);
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, z = 0, y = 0, parent: THREE.Object3D = head) => { const m = new THREE.Mesh(geo, mat); m.position.set(0, y, z); parent.add(m); return m; };
@@ -82,17 +64,9 @@ export function startScene(host: HTMLElement, o: Options): () => void {
   scene.add(spot, spotFill);
 
   // ---- people, and the box AI draws around each
-  const cloth = new THREE.MeshStandardMaterial({ color: 0x5f7396, roughness: 0.75 }), white = new THREE.MeshStandardMaterial({ color: 0xdbe3ef, roughness: 0.7 });
-  const torso = new THREE.LatheGeometry([[0, 0.58], [0.17, 0.58], [0.175, 0.72], [0.155, 0.88], [0.19, 1.08], [0.205, 1.17], [0.17, 1.25], [0.07, 1.3], [0.06, 1.36], [0, 1.36]].map(([r, y]) => new THREE.Vector2(r, y)), 32);
+  const figure = figures();
   const people = PEOPLE.map((p, i) => {
-    const g = new THREE.Group(); g.position.copy(p.at); g.rotation.y = [0.7, -0.4, -0.9][i]!;
-    add(torso, p.alert ? cloth : white, 0, 0, g).scale.set(1.12, 1, 0.7);
-    if (!p.alert) { add(new THREE.CylinderGeometry(0.15, 0.118, 0.17, 24), white, 0, 1.6, g); add(new THREE.CylinderGeometry(0.121, 0.121, 0.045, 24), white, 0, 1.51, g); } // kitchen staff wear a hat
-    add(new THREE.SphereGeometry(0.135, 24, 18), new THREE.MeshStandardMaterial({ color: 0xb9c4d6, roughness: 0.6 }), 0, 1.42, g);
-    for (const s of [-1, 1]) {
-      add(new THREE.CapsuleGeometry(0.075, 0.5, 4, 12), cloth, 0, 0.33, g).position.x = s * 0.1;
-      const arm = add(new THREE.CapsuleGeometry(0.05, 0.46, 4, 12), p.alert ? cloth : white, 0.1, 0.93, g); arm.position.x = s * 0.265; arm.rotation.set(-0.42, 0, s * 0.1);
-    }
+    const g = figure(!p.alert); g.position.copy(p.at); g.rotation.y = [0.7, -0.4, -0.9][i]!;
     scene.add(g);
     const colour = p.alert ? RED : CYAN;
     const box = new THREE.LineSegments(corners(0.84, 1.86, 0.17), new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity: 0, toneMapped: false }));
@@ -154,62 +128,7 @@ export function startScene(host: HTMLElement, o: Options): () => void {
       return { text: q.alert ? "Closed area: alert sent" : "Person detected", x: (v.x * 0.5 + 0.5) * host.clientWidth, y: (0.5 - v.y * 0.5) * host.clientHeight, show: q.seen > 0.6, alert: q.alert };
     });
   }
-  const draw = () => { renderer.render(scene, eye); o.onLabels(labels()); };
-
-  function resize() {
-    const w = host.clientWidth, h = host.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    eye.aspect = w / h;
-    // Keep the whole room in view on narrow panels.
-    eye.fov = Math.min(62, 2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(18)) * Math.max(1, 1.22 / eye.aspect))));
-    eye.updateProjectionMatrix();
-    if (!raf) { update(clock, 0); draw(); }
-  }
-
-  let raf = 0, last = 0, clock = o.still ? STEP * 2.9 : 0, visible = true, dead = false, slow = 0;
   if (o.still) people[2]!.seen = 1;
-  const FRAME = 1000 / 45;
-  const loop = (now: number) => {
-    raf = requestAnimationFrame(loop);
-    const gap = now - last;
-    if (gap < FRAME - 2) return;
-    last = now;
-    const dt = Math.min(0.05, gap / 1000);
-    clock += dt;
-    update(clock, dt); draw();
-    // Weak graphics: first draw fewer pixels, then stop and keep one still picture.
-    if (gap < 1000) slow = gap > 55 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 40) { slow = 0; if (ratio > 0.8) { ratio = Math.max(0.75, ratio / 1.6); renderer.setPixelRatio(ratio); resize(); } else { o.still = true; pause(); } }
-  };
-  const pause = () => { cancelAnimationFrame(raf); raf = 0; };
-  const sync = () => {
-    if (dead || o.still) return;
-    if (visible && document.visibilityState === "visible") { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } } else pause();
-  };
-  const watch = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; sync(); }); watch.observe(host);
-  const size = new ResizeObserver(resize); size.observe(host);
-  document.addEventListener("visibilitychange", sync);
-  const lost = (e: Event) => { e.preventDefault(); stop(); o.onFail(); };
-  renderer.domElement.addEventListener("webglcontextlost", lost);
-
-  function stop() {
-    if (dead) return;
-    dead = true; pause(); watch.disconnect(); size.disconnect(); document.removeEventListener("visibilitychange", sync);
-    renderer.domElement.removeEventListener("webglcontextlost", lost);
-    scene.traverse((x) => { const m = x as THREE.Mesh; m.geometry?.dispose(); for (const mat of [m.material].flat()) mat?.dispose(); });
-    env.dispose(); renderer.dispose(); renderer.domElement.remove();
-  }
-  resize(); beam.renderOrder = 2; sync();
-  return stop;
-}
-
-function flat(geo: THREE.BufferGeometry, color: number, opacity: number) {
-  return new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false }));
-}
-/** Only the four corners of a rectangle, the way detection boxes are drawn. */
-function corners(w: number, h: number, c: number) {
-  const p: number[] = [];
-  for (const x of [-1, 1]) for (const y of [-1, 1]) { const X = (x * w) / 2, Y = (y * h) / 2; p.push(X, Y, 0, X - x * c, Y, 0, X, Y, 0, X, Y - y * c, 0); }
-  return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  beam.renderOrder = 2;
+  return run({ update, labels, fov: 36, fit: 1.22, stillAt: STEP * 2.9 });
 }

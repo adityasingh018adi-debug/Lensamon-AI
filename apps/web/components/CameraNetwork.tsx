@@ -32,8 +32,8 @@ export function CameraNetwork({ cameras, total }: { cameras: NetCamera[]; total:
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="group" aria-label={`${total} cameras connected to Lensmon AI`}>
         <defs>
-          <radialGradient id="net-floor"><stop offset="0" stopColor="#4285ff" stopOpacity=".2" /><stop offset="1" stopColor="#4285ff" stopOpacity="0" /></radialGradient>
-          <linearGradient id="net-core" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#26406e" /><stop offset="1" stopColor="#14213a" /></linearGradient>
+          <radialGradient id="net-floor"><stop offset="0" stopColor="#5b78ff" stopOpacity=".2" /><stop offset="1" stopColor="#5b78ff" stopOpacity="0" /></radialGradient>
+          <linearGradient id="net-core" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4a4e5c" /><stop offset="1" stopColor="#202227" /></linearGradient>
         </defs>
         <ellipse cx={cx0} cy={cy0} rx="300" ry="138" fill="url(#net-floor)" />
         {[1, 0.7, 0.4].map((k) => <ellipse key={k} cx={cx0} cy={cy0} rx={262 * k} ry={112 * k} fill="none" stroke="var(--color-ink-700)" />)}
@@ -43,9 +43,9 @@ export function CameraNetwork({ cameras, total }: { cameras: NetCamera[]; total:
             {flows && <line x1={x} y1={y} x2={cx0} y2={cy0} stroke="var(--color-cyan)" strokeWidth="1.6" strokeLinecap="round" className="lm-flow" />}</g>;
         })}
         <g aria-hidden>
-          <ellipse cx={cx0} cy={cy0 + 16} rx="52" ry="20" fill="#0a1120" stroke="#2b4a80" />
-          <path d={`M${cx0 - 52},${cy0} v16 a52,20 0 0 0 104,0 v-16`} fill="url(#net-core)" stroke="#2b4a80" />
-          <ellipse cx={cx0} cy={cy0} rx="52" ry="20" fill="#1a2b4b" stroke="var(--color-accent-500)" />
+          <ellipse cx={cx0} cy={cy0 + 16} rx="52" ry="20" fill="#0a0b0d" stroke="#6a6f7f" />
+          <path d={`M${cx0 - 52},${cy0} v16 a52,20 0 0 0 104,0 v-16`} fill="url(#net-core)" stroke="#6a6f7f" />
+          <ellipse cx={cx0} cy={cy0} rx="52" ry="20" fill="#33363f" stroke="var(--color-accent-500)" />
           <path d={`M${cx0 - 20},${cy0 - 2} q20,-15 40,0 q-20,15 -40,0 Z`} fill="none" stroke="#f5f7fc" strokeWidth="1.8" /><circle cx={cx0} cy={cy0 - 2} r="4.6" fill="var(--color-accent-400)" />
         </g>
         {nodes.map(({ c, x, y, state }) => {
@@ -56,7 +56,8 @@ export function CameraNetwork({ cameras, total }: { cameras: NetCamera[]; total:
                 <circle r="24" fill="transparent" />
                 <ellipse cy="13" rx="14" ry="5" fill="#000" opacity=".35" />
                 {state === "offline" && <circle r="13" fill="none" stroke={s.colour} className="lm-ring" />}
-                <circle r="13.5" fill="var(--color-ink-750)" stroke={s.colour} strokeWidth={hover?.id === c.id ? 2.6 : 1.6} />
+                <path d="M-13.5,0 v5 a13.5,13.5 0 0 0 27,0 v-5 Z" fill="#0a0b0d" stroke={s.colour} strokeOpacity=".5" />
+                <circle r="13.5" fill="url(#net-core)" stroke={s.colour} strokeWidth={hover?.id === c.id ? 2.6 : 1.6} />
                 <path d="M-6.5,-3.6 h8.4 v7.2 h-8.4 Z M1.9,-1.2 l4.6,-2.2 v6.8 l-4.6,-2.2 Z" fill={s.colour} />
               </g>
             </Link>

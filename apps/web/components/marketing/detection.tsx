@@ -2,7 +2,7 @@ import Image from "next/image";
 import { Bell, CheckCircle2, CircleAlert, Clock3, WifiOff } from "lucide-react";
 import { STATUS_LABEL, type Box, type Feature, type FeatureStatus } from "./hospitality-data";
 
-const BOX = { red: "border-[#ff4d4f]", green: "border-[#22c55e]", blue: "border-[#5b92ff]" };
+const BOX = { red: "border-[#ff4d4f]", green: "border-[#22c55e]", blue: "border-[#5b78ff]" };
 const TAG = { red: "bg-[#c81e1e]", green: "bg-[#0f7a37]", blue: "bg-brand-600" };
 
 /** Detection boxes over a photo. Positions are percentages, so the parent must keep the photo's 3:2 shape. */
@@ -35,7 +35,7 @@ export function FeatureVisual({ feature, small = false, sizes }: { feature: Feat
 
 export function AlertExample({ feature }: { feature: Feature }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3">
+    <div className="flex items-start gap-3 lm-slab rounded-xl border border-slate-200 bg-white p-3">
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#c81e1e]"><Bell className="size-4" aria-hidden /></span>
       <span className="text-xs">
         <span className="block text-[11px] text-slate-600">{feature.status === "live" ? "Example alert" : feature.status === "review" ? "Example from the hygiene page" : "Example alert, once released"}</span>

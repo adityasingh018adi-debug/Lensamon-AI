@@ -47,7 +47,7 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
         <Link href={items[0]?.href ?? "/"} aria-label="Lensmon AI, overview">{small ? <LogoMark size={32} /> : <Logo size={30} />}</Link>
       </div>
       {me.tenant && !small && (
-        <div className="mx-3 mb-2 rounded-lg border border-ink-700 bg-ink-850 px-3 py-2">
+        <div className="mx-3 mb-2 lm-well rounded-lg border border-ink-700 bg-ink-900 px-3 py-2">
           <div className="text-[11px] text-ink-400">{areaLabel}</div>
           <div className="truncate text-sm font-medium text-ink-100">{me.tenant.name}</div>
         </div>
@@ -60,7 +60,7 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
               {first && (small ? <div className="mx-2 my-2 border-t border-ink-700" /> : <div className="px-3 pb-1.5 pt-4 text-[11px] font-medium text-ink-400">{n.group}</div>)}
               <Link href={n.href} aria-current={on ? "page" : undefined} title={small ? n.label : undefined} aria-label={small ? n.label : undefined} onClick={() => setOpen(false)}
                 className={cx("group relative flex items-center rounded-lg text-sm transition-colors", small ? "h-10 justify-center" : "gap-3 px-3 py-2",
-                  on ? "bg-accent-500/14 font-medium text-white" : "text-ink-200 hover:bg-ink-800 hover:text-white")}>
+                  on ? "lm-nav-on font-medium text-white" : "text-ink-200 hover:bg-ink-800 hover:text-white")}>
                 {on && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-accent-400" aria-hidden />}
                 <Icon className={cx("size-[18px] shrink-0 transition-colors", on ? "text-accent-400" : "text-ink-400 group-hover:text-ink-200")} aria-hidden /> {!small && <span className="truncate">{n.label}</span>}
               </Link>
@@ -70,7 +70,7 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
       </ul>
       <div className={cx("border-t border-ink-700", small ? "p-2" : "p-3")}>
         <div className={cx("flex items-center gap-3", small ? "flex-col" : "px-1")}>
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-500/18 text-xs font-semibold text-accent-300" title={me.user.fullName}>{initials(me.user.fullName)}</div>
+          <div className="flex size-9 shrink-0 items-center justify-center lm-tile text-xs font-semibold" title={me.user.fullName}>{initials(me.user.fullName)}</div>
           {!small && <div className="min-w-0 flex-1">
             <div className="truncate text-sm text-ink-100">{me.user.fullName}</div>
             <div className="truncate text-xs text-ink-400">{me.user.email}</div>
@@ -82,13 +82,13 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
   );
 
   return (
-    <div className="min-h-screen bg-ink-950">
+    <div className="lm-floor min-h-screen">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-accent-600 focus:px-3 focus:py-2 focus:text-sm focus:text-white">Skip to content</a>
-      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-ink-700 bg-ink-900 transition-[width] duration-200 lg:block", slim ? "w-[72px]" : "w-64")}>{sidebar(slim)}</aside>
+      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-ink-700 lm-rail transition-[width] duration-200 lg:block", slim ? "w-[72px]" : "w-64")}>{sidebar(slim)}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="lm-page absolute inset-0 bg-ink-950/80 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-ink-700 bg-ink-900">
+          <aside className="absolute inset-y-0 left-0 w-72 border-r border-ink-700 lm-rail">
             <button className="absolute right-2 top-3 z-10 p-2.5 text-ink-300" onClick={() => setOpen(false)} aria-label="Close menu"><X className="size-5" /></button>
             {sidebar(false)}
           </aside>
@@ -100,7 +100,7 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
           <button className="hidden rounded-md p-2 text-ink-300 hover:bg-ink-800 hover:text-white lg:block" onClick={toggle} aria-label={slim ? "Expand sidebar" : "Collapse sidebar"} title={slim ? "Expand sidebar" : "Collapse sidebar"}>
             {slim ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
           </button>
-          <button onClick={() => setSearch(true)} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-ink-700 bg-ink-850 px-3 text-left text-sm text-ink-400 transition-colors hover:border-ink-600 hover:text-ink-200 sm:max-w-md">
+          <button onClick={() => setSearch(true)} className="flex lm-well h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-ink-700 bg-ink-850 px-3 text-left text-sm text-ink-400 transition-colors hover:border-ink-600 hover:text-ink-200 sm:max-w-md">
             <Search className="size-4 shrink-0" aria-hidden /><span className="flex-1 truncate">Search</span><kbd className="hidden rounded border border-ink-600 px-1.5 text-[11px] sm:block">Ctrl K</kbd>
           </button>
           <div className="ml-auto flex items-center gap-1">
@@ -111,11 +111,11 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
             {helpHref && <Link href={helpHref} className="hidden rounded-md p-2 text-ink-200 hover:bg-ink-800 hover:text-white sm:block" aria-label="Help" title="Help"><CircleHelp className="size-5" /></Link>}
             <div className="relative" ref={accountBox}>
               <button onClick={() => setAccount(!account)} aria-expanded={account} aria-label="Account menu" className="flex items-center gap-1 rounded-lg p-1 hover:bg-ink-800">
-                <span className="flex size-8 items-center justify-center rounded-full bg-accent-500/18 text-xs font-semibold text-accent-300">{initials(me.user.fullName)}</span>
+                <span className="flex size-8 items-center justify-center lm-tile text-xs font-semibold">{initials(me.user.fullName)}</span>
                 <ChevronDown className="hidden size-4 text-ink-400 sm:block" aria-hidden />
               </button>
               {account && (
-                <div className="lm-pop absolute right-0 top-11 z-40 w-64 overflow-hidden rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50">
+                <div className="lm-pop lm-card absolute right-0 top-11 z-40 w-64 rounded-xl border border-ink-600">
                   <div className="border-b border-ink-700 px-4 py-3"><div className="truncate text-sm font-medium text-white">{me.user.fullName}</div><div className="truncate text-xs text-ink-400">{me.user.email}</div>
                     <div className="mt-1 text-xs text-accent-300">{roleName({ role: me.user.role, is_owner: me.user.isOwner, position: me.user.position })}</div>
                     <div className="mt-1 truncate text-xs text-ink-300">{me.tenant?.name ?? "Lensmon AI Platform"}</div></div>

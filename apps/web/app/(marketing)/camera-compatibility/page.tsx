@@ -43,7 +43,7 @@ export default function Compatibility() {
             <p className="mt-2 text-sm leading-relaxed text-slate-600">A small gateway device on your premises connects to cameras on your local network and
               sends video securely out to Lensmon AI. No port forwarding, no public IP, and AI can run on-site to save bandwidth.</p>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-6">
+          <div className="lm-slab rounded-xl border border-slate-200 bg-white p-6">
             <Server className="size-6 text-brand-600" aria-hidden />
             <h3 className="mt-3 font-semibold text-navy-900">Direct connection</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">For cameras or NVRs with a public, static address. For security, Lensmon AI

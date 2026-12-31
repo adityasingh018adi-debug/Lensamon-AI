@@ -52,7 +52,7 @@ export function PricingTable({ plans, full = false }: { plans: PublicPlan[]; ful
           ))}
         </div>
       </div>
-      <div className="mb-8 grid gap-5 rounded-2xl border border-slate-200 bg-white p-6 md:grid-cols-[1fr_auto] md:items-center">
+      <div className="mb-8 grid gap-5 lm-slab rounded-2xl border border-slate-200 bg-white p-6 md:grid-cols-[1fr_auto] md:items-center">
         <div>
           <label htmlFor="cams" className="font-semibold text-navy-900">How many cameras do you have?</label>
           <div className="mt-3 flex items-center gap-4">
@@ -77,7 +77,7 @@ export function PricingTable({ plans, full = false }: { plans: PublicPlan[]; ful
           const hl = p.code === "business";
           const amount = price(p);
           return (
-            <li key={p.code} className={`lm-reveal flex flex-col rounded-2xl border p-7 ${hl ? "border-navy-900 bg-navy-900 text-white shadow-xl shadow-navy-900/25" : "border-slate-200 bg-white"}`}>
+            <li key={p.code} data-tilt className={`lm-reveal flex flex-col rounded-2xl border p-7 ${hl ? "lm-slab-dark border-navy-900 text-white lg:-my-3 lg:py-10" : "lm-slab border-slate-200"}`}>
               <h3 className={`text-xl font-semibold ${hl ? "" : "text-navy-900"}`}>{p.name}</h3>
               <p className={`mt-1 text-sm ${hl ? "text-slate-300" : "text-slate-600"}`}>{p.description}</p>
               <p className="mt-6">
@@ -91,14 +91,14 @@ export function PricingTable({ plans, full = false }: { plans: PublicPlan[]; ful
                   </div>
                 ))}
               </dl>
-              {full && <ul className={`mt-4 flex-1 space-y-2 border-t pt-5 text-sm ${hl ? "border-white/15 text-slate-200" : "border-slate-200 text-slate-700"}`}>{p.features.map((f) => <PlanFeature key={f} feature={f} iconClass={hl ? "text-[#7fa9ff]" : "text-brand-600"} />)}</ul>}
+              {full && <ul className={`mt-4 flex-1 space-y-2 border-t pt-5 text-sm ${hl ? "border-white/15 text-slate-200" : "border-slate-200 text-slate-700"}`}>{p.features.map((f) => <PlanFeature key={f} feature={f} iconClass={hl ? "text-[#a9b8ff]" : "text-brand-600"} />)}</ul>}
               <Link href={cta(p).href} className={`lm-btn mt-6 rounded-lg px-4 py-3 text-center text-sm font-semibold ${hl ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-slate-300 text-navy-900 hover:border-brand-600 hover:text-brand-600"}`}>{cta(p).label}</Link>
             </li>
           );
         })}
       </ul>
       {other.length > 0 && (
-        <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="mt-8 lm-slab rounded-2xl border border-slate-200 bg-white p-6">
           <h3 className="font-semibold text-navy-900">Need a size in between?</h3>
           <ul className="mt-3 divide-y divide-slate-100">
             {other.map((p) => (

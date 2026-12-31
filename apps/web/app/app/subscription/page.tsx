@@ -95,7 +95,7 @@ export default function SubscriptionPage() {
       });
       const rzp = new window.Razorpay!({
         ...r.checkout,
-        theme: { color: "#2f7dff" },
+        theme: { color: "#3f57e6" },
         handler: async (resp: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
           setMsg({ tone: "warning", text: "Confirming your payment…" });
           try {

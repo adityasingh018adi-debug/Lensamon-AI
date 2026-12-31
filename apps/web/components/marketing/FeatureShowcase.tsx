@@ -30,7 +30,7 @@ export function FeatureShowcase() {
         ))}
       </div>
       <div id="f-panel" role="tabpanel" aria-labelledby={`f-tab-${f.id}`} className="lg:col-span-8">
-        <div key={f.id} className="lm-fade overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-navy-900/10">
+        <div key={f.id} className="lm-fade overflow-hidden lm-slab rounded-2xl border border-slate-200 bg-white shadow-xl shadow-navy-900/10">
           <FeatureVisual feature={f} sizes="(min-width: 1024px) 800px, 100vw" />
           <div className="grid gap-5 p-5 sm:grid-cols-5 sm:p-6">
             <div className="sm:col-span-3">

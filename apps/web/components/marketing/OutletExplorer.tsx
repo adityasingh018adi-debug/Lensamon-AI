@@ -19,7 +19,7 @@ export function OutletExplorer() {
   const pct = Math.round((s.done / s.total) * 100);
   const h = "flex items-center gap-2 text-sm font-semibold text-navy-900";
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-navy-900/10">
+    <div className="overflow-hidden lm-slab rounded-2xl border border-slate-200 bg-white shadow-xl shadow-navy-900/10">
       <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3">
         <span className="flex items-center gap-2 text-sm font-semibold text-navy-900"><Building2 className="size-4 text-brand-600" aria-hidden />Your company</span>
         <span className="rounded bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">Demo, sample data</span>

@@ -36,7 +36,7 @@ export default async function Home() {
             { icon: ClipboardCheck, t: "Food safety visibility", b: "Photos, checklists, temperatures" },
           ].map(({ icon: Icon, t, b }) => (
             <li key={t} className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Icon className="size-7 shrink-0 text-brand-600" aria-hidden />
+              <span className="lm-tile size-12"><Icon className="size-6" aria-hidden /></span>
               <span><span className="block font-semibold text-navy-900">{t}</span><span className="block text-sm text-slate-600">{b}</span></span>
             </li>
           ))}
@@ -101,7 +101,7 @@ export default async function Home() {
             <SectionHead title="What our customers say" />
             <ul className="mt-12 grid gap-6 md:grid-cols-3">
               {TESTIMONIALS.map((t) => (
-                <li key={t.name} className="rounded-2xl border border-brand-100 bg-white p-7">
+                <li key={t.name} className="lm-slab rounded-2xl border border-brand-100 bg-white p-7">
                   <p className="text-slate-700">&ldquo;{t.quote}&rdquo;</p>
                   <p className="mt-5 text-sm font-semibold text-navy-900">{t.name}</p>
                   <p className="text-xs text-slate-600">{t.role}, {t.company}</p>
@@ -139,10 +139,10 @@ export default async function Home() {
       <section id="demo" className="scroll-mt-16 bg-navy-900 text-white" style={{ colorScheme: "dark" }}>
         <div className={`${container} grid gap-12 py-20 lg:grid-cols-2 lg:py-28`}>
           <div>
-            <h2 className="text-3xl font-bold leading-tight tracking-tight sm:text-5xl">Every Kitchen. Every Outlet. Every Standard. <span className="text-[#7fa9ff]">Monitored Intelligently.</span></h2>
+            <h2 className="text-3xl font-bold leading-tight tracking-tight sm:text-5xl">Every Kitchen. Every Outlet. Every Standard. <span className="text-[#a9b8ff]">Monitored Intelligently.</span></h2>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-slate-300">Tell us about your kitchens and outlets. We&apos;ll set up a guided demo on your own CCTV and reply within one business day.</p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-navy-800/70 p-6 sm:p-8">
+          <div className="lm-slab-dark rounded-2xl border border-white/10 p-6 sm:p-8">
             <h3 className="mb-5 text-lg font-semibold">Request a demo</h3>
             <DemoRequestForm />
           </div>

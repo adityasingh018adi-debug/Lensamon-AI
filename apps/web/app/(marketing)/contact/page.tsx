@@ -24,7 +24,7 @@ export default function Contact() {
         {items.length > 0 && (
           <ul className="space-y-4 lg:col-span-2">
             {items.map(({ icon: Icon, label, value, href }) => (
-              <li key={label} className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+              <li key={label} className="flex items-start gap-4 lm-slab rounded-2xl border border-slate-200 bg-white p-5">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Icon className="size-5" aria-hidden /></span>
                 <span>
                   <span className="block text-xs font-medium uppercase tracking-wider text-slate-500">{label}</span>

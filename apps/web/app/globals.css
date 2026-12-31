@@ -1,39 +1,48 @@
 @import "tailwindcss";
 
-/* Lensmon AI design tokens: dark enterprise app, blue primary, cyan for live and AI. */
+/* Lensmon AI design tokens: stainless steel and cobalt. Graphite and steel surfaces with real thickness, one cobalt accent,
+   ice blue for the live scan. Green, amber, orange and red are kept for camera and alert status only. */
 @theme {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --color-ink-950: #080d18;
-  --color-ink-900: #0c1322;
-  --color-ink-850: #101827;
-  --color-ink-800: #151f30;
-  --color-ink-750: #1b273b;
-  --color-ink-700: #243248;
-  --color-ink-600: #34445f;
-  --color-ink-400: #8290a8;
-  --color-ink-300: #a1acbf;
-  --color-ink-200: #c5cedc;
-  --color-ink-100: #f5f7fc;
+  --color-ink-950: #0f1013;
+  --color-ink-900: #15161a;
+  --color-ink-850: #1a1b20;
+  --color-ink-800: #202227;
+  --color-ink-750: #292b32;
+  --color-ink-700: #34363e;
+  --color-ink-600: #4a4d57;
+  --color-ink-400: #9599a4;
+  --color-ink-300: #b0b3bc;
+  --color-ink-200: #d0d2d8;
+  --color-ink-100: #f4f5f7;
 
-  --color-accent-300: #9cc0ff;
-  --color-accent-400: #6ba0ff;
-  --color-accent-500: #4285ff;
-  --color-accent-600: #2b68e8;
-  --color-accent-700: #2257c9;
+  --color-accent-300: #b3c0ff;
+  --color-accent-400: #8094ff;
+  --color-accent-500: #5b78ff;
+  --color-accent-600: #3f57e6;
+  --color-accent-700: #3347c4;
 
-  /* Marketing site: blue, white and navy */
-  --color-brand-50: #eef5ff;
-  --color-brand-100: #dce9ff;
-  --color-brand-600: #0755f5;
-  --color-brand-700: #0546cc;
-  --color-navy-950: #050f28;
-  --color-navy-900: #071b43;
-  --color-navy-800: #0c2657;
-  --color-navy-text: #17233d;
+  /* Public site: the same steel and cobalt in daylight */
+  --color-brand-50: #eceef1;
+  --color-brand-100: #dbe1ff;
+  --color-brand-600: #3049d8;
+  --color-brand-700: #2439b3;
+  --color-navy-950: #0f1013;
+  --color-navy-900: #1b1d22;
+  --color-navy-800: #282a31;
+  --color-navy-text: #1f2127;
+  --color-slate-100: #eceef1;
+  --color-slate-200: #d9dce1;
+  --color-slate-300: #c0c4cc;
+  --color-slate-400: #8f949f;
+  --color-slate-500: #6a6f7a;
+  --color-slate-600: #4b4f59;
+  --color-slate-700: #373a43;
+  --color-slate-900: #1b1d22;
 
-  /* Chart series (validated for the dark surface #151f30) */
+  /* Chart series (validated for the dark surface #202227) */
   --color-series-1: #338ced;
   --color-series-2: #e76624;
   --color-series-3: #00a888;
@@ -44,17 +53,17 @@
   --color-serious: #f18a59;
   --color-critical: #f05252;
   --color-critical-strong: #cf3636; /* behind white text */
-  --color-cyan: #26d9ff;
+  --color-cyan: #a9d4ff;
 }
 
 html { color-scheme: dark; }
 body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-font-smoothing: antialiased; }
 
-/* Public website: light blue-and-white scheme (the signed-in app stays dark) */
-.site-light { color-scheme: light; background: #fff; color: var(--color-navy-text); }
+/* Public website: light steel scheme (the signed-in app stays dark) */
+.site-light { color-scheme: light; background: #f7f8f9; color: var(--color-navy-text); }
 .site-light :focus-visible { outline-color: var(--color-brand-600); }
 /* Marketing light sections opt out of the dark scheme */
-.surface-light { color-scheme: light; background: #f6f8fb; color: #0d172a; }
+.surface-light { color-scheme: light; background: #f7f8f9; color: #1b1d22; }
 
 :focus-visible { outline: 2px solid var(--color-accent-400); outline-offset: 2px; }
 
@@ -67,15 +76,40 @@ body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-fo
 @keyframes lm-fade { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 .lm-fade { animation: lm-fade .6s ease-out both; }
 
-/* App surfaces: a fine light edge on top gives cards depth without glow. */
-.lm-card { background: linear-gradient(180deg, color-mix(in srgb, var(--color-ink-800) 92%, #fff 3%), var(--color-ink-800) 72px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 1px 2px rgb(0 0 0 / .25), 0 8px 24px -16px rgb(0 0 0 / .6); }
-.lm-lift { transition: border-color .18s, transform .18s; }
-.lm-lift:hover { border-color: var(--color-ink-600); transform: translateY(-1px); }
+/* ---- 3D surfaces. Every raised part has the same light from above: a lit top edge, a visible side, a shadow below. ---- */
+:root { --lit: rgb(255 255 255 / .1); --side: #0a0b0d; --drop: rgb(0 0 0 / .55); }
+.site-light { --lit: #fff; --side: #c3c7cf; --drop: rgb(27 29 34 / .2); }
+/* A raised steel plate: cards and panels */
+.lm-card { background: linear-gradient(180deg, #282a31, var(--color-ink-800) 56px, #1c1e23); box-shadow: inset 0 1px 0 var(--lit), 0 4px 0 -1px var(--side), 0 18px 30px -18px var(--drop); }
+.lm-slab { background: linear-gradient(180deg, #fff, #f6f7f9); box-shadow: inset 0 1px 0 var(--lit), 0 5px 0 -1px var(--side), 0 24px 34px -20px var(--drop); }
+.lm-slab-dark { background: linear-gradient(180deg, #33363e, #1b1d22 40%); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 7px 0 -1px #08090a, 0 34px 44px -22px rgb(27 29 34 / .55); }
+/* A key that goes down when pressed: buttons */
+.lm-key, .lm-btn.bg-brand-600, .lm-btn.border { box-shadow: inset 0 1px 0 var(--key-lit, rgb(255 255 255 / .28)), 0 3px 0 var(--key-side, #24328e), 0 9px 14px -6px var(--drop); transition: translate .12s, box-shadow .12s, background-color .18s, border-color .18s, color .18s; }
+.lm-key:hover:not(:disabled), .lm-btn.bg-brand-600:hover, .lm-btn.border:hover { translate: 0 -1px; box-shadow: inset 0 1px 0 var(--key-lit, rgb(255 255 255 / .28)), 0 4px 0 var(--key-side, #24328e), 0 12px 18px -6px var(--drop); }
+.lm-key:active:not(:disabled), .lm-btn.bg-brand-600:active, .lm-btn.border:active { translate: 0 2px; box-shadow: inset 0 1px 0 var(--key-lit, rgb(255 255 255 / .2)), 0 1px 0 var(--key-side, #24328e), 0 3px 5px -3px var(--drop); }
+.lm-key-blue, .lm-btn.bg-brand-600 { background-image: linear-gradient(180deg, rgb(255 255 255 / .14), transparent 60%); }
+.lm-key-steel { --key-side: #0a0b0d; --key-lit: rgb(255 255 255 / .16); background-image: linear-gradient(180deg, #3b3e47, #292b32); }
+.lm-key-red { --key-side: #7d1d1d; background-image: linear-gradient(180deg, rgb(255 255 255 / .14), transparent 60%); }
+.lm-btn.border { --key-side: #aeb3bd; --key-lit: #fff; background-image: linear-gradient(180deg, #fff, #e9ebef); }
+.bg-navy-950 .lm-btn.border, .bg-navy-900 .lm-btn.border { --key-side: #08090a; --key-lit: rgb(255 255 255 / .25); background-image: linear-gradient(180deg, #44474f, #2a2c33); }
+/* Pressed into the plate: inputs, search, chart and video beds */
+.lm-well { box-shadow: inset 0 2px 5px rgb(0 0 0 / .5), inset 0 0 0 1px rgb(0 0 0 / .12), 0 1px 0 rgb(255 255 255 / .07); }
+.site-light .lm-well { box-shadow: inset 0 2px 4px rgb(27 29 34 / .14), 0 1px 0 #fff; }
+/* A small raised tile that carries an icon */
+.lm-tile { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: .6rem; background: linear-gradient(160deg, #474a55, #26282e); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 3px 0 -.5px #0a0b0d, 0 8px 12px -6px var(--drop); }
+.site-light .lm-tile { color: #fff; background: linear-gradient(160deg, #5a72f2, var(--color-brand-700)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 4px 0 -.5px #1b2a86, 0 12px 16px -8px rgb(48 73 216 / .55); }
+.lm-rail { background: linear-gradient(90deg, #15161a, #1b1c21); box-shadow: inset -1px 0 0 rgb(255 255 255 / .04), 8px 0 24px -14px rgb(0 0 0 / .8); }
+.lm-nav-on { background: linear-gradient(180deg, #3a3e4d, #2a2d38); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 2px 0 #0a0b0d, 0 8px 12px -8px rgb(0 0 0 / .8); }
+.lm-floor { background: radial-gradient(1100px 520px at 60% -120px, #24262d, transparent 70%) var(--color-ink-950) no-repeat; }
+.lm-lift { transition: border-color .18s, translate .18s; }
+.lm-lift:hover { border-color: var(--color-ink-600); translate: 0 -2px; }
+/* Leans a little towards the pointer. Motion3D sets the two angles; touch screens and reduced motion stay flat. */
+[data-tilt] { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .28s cubic-bezier(.2, .7, .2, 1), border-color .18s, translate .18s; }
 .lm-glass { background: color-mix(in srgb, var(--color-ink-850) 82%, transparent); backdrop-filter: blur(14px) saturate(140%); }
 /* Opacity only: a transform here would trap fixed dialogs inside the page. */
 @keyframes lm-page { from { opacity: 0 } }
 .lm-page { animation: lm-page .22s ease-out; }
-@keyframes lm-pop { from { opacity: 0; transform: translateY(-6px) scale(.985) } }
+@keyframes lm-pop { from { opacity: 0; transform: perspective(900px) translateY(-10px) rotateX(-7deg) scale(.98) } }
 .lm-pop { animation: lm-pop .16s ease-out; }
 @keyframes lm-shimmer { to { background-position: -200% 0 } }
 .lm-skeleton { border-radius: .5rem; background: linear-gradient(90deg, var(--color-ink-800) 25%, var(--color-ink-750) 50%, var(--color-ink-800) 75%) 0 0 / 200% 100%; animation: lm-shimmer 1.6s linear infinite; }
@@ -85,9 +119,8 @@ body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-fo
 .lm-ring { transform-box: fill-box; transform-origin: center; animation: lm-ring 2.6s ease-out infinite; }
 
 /* Public site motion. The reduced-motion rule above switches all of it off. */
-@keyframes lm-rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
+@keyframes lm-rise { from { opacity: 0; translate: 0 18px } to { opacity: 1; translate: none } } /* not transform: that belongs to the tilt */
 .lm-rise { animation: lm-rise .8s cubic-bezier(.2, .7, .2, 1) both; }
-@keyframes lm-zoom { from { transform: translateY(-50%) scale(1) } to { transform: translateY(-50%) scale(1.06) } }
 @keyframes lm-slide { from { opacity: 0; transform: translateX(48px) } to { opacity: 1; transform: none } }
 .lm-slide { animation: lm-slide .7s cubic-bezier(.2, .7, .2, 1) 1.5s both; }
 @keyframes lm-box { from { opacity: 0; transform: scale(1.12) } to { opacity: 1; transform: none } }
@@ -96,23 +129,19 @@ body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-fo
 .lm-glow { animation: lm-glow 8s ease-in-out infinite; }
 @keyframes lm-menu { from { opacity: 0; transform: translateY(-8px) } to { opacity: 1; transform: none } }
 .lm-menu { animation: lm-menu .2s ease-out both; }
-.lm-btn { transition: background-color .2s, border-color .2s, color .2s, transform .2s; }
-.lm-btn:hover { transform: translateY(-1px); }
 @keyframes lm-grow-x { from { transform: scaleX(0) } }
 @keyframes lm-grow-y { from { transform: scaleY(0) } }
 .lm-grow-x { transform-origin: left; animation: lm-grow-x .8s ease-out both; }
 .lm-grow-y { transform-origin: bottom; animation: lm-grow-y .8s ease-out both; }
+@keyframes lm-stand { from { transform: perspective(1500px) rotateX(34deg) scale(.94) } to { transform: perspective(1500px) rotateX(0deg) } }
 /* Sections appear as they scroll in. Browsers without scroll-driven animations simply show them. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .lm-reveal { animation: lm-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+    /* The product preview stands up from the table as it comes into view. */
+    .lm-stand { transform-origin: 50% 100%; animation: lm-stand linear both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
   }
 }
-/* The hero photo keeps its 3:2 shape while covering its area, so detection boxes stay on the people. */
-.lm-stage-wrap { container-type: size; }
-.lm-stage { position: absolute; right: 0; top: 50%; width: max(100cqw, 150cqh); aspect-ratio: 3 / 2; transform: translateY(-50%); transform-origin: 80% 50%; }
-.lm-zoom { animation: lm-zoom 18s ease-in-out infinite alternate; }
-
 /* Invoices: print only the invoice sheet, on white paper. */
 @media print {
   @page { margin: 12mm; }

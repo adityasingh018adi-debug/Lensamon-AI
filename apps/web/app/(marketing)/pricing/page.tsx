@@ -15,7 +15,7 @@ export default async function Pricing() {
       </PageHero>
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         {plans ? <PricingTable plans={plans} full /> : (
-          <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">Pricing is temporarily unavailable. Please contact us for a quote.</p>
+          <p className="lm-slab rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">Pricing is temporarily unavailable. Please contact us for a quote.</p>
         )}
         <div className="mx-auto mt-14 max-w-3xl space-y-4 text-sm text-slate-600">
           <p><b className="text-navy-text">What counts as a camera?</b> Each video stream you connect, including each NVR channel.</p>

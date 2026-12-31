@@ -4,7 +4,7 @@ import type { LucideIcon } from "lucide-react";
 export function PageHero({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (
     <section className="relative overflow-hidden border-b border-slate-200">
-      <div className="absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,rgba(7,85,245,0.10),transparent)]" aria-hidden />
+      <div className="absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,rgba(120,126,140,0.28),transparent)]" aria-hidden />
       <div className="relative mx-auto max-w-4xl px-4 py-20 text-center sm:px-6">
         <div className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-600">{eyebrow}</div>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight text-navy-900 sm:text-4xl">{title}</h1>
@@ -18,8 +18,8 @@ export function FeatureGrid({ items, light = false }: { items: { icon: LucideIco
   return (
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {items.map(({ icon: Icon, title, body }) => (
-        <div key={title} className={light ? "rounded-xl border border-slate-200 bg-white p-6" : "rounded-xl border border-slate-200 bg-white p-6"}>
-          <div className={light ? "flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600" : "flex size-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600"}>
+        <div key={title} data-tilt className="lm-slab rounded-xl border border-slate-200 bg-white p-6">
+          <div className="lm-tile size-11">
             <Icon className="size-5" aria-hidden />
           </div>
           <h3 className={light ? "mt-4 text-base font-semibold text-slate-900" : "mt-4 text-base font-semibold text-navy-900"}>{title}</h3>
@@ -40,7 +40,7 @@ export function Prose({ children }: { children: ReactNode }) {
 
 export function Faq({ items }: { items: { q: string; a: ReactNode }[] }) {
   return (
-    <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+    <div className="divide-y divide-slate-200 lm-slab rounded-xl border border-slate-200 bg-white">
       {items.map(({ q, a }) => (
         <details key={q} className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium text-navy-900">

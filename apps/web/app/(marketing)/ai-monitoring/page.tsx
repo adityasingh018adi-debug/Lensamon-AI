@@ -20,7 +20,7 @@ export default function AiMonitoring() {
           {FEATURES.map((f) => {
             const Icon = f.icon;
             return (
-              <li key={f.id} id={f.id} className="lm-reveal flex scroll-mt-24 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <li key={f.id} id={f.id} className="lm-reveal flex scroll-mt-24 flex-col overflow-hidden lm-slab rounded-2xl border border-slate-200 bg-white">
                 <FeatureVisual feature={f} small sizes="(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw" />
                 <div className="flex flex-1 flex-col p-5">
                   <h3 className="flex items-center gap-2.5 text-lg font-semibold text-navy-900"><Icon className="size-5 text-brand-600" aria-hidden />{f.title}</h3>

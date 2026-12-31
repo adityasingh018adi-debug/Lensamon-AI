@@ -6,12 +6,12 @@ export { cx };
 
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
 const btn: Record<BtnVariant, string> = {
-  primary: "bg-accent-600 text-white hover:bg-accent-700 disabled:bg-accent-700/60",
-  secondary: "border border-ink-600 bg-ink-800 text-ink-100 hover:bg-ink-750 hover:border-ink-400",
+  primary: "lm-key lm-key-blue bg-accent-600 text-white hover:bg-accent-700 disabled:bg-accent-700/60",
+  secondary: "lm-key lm-key-steel border border-ink-600 bg-ink-800 text-ink-100 hover:bg-ink-750 hover:border-ink-400",
   ghost: "text-ink-200 hover:bg-ink-750 hover:text-white",
-  danger: "bg-critical-strong text-white hover:brightness-110",
+  danger: "lm-key lm-key-red bg-critical-strong text-white hover:brightness-110",
 };
-const btnBase = "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 h-9 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+const btnBase = "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 h-9 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60";
 
 export function Button({ variant = "primary", className, ...p }: ComponentProps<"button"> & { variant?: BtnVariant }) {
   return <button className={cx(btnBase, btn[variant], className)} {...p} />;
@@ -57,15 +57,17 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
     </label>
   );
 }
-const inputCls = "w-full rounded-lg border border-ink-600 bg-ink-900 px-3 h-9 text-sm text-ink-100 placeholder:text-ink-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/25";
+/** Fills its space unless the caller gives a width. */
+const width = (c?: string) => !/(^|\s)w-/.test(c ?? "") && "w-full";
+const inputCls = "lm-well rounded-lg border border-ink-600 bg-ink-900 px-3 h-9 text-sm text-ink-100 placeholder:text-ink-400 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-500/25";
 export function Input({ className, ...p }: ComponentProps<"input">) {
-  return <input className={cx(inputCls, className)} {...p} />;
+  return <input className={cx(inputCls, width(className), className)} {...p} />;
 }
 export function Select({ className, ...p }: ComponentProps<"select">) {
-  return <select className={cx(inputCls, "pr-8", className)} {...p} />;
+  return <select className={cx(inputCls, width(className), "pr-8", className)} {...p} />;
 }
 export function Textarea({ className, ...p }: ComponentProps<"textarea">) {
-  return <textarea className={cx(inputCls, "h-auto py-2", className)} {...p} />;
+  return <textarea className={cx(inputCls, width(className), "h-auto py-2", className)} {...p} />;
 }
 
 type Tone = "neutral" | "accent" | "good" | "warning" | "serious" | "critical";
@@ -96,10 +98,10 @@ export function SubscriptionBadge({ status }: { status: string | null | undefine
 /** KPI tile. `value` must come from real data; pass null to show an em dash. */
 export function Stat({ label, value, sub, icon, tone }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; tone?: "good" | "critical" | "warning" }) {
   return (
-    <Card className="lm-lift px-4 py-4">
+    <Card data-tilt className="lm-lift px-4 py-4">
       <div className="flex items-center justify-between text-xs font-medium text-ink-300">
         <span>{label}</span>
-        <span className={cx("text-ink-400", tone === "good" && "text-good", tone === "critical" && "text-critical", tone === "warning" && "text-warning")}>{icon}</span>
+        <span className={cx(!!icon && "lm-tile size-8", tone === "good" && "text-good", tone === "critical" && "text-critical", tone === "warning" && "text-warning")}>{icon}</span>
       </div>
       <div className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-white">{value}</div>
       {sub && <div className="mt-1 text-xs text-ink-400">{sub}</div>}
@@ -135,7 +137,7 @@ export function Modal({ open, title, onClose, children, width = "max-w-lg" }: { 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink-950/80 p-4 pt-[8vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cx("lm-pop w-full rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50", width)}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx("lm-pop lm-card w-full rounded-xl border border-ink-600", width)}>
         <div className="flex items-center justify-between border-b border-ink-700 px-5 py-3.5">
           <h2 className="text-sm font-semibold text-white">{title}</h2>
           <button onClick={onClose} className="rounded-md px-2 text-lg leading-none text-ink-300 hover:text-white" aria-label="Close">×</button>

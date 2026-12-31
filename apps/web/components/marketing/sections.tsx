@@ -23,7 +23,7 @@ export function IndustryCards({ linked = true }: { linked?: boolean }) {
   return (
     <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
       {INDUSTRY_CARDS.map((c) => (
-        <li key={c.id} id={linked ? undefined : c.id} className="lm-reveal group relative flex scroll-mt-24 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-xl hover:shadow-navy-900/15">
+        <li key={c.id} id={linked ? undefined : c.id} data-tilt className="lm-reveal group relative flex scroll-mt-24 flex-col overflow-hidden lm-slab rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-xl hover:shadow-navy-900/15">
           <div className="relative aspect-[4/3] overflow-hidden">
             <Image src={c.photo} alt="" fill sizes="(min-width: 1024px) 300px, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]" />
           </div>
@@ -51,10 +51,10 @@ export function HospitalityDashboard() {
   const alerts = [["Person in restricted zone", "Central kitchen, cold room", "2:14 pm", "bg-[#c81e1e]"], ["Hygiene photo: no hairnet", "Outlet 02, kitchen", "1:00 pm", "bg-warning"], ["Camera offline", "Outlet 03, kitchen", "11:20 am", "bg-slate-400"], ["Vehicle at dispatch bay", "Central kitchen, bay 2", "4:40 am", "bg-brand-600"], ["Person detected after hours", "Outlet 04, store room", "12:48 am", "bg-[#c81e1e]"]];
   const branches: [string, number][] = [["Central kitchen", 94], ["Outlet 01", 100], ["Outlet 02", 88], ["Outlet 03", 75], ["Outlet 04", 100], ["Outlet 05", 100]];
   const week = [82, 86, 84, 91, 89, 95, 93];
-  const card = "rounded-xl border border-slate-200 bg-white p-3.5";
+  const card = "lm-slab rounded-xl border border-slate-200 bg-white p-3.5";
   return (
-    <figure className="lm-reveal">
-      <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#f3f7ff] text-navy-text shadow-2xl shadow-black/40">
+    <figure>
+      <div className="lm-stand overflow-hidden rounded-2xl border border-white/15 bg-[#eceef1] text-navy-text shadow-2xl shadow-black/40">
         <div className="grid lg:grid-cols-[200px_1fr]">
           <div className="hidden bg-white p-3 lg:block">
             <ul className="space-y-0.5 text-[13px]">
@@ -180,7 +180,7 @@ export function ReportsSection() {
           </li>
         ))}
       </ul>
-      <figure className="lm-reveal overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-navy-900/10 lg:col-span-3">
+      <figure className="lm-reveal overflow-hidden lm-slab rounded-2xl border border-slate-200 bg-white shadow-xl shadow-navy-900/10 lg:col-span-3">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <span className="font-semibold text-navy-900">Incident report</span>
           <span className="flex items-center gap-2 text-xs font-medium text-slate-700"><span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2 py-1"><FileText className="size-3.5" aria-hidden />PDF</span><span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2 py-1"><FileSpreadsheet className="size-3.5" aria-hidden />Excel</span></span>

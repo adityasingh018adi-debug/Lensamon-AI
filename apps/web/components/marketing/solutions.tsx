@@ -34,7 +34,7 @@ export function SolutionTabs() {
         </div>
         <ul className="mt-8 grid gap-5 sm:grid-cols-2">
           {current.cases.map(({ icon: Icon, title, body }) => (
-            <li key={title} className="flex gap-4 rounded-xl border border-slate-200 bg-white p-5">
+            <li key={title} className="flex gap-4 lm-slab rounded-xl border border-slate-200 bg-white p-5">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600"><Icon className="size-5" aria-hidden /></span>
               <div>
                 <h3 className="font-semibold text-navy-900">{title}</h3>
