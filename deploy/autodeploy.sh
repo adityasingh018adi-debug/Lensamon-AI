@@ -3,7 +3,7 @@
 #
 #   autodeploy.sh --install   set up the 5-minute schedule, then deploy now
 #   autodeploy.sh             (cron) deploy new website changes, if any
-#   autodeploy.sh --all       deploy everything by hand, including API and database migrations
+#   autodeploy.sh --all       deploy everything by hand, including API, AI and database migrations
 #
 # The scheduled run only handles website changes (apps/web, apps/edge, docs). Anything else, such as API or database
 # changes, waits for --all. A deploy counts as done only after it succeeds, so a failed one is retried.
@@ -46,13 +46,20 @@ if [ -n "$old" ] && [ "$MODE" != --all ]; then
 fi
 
 say "deploying ${new:0:7}"
+before=$(git rev-parse HEAD)
 git merge -q --ff-only "$new"
+# Bash still runs the old copy of this file: start the new one when it changed.
+git diff --quiet "$before" HEAD -- deploy/autodeploy.sh || exec /bin/bash "$REPO/deploy/autodeploy.sh" $MODE
 cd deploy
 dc() { docker compose -f docker-compose.prod.yml "$@"; }
 if [ "$MODE" = --all ]; then
+  # The AI service is in its own profile, so "up" alone leaves it out. Update it when this server runs it.
+  AI=$(dc --profile ai ps -aq ai)
   dc build api web
+  [ -z "$AI" ] || dc --profile ai build ai
   dc --profile tools run --rm migrate
   dc up -d
+  [ -z "$AI" ] || dc --profile ai up -d ai
 else
   dc build web
 fi
