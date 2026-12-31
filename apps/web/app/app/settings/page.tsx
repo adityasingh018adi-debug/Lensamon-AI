@@ -24,7 +24,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Company profile" description={`Account ID: ${data.slug}`} />
           <form className="space-y-4 p-5" onSubmit={async (e) => {
@@ -37,7 +37,7 @@ export default function SettingsPage() {
             } catch (err) { setMsg({ tone: "critical", text: errorMessage(err) }); } finally { setBusy(false); }
           }}>
             {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-            <fieldset disabled={!edit} className="grid gap-4 sm:grid-cols-2">
+            <fieldset disabled={!edit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {fields.map(([k, label, col]) => <Field key={k} label={label}><Input name={k} defaultValue={data[col] ?? ""} required={k === "name"} /></Field>)}
             </fieldset>
             {edit ? <Button disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button> : <p className="text-xs text-ink-400">Only Client Admins can edit the company profile.</p>}

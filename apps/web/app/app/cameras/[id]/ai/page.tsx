@@ -128,7 +128,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
               <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)} className={cx("rounded-full border px-4 py-1.5 text-sm font-medium", group === g ? "border-accent-400 bg-accent-500/20 text-white" : "border-ink-600 text-ink-300 hover:text-white")}>{label}</button>
             ))}
           </div>
-          <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
             {AI_PRESETS.filter((p) => p.group === group).map((p) => {
               const ok = s.plan.types.includes(p.type) && s.zones.length < 20 && s.rules.length < 20;
               return (
@@ -144,7 +144,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
         </Card>
       )}
 
-      <div id="draw-area" className="grid scroll-mt-20 gap-4 lg:grid-cols-3">
+      <div id="draw-area" className="grid grid-cols-1 scroll-mt-20 gap-4 lg:grid-cols-3">
         <Card className="self-start overflow-hidden lg:col-span-2">
           <CameraFrame resolution={cam.data.camera.resolution}>
             {live ? <LivePlayer cameraId={id} stream="sub" className="absolute inset-0" overlay={(size) => <AiBoxes ai={liveAi} size={size} />} /> : <NoVideo>Live video is not enabled, so zones are drawn on a blank frame.</NoVideo>}
@@ -155,7 +155,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
             <div className="space-y-3 border-t border-ink-700 px-4 py-3">
               {draft.preset && <p className="text-sm text-ink-100"><strong>{draft.preset.label}.</strong> {draft.preset.help}{draft.preset.type === "area_check" ? " When you press Save, a photo is taken: the area must be clear, clean and with nobody in it." : ""}</p>}
               <p className="text-xs text-ink-300">Click on the picture to place the corners of the area ({draft.points.length} placed; at least 3). The zone closes automatically.</p>
-              <div className="grid gap-3 sm:grid-cols-[1fr,auto]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr,auto]">
                 <Field label="Zone name"><Input value={draft.name} maxLength={80} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. Loading bay" /></Field>
                 {!draft.preset && <Field label="Type">
                   <Select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as Draft["kind"] })}>

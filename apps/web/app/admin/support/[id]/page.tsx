@@ -41,7 +41,7 @@ export default function StaffTicket({ params }: { params: Promise<{ id: string }
       <Link href="/admin/support" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Support tickets</Link>
       <PageHeader title={`#${t.ticket_no} ${t.subject}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><TicketStatus status={t.status} staff /><PriorityBadge priority={t.priority} /> {categoryLabel(t.category)} · opened {dateTime(t.created_at)}</span>} />
-      <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_300px]">
         <div className="space-y-5">
           <Thread messages={data.messages} staffView />
           {t.status === "closed" ? <Alert tone="neutral">This ticket is closed. You can still add internal notes.</Alert> : null}

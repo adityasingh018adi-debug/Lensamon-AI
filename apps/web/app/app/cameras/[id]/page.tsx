@@ -56,7 +56,7 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
           {manage && <ButtonLink variant="secondary" href={`/app/cameras/${c.id}/ai`}><Brain className="size-4" /> AI analysis</ButtonLink>}
           {manage && meta.data && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil className="size-4" /> Edit</Button>}
         </>} />
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="self-start overflow-hidden lg:col-span-2">
           <div id="detail-player" className="relative aspect-video bg-black">
             {live ? <LivePlayer key={`${c.id}-${hd}`} cameraId={c.id} stream={hd ? "main" : "sub"} className="size-full" onStats={setStats} overlay={(size) => <AiBoxes ai={ai} size={size} />} />

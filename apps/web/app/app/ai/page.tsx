@@ -38,7 +38,7 @@ export default function AiOverviewPage() {
           <AiCheck cameras={data.cameras} onDone={reload} />
         </>
       )}
-      <div className="mb-4 grid gap-4 md:grid-cols-2">
+      <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card className="px-5 py-4">
           <div className="text-xs font-medium text-ink-300">Included in your plan</div>
           <div className="mt-2 flex flex-wrap gap-1.5">

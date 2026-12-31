@@ -10,7 +10,7 @@ type Edge = { devices: { status: string; last_seen_at: string | null }[] };
 export default function IntegrationsPage() {
   const ai = useApi<Ai>("/tenant/ai/overview"), cams = useApi<{ cameras: unknown[] }>("/tenant/cameras"), edge = useApi<Edge>("/tenant/edge-devices");
   const error = ai.error ?? cams.error ?? edge.error;
-  if (!error && (!ai.data || !cams.data || !edge.data)) return <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-40" />)}</div>;
+  if (!error && (!ai.data || !cams.data || !edge.data)) return <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-40" />)}</div>;
   const n = cams.data?.cameras.length ?? 0, online = edge.data?.devices.filter((d) => edgeOnline(d)).length ?? 0, devices = edge.data?.devices.length ?? 0;
   const mail = ai.data?.plan.email && ai.data.emailDelivery;
   const soon = <Badge>Coming soon</Badge>;
@@ -18,7 +18,7 @@ export default function IntegrationsPage() {
     <>
       <PageHeader title="Integrations" description="What Lensmon connects to today, and what is planned." />
       {error && <div className="mb-4"><Alert tone="critical">{error}</Alert></div>}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Item icon={Cctv} title="IP cameras and recorders" badge={n ? <Badge tone="good" dot>{n} connected</Badge> : <Badge>None yet</Badge>} action={<ButtonLink variant="secondary" href="/app/cameras">Manage cameras</ButtonLink>}>RTSP and ONVIF cameras, and NVR or DVR channels from Hikvision, Dahua, CP Plus and others. Passwords are stored encrypted and never shown.</Item>
         <Item icon={Cable} title="Edge device" badge={devices ? <Badge tone={online ? "good" : "critical"} dot>{online} of {devices} online</Badge> : <Badge>None yet</Badge>} action={<ButtonLink variant="secondary" href="/app/cameras/edge">Manage devices</ButtonLink>}>A small program on a PC at your site. It sends camera video out safely, so no port has to be opened on your router.</Item>
         <Item icon={Mail} title="Email alerts" badge={mail ? <Badge tone="good" dot>On</Badge> : <Badge>{ai.data?.plan.email ? "Not available on this server" : "Not in your plan"}</Badge>} action={<ButtonLink variant="secondary" href="/app/settings">Choose what you get</ButtonLink>}>Alerts and daily summaries by email. Each person sets the lowest priority they want.</Item>

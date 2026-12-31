@@ -68,7 +68,7 @@ export default function BranchesPage() {
           void run(() => api(b ? `/tenant/branches/${b.id}` : "/tenant/branches", { method: b ? "PATCH" : "POST", body }));
         }}>
           {formError && <Alert tone="critical">{formError}</Alert>}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Branch name"><Input name="name" required maxLength={120} defaultValue={b?.name} /></Field>
             <Field label="Code (optional)"><Input name="code" maxLength={30} defaultValue={b?.code ?? ""} /></Field>
             <Field label="Address"><Input name="addressLine" maxLength={300} defaultValue={b?.address_line ?? ""} /></Field>

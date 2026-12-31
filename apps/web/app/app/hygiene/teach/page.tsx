@@ -86,7 +86,7 @@ function Collect({ d, reload }: { d: Data; reload: () => Promise<unknown> }) {
       <div className="space-y-4 p-5">
         {!d.cameras.length ? <p className="text-sm text-ink-300">Add a camera first.</p> : (
           <fieldset><legend className="mb-2 text-sm font-medium text-ink-100">Cameras</legend>
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {d.cameras.map((c) => (
                 <li key={c.id}><label className="flex h-full cursor-pointer items-start gap-3 rounded-lg border border-ink-700 p-3 text-sm">
                   <input type="checkbox" className="mt-1" checked={cams.includes(c.id)} onChange={(e) => setCams((x) => (e.target.checked ? [...x, c.id] : x.filter((i) => i !== c.id)))} />
@@ -97,7 +97,7 @@ function Collect({ d, reload }: { d: Data; reload: () => Promise<unknown> }) {
             </ul>
           </fieldset>
         )}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="From"><Input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
           <Field label="Until"><Input type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
           <Field label="One picture every"><Select value={every} onChange={(e) => setEvery(Number(e.target.value))}>{[5, 10, 20, 30, 60].map((m) => <option key={m} value={m}>{m} minutes</option>)}</Select></Field>
@@ -144,7 +144,7 @@ function Marking({ todo, active, reload }: { todo: number; active: boolean; relo
         {err && <div className="mb-4"><Alert tone="critical">{err}</Alert></div>}
         {!cur ? (todo > 0 ? <Button disabled={busy} onClick={() => void load()}>Start marking</Button>
           : <EmptyState title="No photos to mark">{active ? "Photos appear here when people are close to the chosen cameras. Come back later." : "Start collecting first."}</EmptyState>) : (
-          <div className="grid gap-5 md:grid-cols-[minmax(0,20rem)_1fr]">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,20rem)_1fr]">
             <figure>
               <img key={cur.id} src={`/api/tenant/training/samples/${cur.id}/image`} alt="Person to mark" className="mx-auto max-h-[26rem] w-full rounded-lg bg-black object-contain" />
               <figcaption className="mt-2 text-xs text-ink-400">{cur.camera}, {when(cur.taken_at)}</figcaption>
@@ -177,7 +177,7 @@ function Progress({ d }: { d: Data }) {
   return (
     <Card>
       <CardHeader title="3. Progress" description={`A first test model needs about ${d.firstModel} photos with each item and ${d.firstModel} without.`} />
-      <div className="grid gap-6 p-5 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 p-5 md:grid-cols-3">
         {ITEMS.map((i) => (
           <div key={i.key}>
             <div className="mb-2 text-sm font-medium text-ink-100">{i.label}</div>

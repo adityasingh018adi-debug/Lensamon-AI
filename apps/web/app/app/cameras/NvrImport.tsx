@@ -96,7 +96,7 @@ export function NvrImport({ meta, onClose, onSaved }: { meta: Meta; onClose: () 
           </Field>
           <fieldset>
             <legend className="mb-2 text-xs font-medium text-ink-200">How can Lensmon AI reach the recorder?</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {([
                 ["edge", Router, "Through a Lensmon Edge device", "Recommended. The recorder stays on the site network. No port forwarding."],
                 ["direct", Globe, "Directly over the internet", "Only if the recorder has a public address or port forwarding. Private addresses are refused."],
@@ -124,7 +124,7 @@ export function NvrImport({ meta, onClose, onSaved }: { meta: Meta; onClose: () 
 
       {step === 1 && (
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Recorder brand">
               <Select value={brand} onChange={(e) => setBrand(e.target.value as typeof brand)}>
                 {BRANDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -160,7 +160,7 @@ export function NvrImport({ meta, onClose, onSaved }: { meta: Meta; onClose: () 
             </p>
           )}
           {overLimit && <Alert tone="warning">Your plan has room for {free} more camera{free === 1 ? "" : "s"}. Select fewer channels or upgrade the plan.</Alert>}
-          <ul className="grid max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 max-h-80 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
             {channels.map((c) => (
               <li key={c} className={cx("flex items-center gap-2 rounded-lg border p-2", picked.has(c) ? "border-accent-500/60" : "border-ink-700")}>
                 <input type="checkbox" checked={picked.has(c)} onChange={() => toggle(c)} aria-label={`Add channel ${c}`} className="size-4 accent-accent-500" />

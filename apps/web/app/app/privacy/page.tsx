@@ -45,7 +45,7 @@ export default function PrivacyPage() {
     <>
       <PageHeader title="Privacy and data" description="Security policy, how long your data is kept, data export and account deletion." />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Two-factor sign-in for your company"
             action={data.require2fa ? <Badge tone="good" dot>Required</Badge> : <Badge dot>Optional</Badge>} />

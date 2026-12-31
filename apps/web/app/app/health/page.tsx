@@ -60,7 +60,7 @@ export default function HealthPage() {
           <Stat label="Waiting for first check" value={count("not_configured")} />
           <Stat label="Edge devices online" value={`${data.edgeDevices.filter(edgeOnline).length} / ${data.edgeDevices.length}`} />
         </div>
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card className="lg:col-span-1">
             <CardHeader title="By branch" description="Current status of cameras at each branch." />
             <div className="p-5"><StatusStack rows={byBranch} empty="No cameras yet." /></div>

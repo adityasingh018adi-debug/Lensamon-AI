@@ -37,7 +37,7 @@ export default function AiModulesPage() {
     <>
       <PageHeader title="AI modules" description="Add-on modules stay planned until a licensed model passes its field evaluation. See docs/05-ppe-and-hygiene-plan.md." />
       {err && !releasing && !withdrawing && <div className="mb-4"><Alert tone="critical">{err}</Alert></div>}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {data.modules.map((m) => (
           <Card key={m.code}>
             <CardHeader title={m.name} action={<Badge tone={m.status === "released" ? "good" : "neutral"}>{m.status === "released" ? "Released" : "Planned"}</Badge>} />

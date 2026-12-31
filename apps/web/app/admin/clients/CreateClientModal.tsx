@@ -23,7 +23,7 @@ export function SubscriptionFields({ plans, value, onChange }: {
   const listPrice = plan ? (value.billingCycle === "monthly" ? plan.price_monthly_paise : value.billingCycle === "quarterly" ? plan.price_quarterly_paise : value.billingCycle === "yearly" ? plan.price_yearly_paise : null) : null;
   const set = (k: keyof typeof value) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ ...value, [k]: e.target.value });
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Field label="Plan">
         <Select value={value.planCode} onChange={set("planCode")}>
           {plans.filter((p) => p.is_active).map((p) => <option key={p.code} value={p.code}>{p.name}{p.camera_limit ? ` · ${p.camera_limit} cameras` : " · custom"}</option>)}
@@ -113,7 +113,7 @@ export function CreateClientModal({ open, onClose, onCreated }: { open: boolean;
           {error && <Alert tone="critical">{error}</Alert>}
           <section>
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-400">Company</h3>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Company name"><Input name="name" required minLength={2} maxLength={160} /></Field>
               <Field label="Legal name (optional)"><Input name="legalName" maxLength={200} /></Field>
               <Field label="GSTIN (optional)"><Input name="gstin" maxLength={15} className="uppercase" /></Field>
@@ -124,7 +124,7 @@ export function CreateClientModal({ open, onClose, onCreated }: { open: boolean;
           </section>
           <section>
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-400">Client administrator</h3>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Full name"><Input name="adminName" required maxLength={120} /></Field>
               <Field label="Email" hint="They will receive an invitation to set a password."><Input name="adminEmail" type="email" required /></Field>
             </div>

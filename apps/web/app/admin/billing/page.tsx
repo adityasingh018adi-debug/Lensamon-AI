@@ -86,7 +86,7 @@ function SellerProfile({ onSaved }: { onSaved: () => Promise<unknown> | void }) 
   return (
     <Card className="max-w-3xl">
       <CardHeader title="Seller details on invoices" description="Copied onto each invoice when it is issued, so later edits never change past invoices. Confirm the SAC code and GST rate with your accountant." />
-      <form className="grid gap-4 p-5 sm:grid-cols-2" onSubmit={save}>
+      <form className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2" onSubmit={save}>
         {msg && <div className="sm:col-span-2"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
         <Field label="Legal name"><Input value={f.legalName} onChange={set("legalName")} maxLength={160} required /></Field>
         <Field label="GSTIN" hint="Leave empty if not GST-registered: then no GST is charged."><Input value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value.toUpperCase() })} maxLength={15} /></Field>
@@ -160,7 +160,7 @@ function Coupons() {
   };
   const toggle = async (k: Coupon) => { try { await api(`/platform/billing/coupons/${k.id}`, { method: "PATCH", body: { isActive: !k.is_active } }); await reload(); } catch (err) { setMsg({ tone: "critical", text: errorMessage(err) }); } };
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card className="self-start">
         <CardHeader title="New coupon" description="Discounts apply before GST." />
         <form className="space-y-3 p-5" onSubmit={create}>

@@ -114,7 +114,7 @@ export function CameraWizard({ meta, camera, onClose, onSaved }: { meta: Meta; c
 
       {step === 0 && (
         <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Camera name"><Input value={f.name} onChange={on("name")} maxLength={120} placeholder="e.g. Main gate" autoFocus /></Field>
             <Field label="Branch">
               <Select value={f.branchId} onChange={(e) => setF((p) => ({ ...p, branchId: e.target.value, edgeDeviceId: "" }))}>
@@ -125,7 +125,7 @@ export function CameraWizard({ meta, camera, onClose, onSaved }: { meta: Meta; c
           <Field label="Location within the branch (optional)"><Input value={f.location} onChange={on("location")} maxLength={160} placeholder="e.g. Loading bay, facing north" /></Field>
           <fieldset>
             <legend className="mb-2 text-xs font-medium text-ink-200">How can Lensmon AI reach this camera?</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {([
                 ["edge", Router, "Through a Lensmon Edge device", "Recommended. For cameras and NVRs on the site's own network. No port forwarding needed."],
                 ["direct", Globe, "Directly over the internet", "Only if the camera has a public address or port forwarding is set up. Private addresses are refused."],
@@ -161,7 +161,7 @@ export function CameraWizard({ meta, camera, onClose, onSaved }: { meta: Meta; c
             </div>
             <p className="mt-2 text-xs text-ink-400">The username and password are moved into the secure fields and are not stored in the address.</p>
           </details>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Camera / NVR brand">
               <Select value={f.brand} onChange={on("brand")}>
                 <option value="onvif">Auto-detect with ONVIF</option>

@@ -46,7 +46,7 @@ export default function SystemStatusPage() {
           tone={s.metricsEndpoint ? "good" : "warning"} sub={s.errorReporting ? "Error reporting on" : "Error reporting off (no SENTRY_DSN)"} />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Dependencies" description="Checked by this API server when the page loads." />
           <ul className="divide-y divide-ink-700/60 text-sm">
@@ -71,7 +71,7 @@ export default function SystemStatusPage() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Largest tables" description={`Latest migration: ${s.database.migrations.latest ?? "none"}`} />
           <Table>

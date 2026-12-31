@@ -21,7 +21,7 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Platform settings" description="Platform-wide defaults. Changes take effect within 30 seconds." />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {Object.entries(groups).map(([g, items]) => (
           <Card key={g}>
             <CardHeader title={humanize(g)} />

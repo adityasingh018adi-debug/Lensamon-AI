@@ -22,7 +22,7 @@ export default function CompliancePage() {
           <Select aria-label="Period" className="!w-auto" value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 14, 30].map((n) => <option key={n} value={n}>Last {n} days</option>)}</Select>
           <ButtonLink variant="secondary" href="/app/hygiene">Today&apos;s checks</ButtonLink></>} />
       {error && <div className="mb-4"><Alert tone="critical">{error}</Alert></div>}
-      {!d ? !error && <div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-60" /><Skeleton className="h-60" /></div> : (
+      {!d ? !error && <div className="grid grid-cols-1 gap-4 lg:grid-cols-2"><Skeleton className="h-60" /><Skeleton className="h-60" /></div> : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader title="Score" description={d.score === null ? undefined : <Change now={d.score} before={d.previousScore} days={d.days} />} />

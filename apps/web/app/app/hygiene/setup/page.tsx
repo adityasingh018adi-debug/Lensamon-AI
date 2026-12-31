@@ -53,7 +53,7 @@ export default function HygieneSetupPage() {
             <CardHeader title="Add more ready-made lists" description="They are added to your list; nothing is removed. Change or delete any task afterwards to match your own rules."
               action={d.branches.length > 1 ? <Select aria-label="Branch for the new list" className="w-auto" value={packBranch || d.branches[0]!.id} onChange={(e) => setPackBranch(e.target.value)}>{d.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select> : undefined} />
             {note && <div className="px-5 pt-4"><Alert tone="good">{note}</Alert></div>}
-            <div className="grid gap-4 p-5 sm:grid-cols-2">{d.packs.map((p) => {
+            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">{d.packs.map((p) => {
               const b = packBranch || d.branches[0]!.id;
               const left = p.items.filter((t) => !d.items.some((i) => i.branch_id === b && i.title.toLowerCase() === t.toLowerCase())).length
                 + p.points.filter((t) => !d.points.some((i) => i.branch_id === b && i.name.toLowerCase() === t.toLowerCase())).length;
@@ -132,7 +132,7 @@ export default function HygieneSetupPage() {
 
 const Row = ({ title, sub, info, children }: { title: string; sub: string; info: React.ReactNode; children: React.ReactNode }) => (
   <li className="flex items-center gap-3 px-5 py-3">
-    <div className="grid min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-2 sm:items-center">
+    <div className="grid grid-cols-1 min-w-0 flex-1 gap-x-4 gap-y-1 sm:grid-cols-2 sm:items-center">
       <div className="min-w-0"><div className="text-sm text-ink-100">{title}</div><div className="text-xs text-ink-400">{sub}</div></div>
       <div className="text-sm tabular-nums text-ink-300">{info}</div>
     </div>
@@ -213,7 +213,7 @@ function ItemDialog({ d, row, ...p }: P & { d: Setup; row: Item | null }) {
   return (
     <Form {...p} title={row ? "Change task" : "Add task"} submit={() => api(`/tenant/hygiene/checklist-items${row ? `/${row.id}` : ""}`, { method: row ? "PUT" : "POST", body: f })}>
       <Field label="Task"><Input required minLength={2} maxLength={160} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="For example: Sinks cleaned" /></Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Type"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{Object.entries(d.categories).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
         <Field label="Do it by"><Input type="time" required value={f.dueTime} onChange={(e) => setF({ ...f, dueTime: e.target.value })} /></Field>
       </div>
@@ -232,7 +232,7 @@ function PointDialog({ d, row, ...p }: P & { d: Setup; row: Point | null }) {
       if (n(f.min) === null && n(f.max) === null) throw new Error("Set a lowest or a highest temperature.");
       await api(`/tenant/hygiene/temperature-points${row ? `/${row.id}` : ""}`, { method: row ? "PUT" : "POST", body: { branchId: f.branchId, name: f.name, kind: f.kind, minC: n(f.min), maxC: n(f.max), times: need(f.times) } });
     }}>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Name"><Input required minLength={2} maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="For example: Fridge 1" /></Field>
         <Field label="Type"><Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>{Object.entries(d.pointKinds).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
         <Field label="Lowest allowed (°C)" hint="Leave empty if there is none"><Input type="number" step="0.1" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} /></Field>

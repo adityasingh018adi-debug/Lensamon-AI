@@ -87,7 +87,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
     <Modal open title={rule ? "Edit rule" : "Add rule"} onClose={onClose} width="max-w-2xl">
       <form onSubmit={submit} className="space-y-4">
         {err && <Alert tone="critical">{err}</Alert>}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="What to detect" hint={TYPE_HELP[f.type]}>
             <Select value={f.type} onChange={(e) => set({ type: e.target.value, ...(rule ? {} : fromType(e.target.value)) })}>
               {setup.ruleTypes.map((t) => <option key={t.type} value={t.type} disabled={!t.allowed}>{t.label}{t.released === false ? " (coming later)" : t.allowed ? "" : " (not in your plan)"}</option>)}
@@ -109,7 +109,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
         )}
 
         {f.type === "area_check" && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="What it is for">
               <Select value={f.mode} onChange={(e) => set({ mode: e.target.value as Form["mode"] })}>
                 <option value="items">Keep clear: nothing may be left here</option>
@@ -123,7 +123,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
         )}
 
         {f.type === "people_count" && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Alert when there are">
               <Select value={f.countMode} onChange={(e) => set({ countMode: e.target.value as Form["countMode"], people: e.target.value === "below" ? Math.max(1, f.people) : f.people })}>
                 <option value="below">Fewer people than</option>
@@ -150,7 +150,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
         )}
 
         {f.type === "hand_hygiene" && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="A wash counts after (seconds)" hint="Hands rubbed under the water for this long. WHO guidance is 20–30 s.">
               <Input type="number" min={10} max={120} required value={f.minWash} onChange={(e) => set({ minWash: Number(e.target.value) })} />
             </Field>
@@ -181,7 +181,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
           </fieldset>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {f.type === "loitering" ? (
             <Field label="Alert after staying (seconds)"><Input type="number" min={5} max={3600} required value={f.dwell} onChange={(e) => set({ dwell: Number(e.target.value) })} /></Field>
           ) : (

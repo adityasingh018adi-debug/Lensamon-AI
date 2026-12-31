@@ -78,7 +78,7 @@ export default function PlansPage() {
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={p ? `Edit ${p.name}` : "New plan"} width="max-w-2xl">
         <form className="space-y-4" onSubmit={save} key={p?.id ?? "new"}>
           {formError && <Alert tone="critical">{formError}</Alert>}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!p && <Field label="Code" hint="Lowercase, e.g. retail_plus"><Input name="code" required pattern="[a-z0-9_]{2,40}" /></Field>}
             <Field label="Name"><Input name="name" required defaultValue={p?.name} /></Field>
             <Field label="Camera limit" hint="Blank = custom per client"><Input name="cameraLimit" type="number" min={1} defaultValue={p?.camera_limit ?? ""} /></Field>

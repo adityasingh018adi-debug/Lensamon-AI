@@ -39,7 +39,7 @@ export default function AdminOverview() {
         <Stat label="AI events" value={num(o.aiEvents.last_30d)} icon={<ScanEye className="size-4" />} sub={`${o.aiEvents.last_24h} in last 24 h`} />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Renewals due in 14 days" description="Trials and subscriptions ending soon, including any already lapsed." action={<Link href="/admin/clients" className="text-xs text-accent-300">All clients →</Link>} />
           {o.expiring.length === 0 ? <EmptyState title="No renewals due in the next 14 days" /> : (
@@ -84,7 +84,7 @@ export default function AdminOverview() {
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card>
           <CardHeader title="Largest clients by cameras" />
           {o.topUsage.length === 0 ? <EmptyState title="No clients yet" /> : (

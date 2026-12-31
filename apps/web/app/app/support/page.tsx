@@ -75,7 +75,7 @@ function NewTicket({ open, onClose }: { open: boolean; onClose: () => void }) {
     <Modal open={open} title="New support ticket" onClose={onClose} width="max-w-xl">
       <form onSubmit={submit} className="space-y-4">
         <Field label="Subject"><Input required minLength={3} maxLength={200} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} placeholder="For example: Gate camera offline since this morning" /></Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Category"><Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select></Field>
           <Field label="Priority"><Select value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>{PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select></Field>
         </div>

@@ -86,7 +86,7 @@ export default function UsersPage() {
           }}>
             {formError && <Alert tone="critical">{formError}</Alert>}
             <Field label="Full name"><Input name="fullName" required defaultValue={editing?.full_name} /></Field>
-            {!editing && <div className="grid gap-4 sm:grid-cols-2">
+            {!editing && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Email"><Input name="email" type="email" required /></Field>
               <Field label="Phone (optional)"><Input name="phone" /></Field>
             </div>}
@@ -102,7 +102,7 @@ export default function UsersPage() {
             {role === "client_viewer" && (
               <fieldset>
                 <legend className="mb-2 text-xs font-medium text-ink-200">Additional permissions for this viewer</legend>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {data.grantablePermissions.map((p) => (
                     <label key={p} className="flex items-center gap-2 text-sm text-ink-200">
                       <input type="checkbox" name={`perm:${p}`} defaultChecked={editing?.extra_permissions.includes(p)} /> {PERM_LABEL[p] ?? p}

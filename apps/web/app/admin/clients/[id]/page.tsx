@@ -74,7 +74,7 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
       />
       {formError && !dialog && <div className="mb-4"><Alert tone="critical">{formError}</Alert></div>}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Subscription" action={!deleted && (
             <div className="flex flex-wrap justify-end gap-2">
@@ -170,7 +170,7 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
       <Modal open={dialog === "edit"} onClose={() => setDialog(null)} title="Edit client" width="max-w-2xl">
         <form className="space-y-4" onSubmit={(e) => { const f = form(e); void run(() => api(`/platform/tenants/${id}`, { method: "PATCH", body: f })); }}>
           {formError && <Alert tone="critical">{formError}</Alert>}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {([["name", "Company name"], ["legalName", "Legal name", "legal_name"], ["gstin", "GSTIN"], ["contactName", "Contact name", "contact_name"], ["contactEmail", "Contact email", "contact_email"],
               ["contactPhone", "Phone", "contact_phone"], ["addressLine", "Address", "address_line"], ["city", "City"], ["state", "State"], ["pincode", "PIN code"]] as const).map(([k, label, col]) => (
               <Field key={k} label={label}><Input name={k} defaultValue={t[(col ?? k) as string] ?? ""} required={k === "name"} /></Field>
@@ -219,7 +219,7 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
           void run(() => api(`/platform/tenants/${id}/subscription`, { method: "PATCH", body }));
         }}>
           {formError && <Alert tone="critical">{formError}</Alert>}
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Extend by (days)"><Input name="extendDays" type="number" min={1} max={3650} placeholder="30" /></Field>
             <Field label="Base camera limit"><Input name="cameraLimit" type="number" min={0} defaultValue={s?.camera_limit} /></Field>
             <Field label="Extra cameras"><Input name="extraCameras" type="number" min={0} defaultValue={s?.extra_cameras} /></Field>

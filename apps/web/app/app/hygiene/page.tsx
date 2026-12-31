@@ -157,7 +157,7 @@ export default function HygienePage() {
           <CardHeader title="Photo checks" description={`Look at each photo and mark it OK or Problem. Photos are deleted after ${d.photoRetentionDays === 1 ? "24 hours" : `${d.photoRetentionDays} days`}; results stay.`}
             action={d.canRecord && isToday && d.photosAvailable && d.cameras.length ? <Button className="shrink-0 whitespace-nowrap" onClick={() => setAsking(true)}><Camera className="size-4" /> One camera</Button> : undefined} />
           {!d.photos.length ? <EmptyState icon={<Camera className="size-8" />} title="No photos for this day" /> : (
-            <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
               {d.photos.map((p) => (
                 <button key={p.id} onClick={() => setPhoto(p)} disabled={p.status !== "captured"} className="overflow-hidden rounded-xl border border-ink-700 bg-ink-850 text-left enabled:hover:border-ink-400">
                   <div className="flex aspect-video items-center justify-center bg-ink-900 text-center text-xs text-ink-400">

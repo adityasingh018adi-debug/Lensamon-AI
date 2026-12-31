@@ -63,7 +63,7 @@ export default function SiteSurveyPage() {
         {err && <Alert tone="critical">{err}</Alert>}
       </div>
 
-      <div className="mb-4 grid gap-4 md:grid-cols-3">
+      <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-3">
         {data.modules.map((m) => (
           <Card key={m.code} className="px-5 py-4">
             <div className="flex items-center justify-between gap-2">
@@ -117,7 +117,7 @@ export default function SiteSurveyPage() {
                     {isOpen && (
                       <tr className="bg-ink-900/50">
                         <td colSpan={6} className="px-4 py-4">
-                          <div className="grid gap-4 md:grid-cols-2">
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             {c.suitability.map((s) => (
                               <div key={s.module}>
                                 <div className="mb-2 text-xs font-medium text-ink-200">{MOD_SHORT[s.module]}</div>

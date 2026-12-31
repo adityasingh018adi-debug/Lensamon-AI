@@ -56,7 +56,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
         actions={<><PriorityBadge priority={a.priority} /><AlertStatusBadge status={a.status} /><VerificationBadge verification={a.verification} /></>} />
       {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="self-start overflow-hidden lg:col-span-2">
           <div className="aspect-video bg-black">
             {image ? <img src={image} alt={`Evidence snapshot for ${a.title}`} className="size-full object-contain" />
@@ -111,7 +111,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Detections in this alert" description="Newest first (up to 100). Click a row with a snapshot to view it." />
           <Table>

@@ -103,7 +103,7 @@ export function AiCheck({ cameras, onDone }: { cameras: Cam[]; onDone: () => Pro
         <p className="text-xs text-ink-300">AI sees people, vehicles and camera problems. It cannot judge hairnets, masks, gloves or hand-washing yet. Use the photos in <Link href="/app/hygiene" className="underline">Kitchen hygiene</Link> for that.</p>
         {done.length > 0 && <p className="mt-3 text-sm text-ink-100" role="status">{n("ok") + n("alert")} working, {n("problem")} need attention{n("alert") ? `, ${n("alert")} match an alert rule now` : ""}.</p>}
         {shown.length > 0 && (
-          <ul className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {shown.map((c) => <CheckCard key={c.id} cam={c} res={results[c.id]!} busy={running} again={() => check([c])} />)}
           </ul>
         )}
