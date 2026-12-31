@@ -10,10 +10,10 @@ import { useSession } from "@/lib/session";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Modal, PageHeader, Select, Spinner, Textarea, cx } from "@/components/ui";
 import { CameraStatusBadge, LivePlayer } from "@/components/camera";
 import { AiBoxes, useLiveAi } from "@/components/live-ai";
-import { CameraArrows, type Round, type RoundCamera } from "@/components/camera-round";
+import { CameraArrows, StandardRules, type Round, type RoundCamera } from "@/components/camera-round";
 
 const BOX = "round-player";
-const REASONS = ["Floor or table is dirty", "Items left on machine", "No cap or hairnet", "No uniform", "Wrong shoes", "Way or exit is blocked", "Camera picture is bad"];
+const notOk = (rule: string) => `Not OK: ${rule}`;
 
 export default function CameraRoundPage() {
   const { can } = useSession();
@@ -21,7 +21,7 @@ export default function CameraRoundPage() {
   const [id, setId] = useState<string | null>(null);
   const [branch, setBranch] = useState("");
   const [picture, setPicture] = useState(false);
-  const [problem, setProblem] = useState<{ cam: RoundCamera; frame: HTMLCanvasElement | null } | null>(null);
+  const [problem, setProblem] = useState<{ cam: RoundCamera; frame: HTMLCanvasElement | null; rule?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -58,7 +58,7 @@ export default function CameraRoundPage() {
     try { await api(`/tenant/camera-round/${cam.id}`, { method: "POST", body: { result: "ok" } }); await forward(cam.id); }
     catch (e) { setErr(errorMessage(e)); } finally { setBusy(false); }
   };
-  const openProblem = async () => {
+  const openProblem = async (rule?: string) => {
     if (!cam) return;
     const v = visibleVideo(document.getElementById(BOX));
     let frame: HTMLCanvasElement | null = null;
@@ -69,7 +69,7 @@ export default function CameraRoundPage() {
       frame.getContext("2d")!.drawImage(v, 0, 0, frame.width, frame.height);
     }
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-    setProblem({ cam, frame });
+    setProblem({ cam, frame, rule });
   };
 
   const goRef = useRef<(step: number) => void>(() => {});
@@ -130,7 +130,9 @@ export default function CameraRoundPage() {
               </div>
             </Card>
           </div>
-          <Card className="self-start">
+          <div className="space-y-4 self-start">
+          <StandardRules cam={cam} manage={can("cameras.manage")} onProblem={data.canMark ? (r) => void openProblem(r) : undefined} />
+          <Card>
             <CardHeader title="Today" description={`${seen} of ${cams.length} checked${bad.length ? `, ${bad.length} with a problem` : ""}`} />
             <ul className="max-h-[34rem] divide-y divide-ink-700/60 overflow-y-auto">
               {cams.map((c) => (
@@ -141,6 +143,7 @@ export default function CameraRoundPage() {
               ))}
             </ul>
           </Card>
+          </div>
         </div>
       )}
       {problem && <ProblemForm {...problem} photoDays={data.photoDays} onClose={() => setProblem(null)} onSaved={async () => { const from = problem.cam.id; setProblem(null); await forward(from); }} />}
@@ -149,10 +152,10 @@ export default function CameraRoundPage() {
 }
 
 /** The picture that was on screen, a red circle where the person taps, and the reason. */
-function ProblemForm({ cam, frame, photoDays, onClose, onSaved }: { cam: RoundCamera; frame: HTMLCanvasElement | null; photoDays: number; onClose: () => void; onSaved: () => Promise<void> }) {
+function ProblemForm({ cam, frame, rule, photoDays, onClose, onSaved }: { cam: RoundCamera; frame: HTMLCanvasElement | null; rule?: string; photoDays: number; onClose: () => void; onSaved: () => Promise<void> }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [marks, setMarks] = useState<[number, number][]>([]);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState(rule ? notOk(rule) : "");
   const [who, setWho] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -187,8 +190,8 @@ function ProblemForm({ cam, frame, photoDays, onClose, onSaved }: { cam: RoundCa
           </div>
         ) : <Alert tone="warning">There is no picture from this camera now. The problem is saved without a photo.</Alert>}
         <Field label="What is wrong?"><Textarea rows={2} required minLength={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-        <div className="flex flex-wrap gap-2">{REASONS.map((r) => <button key={r} type="button" onClick={() => setReason((x) => (x.includes(r) ? x : x.trim() ? `${x.trim()}. ${r}` : r).slice(0, 500))}
-          className="min-h-9 rounded-md border border-ink-600 px-2.5 text-xs text-ink-200 hover:border-ink-400 hover:text-white">{r}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{cam.rules.map((r) => <button key={r} type="button" onClick={() => setReason((x) => (x.includes(r) ? x : x.trim() ? `${x.trim()}\n${notOk(r)}` : notOk(r)).slice(0, 500))}
+          className="min-h-9 rounded-md border border-ink-600 px-2.5 py-1 text-left text-xs text-ink-200 hover:border-ink-400 hover:text-white">{r}</button>)}</div>
         <Field label="Who fixes it?" hint="They get a message."><Select value={who} onChange={(e) => setWho(e.target.value)}>
           <option value="">Anyone</option>{people.data?.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
         {err && <Alert tone="critical">{err}</Alert>}

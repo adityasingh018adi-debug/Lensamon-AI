@@ -11,6 +11,7 @@ import { PriorityBadge, TYPE_LABEL } from "@/components/ai";
 import { CameraNetwork, type NetCamera } from "@/components/CameraNetwork";
 import { Bar, Change, KIND, ScoreRing, type Compliance } from "@/components/compliance";
 import { CountUp } from "@/components/CountUp";
+import { CommandBar } from "@/components/CommandBar";
 import { LivePlayer } from "@/components/camera";
 
 type Overview = {
@@ -58,6 +59,8 @@ export default function Dashboard() {
           <Select aria-label="Location" className="!w-auto max-w-[60vw]" value={branch} onChange={(e) => setBranch(e.target.value)}>
             <option value="">All locations</option>{o.locations.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </Select>)} />
+
+      <CommandBar overview={o} />
 
       <div className="space-y-3 empty:hidden [&:not(:empty)]:mb-5">
         {error && <Alert tone="warning">The latest numbers could not be loaded: {error}</Alert>}

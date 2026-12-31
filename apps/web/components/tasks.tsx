@@ -40,7 +40,7 @@ export function DueField({ value, onChange }: { value: string; onChange: (v: str
   );
 }
 
-export type TaskDraft = { source: Task["source"]; sourceId?: string; title: string; details?: string; priority?: string; photoRequired?: boolean };
+export type TaskDraft = { source: Task["source"]; sourceId?: string; title: string; details?: string; priority?: string; photoRequired?: boolean; /** A first name as said or typed; chosen when exactly one person matches. */ who?: string };
 
 /** New task, or changing one (when `edit` is given). */
 export function TaskForm({ draft, edit, branches, onClose, onSaved }: { draft: TaskDraft; edit?: Task; branches?: { id: string; name: string }[]; onClose: () => void; onSaved?: () => Promise<void> }) {
@@ -58,9 +58,10 @@ export function TaskForm({ draft, edit, branches, onClose, onSaved }: { draft: T
     let off = false;
     setPeople(null);
     api<{ people: { id: string; name: string }[] }>(edit ? `/tenant/tasks/${edit.id}` : `/tenant/tasks/people?${query}`)
-      .then((r) => { if (!off) { setPeople(r.people); setWho((w) => (r.people.some((p) => p.id === w) ? w : "")); } }).catch((e) => { if (!off) { setPeople([]); setErr(errorMessage(e)); } });
+      .then((r) => { if (!off) { setPeople(r.people); const named = draft.who ? r.people.filter((p) => p.name.toLowerCase().split(/\s+/).some((x) => draft.who!.toLowerCase().split(/\s+/).includes(x))) : [];
+        setWho((w) => (r.people.some((p) => p.id === w) ? w : named.length === 1 ? named[0]!.id : "")); } }).catch((e) => { if (!off) { setPeople([]); setErr(errorMessage(e)); } });
     return () => { off = true; };
-  }, [query, edit]);
+  }, [query, edit, draft.who]);
   return (
     <Modal open title={edit ? "Change task" : "New task"} onClose={onClose}>
       <form className="space-y-4" onSubmit={async (e) => {

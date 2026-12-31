@@ -61,6 +61,7 @@ const COMPANY_PARTS: Part[] = [
   { file: "tasks.json", sql: "SELECT * FROM tasks WHERE tenant_id = $1 ORDER BY created_at DESC",
     note: "Task photos are not included in the export; download them from the task pages while they are kept." },
   { file: "task_history.json", sql: "SELECT * FROM task_events WHERE tenant_id = $1 ORDER BY created_at DESC" },
+  { file: "camera_standard_rules.json", sql: "SELECT * FROM camera_standards WHERE tenant_id = $1" },
   { file: "camera_reviews.json", sql: "SELECT * FROM camera_reviews WHERE tenant_id = $1 ORDER BY created_at DESC" },
   { file: "phone_alert_devices.json", sql: "SELECT id, user_id, label, created_at, last_ok_at FROM push_subscriptions WHERE tenant_id = $1 ORDER BY created_at" },
   { file: "camera_daily_stats.json", sql: "SELECT * FROM camera_daily_stats WHERE tenant_id = $1 ORDER BY day" },

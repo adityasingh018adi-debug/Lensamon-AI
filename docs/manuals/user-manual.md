@@ -81,6 +81,11 @@ add depends on your plan; the meter on the Cameras page shows how many are used.
 recorder's cameras together. Then set the same password on the recorder. In this order Lensmon does not keep trying the old password, which
 could lock the recorder's user. The cameras come back by themselves, usually within 10 minutes.
 
+## Commands and voice (Overview)
+Type, or tap the microphone and speak in English: "Open hot kitchen camera 2", "Check all cameras", "Open alerts", "How many cameras are offline", "Tell Ravi to clean the floor", "Take photos of all cameras".
+Cameras are found by their **name**, so give them names you would say: Cameras → a camera → **Edit**. Tasks and photos are only made after you confirm. It cannot delete or switch off anything.
+Your browser turns speech into text, in some browsers with its maker's service (for example Google). Lensmon does not receive or store the sound. If the browser has no voice, use the microphone of the phone keyboard.
+
 ## Live monitoring
 Choose a 1, 4, 9 or 16 camera grid (remembered on this browser), filter by branch, favourites or online
 cameras, and page through. Grid tiles use the camera's lower-quality stream; full screen on a tile, or
@@ -92,6 +97,9 @@ screen says why. Many browsers cannot play H.265: set the camera's main stream t
 **Camera round.** Press **Check all cameras**. Look at each camera and tap **All OK**, or **Problem**: tap the picture to circle it, write the reason and choose
 who fixes it. The next camera opens by itself; the arrows on the video (or the arrow keys) also move between cameras. **Today** lists what was checked. A problem becomes a fix-it task
 with the photo, and stays on the camera until the task is closed. Marking a camera OK later does not close its tasks. This is a check by a person, not by AI.
+
+**Standard rules.** Every camera shows a list of what must be right, such as clean floor or cap worn. Press **Not OK** next to a rule to report it. A person who sets up cameras can
+change, add and remove rules, and choose the cameras for each one, under Cameras → **Standard rules**. People check these rules. What AI watches by itself is listed separately under them.
 
 **AI boxes on live video.** Green boxes are people (or vehicles, if you made a vehicle rule), blue areas are watched zones, and red means an alert.
 Boxes are about 1 to 2 seconds behind the video. Each camera also says if AI is on, off, starting or not working. Turn the boxes off with **Show AI boxes**.

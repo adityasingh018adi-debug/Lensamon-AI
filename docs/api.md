@@ -260,6 +260,7 @@ Everyone sees tasks of the cameras and locations they may see. `alerts.manage` o
 ### Camera round (`/tenant/camera-round`)
 `GET /` (`cameras.view`): the cameras the person may see, each with today's newest mark (India time) and its open tasks. `GET /:cameraId/people`: who may fix a problem there.
 `POST /:cameraId` (`alerts.manage` or `hygiene.record`): `{result: ok\|problem, reason?, assigneeId?, photoJpeg?}`. A problem needs a reason and becomes a fix-it task (source `camera`) with the photo; returns `{taskId}`.
+`GET`/`PUT /standards` (`cameras.manage`): the standard rules shown on the cameras, `{rules: [{text, cameraIds: null (all) \| [...]}]}`; the built-in list applies until the company saves its own.
 
 ### Daily summary (`/tenant/summary`)
 `GET /?day=` (default yesterday, India time; only what the person may see), `GET`/`PUT /preferences` (`{at: "HH:MM"\|"off", email}`, the person's own; 08:00 for Client Admins and off for others until changed), `POST /send` (yesterday's, to yourself, now).

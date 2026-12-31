@@ -65,6 +65,24 @@ describe("camera round", () => {
     expect((await admin.post(`${U}/${hidden}`, { result: "problem", reason: "No cap", assigneeId: A.viewerId })).json().error.code).toBe("not_assignable");
     expect(await sys("SELECT 1 FROM camera_reviews WHERE camera_id = $1", [hidden])).toEqual([]);
   });
+  it("standard rules show on every camera by default, and can be changed per camera by someone who sets up cameras", async () => {
+    const rules = async (id: string) => ((await one(admin, id)) as Cam & { rules: string[] }).rules, S = `${U}/standards`;
+    expect((await rules(cam2)).length).toBeGreaterThan(8);
+    expect(await rules(cam2)).toEqual(await rules(hidden));
+    const put = (b: unknown, who = admin) => who.request("PUT" as never, S, b as object);
+    expect((await put({ rules: [{ text: "Oven is off", cameraIds: null }, { text: "Fridge door is closed", cameraIds: [cam2] }] })).statusCode).toBe(200);
+    expect([await rules(cam2), await rules(cam10)]).toEqual([["Oven is off", "Fridge door is closed"], ["Oven is off"]]);
+    for (const bad of [[{ text: "x", cameraIds: null }], [{ text: "Same", cameraIds: null }, { text: "same", cameraIds: null }]]) expect((await put({ rules: bad })).statusCode).toBe(400);
+    expect((await put({ rules: [{ text: "Not mine", cameraIds: [cam2] }] }, adminB)).json().error.code).toBe("camera_not_found");
+    expect((await viewer.get(S)).statusCode).toBe(403);
+    expect((await put({ rules: [] }, viewer)).statusCode).toBe(403);
+    expect((await adminB.get(S)).json().rules.length).toBeGreaterThan(8);
+    expect((await put({ rules: [] })).statusCode).toBe(200);
+    expect(await rules(cam2)).toEqual([]);
+    await sys("INSERT INTO ai_rules (tenant_id, camera_id, name, detection_type) VALUES ($1, $2, 'After closing', 'person')", [A.id, cam2]);
+    await sys("UPDATE cameras SET ai_enabled = true WHERE id = $1", [cam2]);
+    expect(await one(admin, cam2)).toMatchObject({ ai_rules: [{ name: "After closing" }] });
+  });
   it("another company sees and marks nothing", async () => {
     expect((await list(adminB)).cameras).toEqual([]);
     for (const r of [await adminB.post(`${U}/${cam2}`, { result: "ok" }), await adminB.get(`${U}/${cam2}/people`)]) expect(r.statusCode).toBe(404);

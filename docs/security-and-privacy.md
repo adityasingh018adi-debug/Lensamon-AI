@@ -54,8 +54,8 @@ controls is in [`security-checklist.md`](security-checklist.md).
 * **Other headers** (`next.config.ts`):
   * HSTS for 2 years with includeSubDomains (browsers apply it only over HTTPS).
   * `X-Frame-Options: DENY` and `nosniff`.
-  * Referrer-Policy and Permissions-Policy: camera, microphone and geolocation off; payment only
-    for Razorpay.
+  * Referrer-Policy and Permissions-Policy: camera and geolocation off; microphone only for this site
+    (voice commands, after the person taps the microphone and allows it); payment only for Razorpay.
   * COOP `same-origin-allow-popups`, so UPI / 3-D Secure pop-ups still work.
   * DNS prefetch off and no `X-Powered-By`.
   * The API keeps Helmet.

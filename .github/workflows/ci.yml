@@ -39,6 +39,7 @@ jobs:
           PGPASSWORD=ci_superuser_pw psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d postgres
           -v migrator_password=ci_migrator_pw -v app_password=ci_app_pw -f infra/postgres/init.sql
       - run: pnpm -r typecheck
+      - run: pnpm --filter @lensmon/web test
       - name: API tests (incl. tenant isolation and the penetration-style suite)
         run: pnpm --filter @lensmon/api test
       - name: Web build

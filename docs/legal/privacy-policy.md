@@ -54,7 +54,8 @@ We share data only with service providers (sub-processors) that need it to run t
 - `[[cloud hosting provider, region]]`;
 - `[[email delivery provider]]`;
 - Razorpay (payments);
-- the browser maker's push service (Google, Apple, Mozilla or Microsoft), only for people who turn on phone alerts. Messages are encrypted for the person's device.
+- the browser maker's push service (Google, Apple, Mozilla or Microsoft), only for people who turn on phone alerts. Messages are encrypted for the person's device;
+- the browser maker's speech service (for example Google or Apple), only for people who use voice commands. The browser sends it the sound; we neither receive nor store it.
 
 We disclose data to authorities only where Indian law requires it. The current list of sub-processors is kept at `[[URL]]`.
 

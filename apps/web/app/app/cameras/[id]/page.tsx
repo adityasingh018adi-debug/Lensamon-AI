@@ -13,7 +13,7 @@ import { dateTime, relative } from "@/lib/format";
 import { Alert, Button, ButtonLink, Card, CardHeader, PageHeader, Spinner, Table, Td, Th } from "@/components/ui";
 import { CameraStatusBadge, LivePlayer, NoVideo, QUALITY, STATUS, type CameraStatus } from "@/components/camera";
 import { AiBoxes, AiChip, useLiveAi } from "@/components/live-ai";
-import { CameraArrows, type Round } from "@/components/camera-round";
+import { CameraArrows, StandardRules, type Round } from "@/components/camera-round";
 import { CameraWizard } from "../CameraWizard";
 import type { Camera, Meta } from "../types";
 
@@ -49,6 +49,7 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
   const { camera: c, health } = detail.data;
   const live = meta.data?.liveVideoAvailable ?? true;
 
+  const roundCam = round.data?.cameras.find((x) => x.id === c.id);
   const fullscreen = () => { void document.getElementById("detail-player")?.requestFullscreen?.().catch(() => {}); };
 
   return (
@@ -98,6 +99,7 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
         </Card>
       </div>
 
+      {roundCam && <div className="mt-4"><StandardRules cam={roundCam} manage={manage} /></div>}
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card><CardHeader title="Diagnostics" description="From the camera to this screen. The first problem in the list is the one to fix." />
           <Diagnostics camera={c} edge={edges.data?.edgeDevices.find((e) => e.id === c.edge_device_id)} stats={stats} ai={ai} /></Card>

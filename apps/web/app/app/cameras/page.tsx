@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Camera as CameraIcon, HardDrive, KeyRound, MonitorPlay, Pencil, Plus, RefreshCw, Router, Search, Star, Trash2 } from "lucide-react";
+import { Camera as CameraIcon, HardDrive, ListChecks, KeyRound, MonitorPlay, Pencil, Plus, RefreshCw, Router, Search, Star, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
@@ -58,6 +58,7 @@ export default function CamerasPage() {
       <PageHeader title="Cameras"
         description={manage ? "Add, test and manage your cameras. Credentials are encrypted and never shown again." : "Cameras you have access to."}
         actions={manage && <>
+          <ButtonLink href="/app/cameras/rules" variant="secondary"><ListChecks className="size-4" /> Standard rules</ButtonLink>
           <ButtonLink href="/app/cameras/edge" variant="secondary"><Router className="size-4" /> Edge devices</ButtonLink>
           {!!usage?.used && <Button variant="secondary" onClick={() => setRecorderLogin(true)}><KeyRound className="size-4" /> Recorder password</Button>}
           <Button variant="secondary" onClick={() => setNvr(true)} disabled={!meta.data || atLimit || inactive || !meta.data.branches.length}
