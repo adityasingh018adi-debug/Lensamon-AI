@@ -7,8 +7,9 @@ import { Logo } from "../Logo";
 
 const links = [
   { href: "/", label: "Home" },
-  { href: "/features", label: "Features" },
   { href: "/solutions", label: "Solutions" },
+  { href: "/ai-monitoring", label: "AI monitoring" },
+  { href: "/features", label: "Platform" },
   { href: "/pricing", label: "Pricing" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
@@ -21,7 +22,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 text-navy-900 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-4 sm:px-6 lg:px-8">
-        <Link href="/" aria-label="Lensmon AI home"><Logo size={32} /></Link>
+        <Link href="/" aria-label="Lensmon AI home"><Logo size={32} aiClass="text-brand-600" /></Link>
         <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-7 text-sm font-medium lg:flex">
           {links.map((l) => (
             <Link key={l.href} href={l.href} aria-current={isActive(l.href) ? "page" : undefined}
@@ -30,18 +31,18 @@ export function SiteHeader() {
         </nav>
         <div className="ml-auto hidden items-center gap-2 lg:ml-0 lg:flex">
           <Link href="/login" className="px-3 py-2 text-sm font-medium text-slate-700 hover:text-brand-600">Sign in</Link>
-          <Link href="/register" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-brand-600/30 hover:bg-brand-700">Start free trial</Link>
+          <Link href="/contact" className="lm-btn rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-brand-600/30 hover:bg-brand-700">Request a demo</Link>
         </div>
         <button className="ml-auto p-2 text-slate-700 lg:hidden" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>
       {open && (
-        <nav aria-label="Main" className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
+        <nav aria-label="Main" className="lm-menu border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
           {[...links, { href: "/login", label: "Sign in" }].map((l) => (
-            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="block py-2 text-sm font-medium text-slate-700">{l.label}</Link>
+            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="block py-2.5 text-base font-medium text-slate-700">{l.label}</Link>
           ))}
-          <Link href="/register" onClick={() => setOpen(false)} className="mt-2 block rounded-lg bg-brand-600 px-4 py-2.5 text-center text-sm font-semibold text-white">Start free trial</Link>
+          <Link href="/contact" onClick={() => setOpen(false)} className="mt-2 block rounded-lg bg-brand-600 px-4 py-2.5 text-center text-sm font-semibold text-white">Request a demo</Link>
         </nav>
       )}
     </header>

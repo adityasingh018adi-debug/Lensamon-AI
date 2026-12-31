@@ -1,14 +1,14 @@
 import {
-  Activity, Bell, Building2, Car, ChartColumn, ChefHat, Clock, EyeOff, Factory, Footprints, HandPlatter, HardHat,
-  Hotel, ShieldAlert, ShoppingBag, Stethoscope, Truck, User, WifiOff, type LucideIcon,
+  Activity, Bell, Building2, Car, ChartColumn, ChefHat, Clock, EyeOff, Footprints, HandPlatter, HardHat,
+  ShieldAlert, User, WifiOff, type LucideIcon,
 } from "lucide-react";
 
 export type UseCase = { icon: LucideIcon; title: string; body: string };
 export type Solution = { id: string; label: string; outcome: string; status: "available" | "pilot"; cases: UseCase[] };
 
 /**
- * Solutions grouped by the outcome a business buys, not by model. "pilot" marks work that is not generally available:
- * those modules stay locked in the product until a licensed model and its evaluation are released.
+ * Solutions grouped by the outcome a business buys, not by model. "pilot" marks the hygiene
+ * group: people do the checks today, and its AI modules stay locked until a licensed model and evaluation are released.
  */
 export const SOLUTIONS: Solution[] = [
   {
@@ -33,12 +33,12 @@ export const SOLUTIONS: Solution[] = [
   },
   {
     id: "hygiene", label: "Food safety & hygiene", status: "pilot",
-    outcome: "Hygiene and PPE checks for kitchens and food production, built from real footage before they are offered.",
+    outcome: "Scheduled kitchen photos, checklists and temperature logs today. Automatic PPE and hand-wash detection is in development.",
     cases: [
-      { icon: HardHat, title: "PPE at entry and work tables", body: "Hairnet, mask, gloves and uniform checks at the entry to clean areas and at prep tables." },
-      { icon: HandPlatter, title: "Handwashing", body: "Recognises the handwashing action at a sink, not just someone standing near it." },
-      { icon: ChefHat, title: "Camera placement check", body: "Lensmon tells you which cameras have the angle, resolution and frame rate these checks need." },
-      { icon: ChartColumn, title: "Compliance reports", body: "Shift-wise and branch-wise hygiene summaries for audits and training." },
+      { icon: HardHat, title: "PPE photo checks", body: "Lensmon takes photos from your cameras on schedule. Your team marks a missing hairnet, mask, gloves or apron." },
+      { icon: HandPlatter, title: "Opening, cleaning and closing checklists", body: "Each task has a time and can ask for a photo. Missed and late tasks are shown clearly." },
+      { icon: ChefHat, title: "Temperature logs", body: "Fridge, freezer, cooking and hot-holding readings, flagged when they are outside your limits." },
+      { icon: ChartColumn, title: "Hygiene reports", body: "A daily summary for each location, in PDF or Excel." },
     ],
   },
   {
@@ -56,16 +56,7 @@ export const SOLUTIONS: Solution[] = [
 export function PilotBadge() {
   return (
     <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800">
-      In pilot, not yet generally available
+      Staff checks now, AI in development
     </span>
   );
 }
-
-export const INDUSTRIES: { icon: LucideIcon; name: string; body: string }[] = [
-  { icon: Factory, name: "Factories & manufacturing", body: "Restricted zones, after-hours presence and cameras that stay working across every shed and gate." },
-  { icon: ChefHat, name: "Restaurants & central kitchens", body: "One view of every outlet and kitchen. Hygiene and PPE checks are in pilot." },
-  { icon: Truck, name: "Warehouses & logistics", body: "Loading bays, gates and yards: vehicles, intrusion and loitering." },
-  { icon: ShoppingBag, name: "Retail stores", body: "Cash counters, stock rooms and closing time across every store." },
-  { icon: Stethoscope, name: "Hospitals & clinics", body: "Pharmacy stores, records rooms and after-hours entries, with camera uptime across every wing." },
-  { icon: Hotel, name: "Offices, campuses & public spaces", body: "Perimeters, server rooms, parking and multi-building camera health." },
-];

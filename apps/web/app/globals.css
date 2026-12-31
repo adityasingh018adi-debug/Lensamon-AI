@@ -65,6 +65,35 @@ body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-fo
 @keyframes lm-fade { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 .lm-fade { animation: lm-fade .6s ease-out both; }
 
+/* Public site motion. The reduced-motion rule above switches all of it off. */
+@keyframes lm-rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }
+.lm-rise { animation: lm-rise .8s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes lm-zoom { from { transform: translateY(-50%) scale(1) } to { transform: translateY(-50%) scale(1.06) } }
+@keyframes lm-slide { from { opacity: 0; transform: translateX(48px) } to { opacity: 1; transform: none } }
+.lm-slide { animation: lm-slide .7s cubic-bezier(.2, .7, .2, 1) 1.5s both; }
+@keyframes lm-box { from { opacity: 0; transform: scale(1.12) } to { opacity: 1; transform: none } }
+.lm-box { animation: lm-box .5s ease-out both; }
+@keyframes lm-glow { 50% { opacity: .55 } }
+.lm-glow { animation: lm-glow 8s ease-in-out infinite; }
+@keyframes lm-menu { from { opacity: 0; transform: translateY(-8px) } to { opacity: 1; transform: none } }
+.lm-menu { animation: lm-menu .2s ease-out both; }
+.lm-btn { transition: background-color .2s, border-color .2s, color .2s, transform .2s; }
+.lm-btn:hover { transform: translateY(-1px); }
+@keyframes lm-grow-x { from { transform: scaleX(0) } }
+@keyframes lm-grow-y { from { transform: scaleY(0) } }
+.lm-grow-x { transform-origin: left; animation: lm-grow-x .8s ease-out both; }
+.lm-grow-y { transform-origin: bottom; animation: lm-grow-y .8s ease-out both; }
+/* Sections appear as they scroll in. Browsers without scroll-driven animations simply show them. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lm-reveal { animation: lm-rise linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+  }
+}
+/* The hero photo keeps its 3:2 shape while covering its area, so detection boxes stay on the people. */
+.lm-stage-wrap { container-type: size; }
+.lm-stage { position: absolute; right: 0; top: 50%; width: max(100cqw, 150cqh); aspect-ratio: 3 / 2; transform: translateY(-50%); transform-origin: 80% 50%; }
+.lm-zoom { animation: lm-zoom 18s ease-in-out infinite alternate; }
+
 /* Invoices: print only the invoice sheet, on white paper. */
 @media print {
   @page { margin: 12mm; }

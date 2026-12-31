@@ -8,7 +8,7 @@ export default function Terms() {
     <>
       <PageHero eyebrow="Legal" title="Terms & Conditions" />
       <Prose>
-        <p className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-[#fcd34d]">
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <b>Draft, pending legal review.</b> These terms are a working draft and are not yet a binding agreement.
         </p>
         <h2>1. The service</h2>

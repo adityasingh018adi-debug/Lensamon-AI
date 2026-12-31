@@ -21,7 +21,7 @@ export default function Privacy() {
     <>
       <PageHero eyebrow="Legal" title="Privacy & Surveillance Policy" />
       <Prose>
-        <p className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-[#fcd34d]">
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <b>Draft, pending legal review.</b> This policy has not yet been reviewed by a lawyer. It must be reviewed against the
           Digital Personal Data Protection Act, 2023, the DPDP Rules and other applicable Indian law before Lensmon AI is offered commercially.
         </p>

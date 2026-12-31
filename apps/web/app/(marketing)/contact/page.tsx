@@ -4,7 +4,7 @@ import { PageHero } from "@/components/marketing/blocks";
 import { DemoRequestForm } from "@/components/marketing/DemoRequestForm";
 import { CONTACT } from "@/components/marketing/contact";
 
-export const metadata: Metadata = { title: "Contact" };
+export const metadata: Metadata = { title: "Request a demo", description: "Tell us about your kitchens, outlets and cameras. We reply within one business day." };
 
 export default function Contact() {
   const items = [
@@ -17,7 +17,7 @@ export default function Contact() {
   return (
     <>
       <PageHero eyebrow="Contact" title="Request a demo">
-        Tell us about your sites and cameras. We&apos;ll get back to you within one business day.
+        Tell us about your kitchens, outlets and cameras. We&apos;ll get back to you within one business day.
       </PageHero>
       <section className="mx-auto grid max-w-5xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-5">
         <div className="rounded-2xl bg-navy-900 p-6 text-white shadow-xl shadow-navy-900/20 sm:p-8 lg:col-span-3" style={{ colorScheme: "dark" }}><DemoRequestForm /></div>

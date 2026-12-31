@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useId, useState } from "react";
 import { PilotBadge, SOLUTIONS } from "./solutions-data";
 
@@ -44,9 +43,6 @@ export function SolutionTabs() {
             </li>
           ))}
         </ul>
-        <Link href={`/solutions#${current.id}`} className="mt-6 inline-block text-sm font-medium text-brand-600 hover:text-brand-600">
-          More about {current.label.toLowerCase()} →
-        </Link>
       </div>
     </div>
   );

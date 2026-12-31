@@ -50,7 +50,7 @@ export function DemoRequestForm({ intent }: { intent?: string }) {
       <Field label="Approximate number of cameras"><Input name="cameraCount" type="number" min={1} max={100000} /></Field>
       <Field label="Anything we should know? (optional)"><Textarea name="message" rows={4} maxLength={2000} /></Field>
       <Button type="submit" disabled={state === "sending"} className="w-full">{state === "sending" ? "Sending…" : "Request a demo"}</Button>
-      <p className="text-center text-xs text-ink-400">We use these details only to respond to your request. See our <a className="underline" href="/privacy">privacy policy</a>.</p>
+      <p className="text-center text-xs text-ink-200">We use these details only to respond to your request. See our <a className="text-ink-100 underline" href="/privacy">privacy policy</a>.</p>
     </form>
   );
 }

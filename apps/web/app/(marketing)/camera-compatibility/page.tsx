@@ -21,7 +21,7 @@ export default function Compatibility() {
       <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
         <div className="overflow-hidden rounded-xl border border-slate-200">
           <table className="w-full text-left text-sm">
-            <thead className="bg-brand-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-brand-50 text-xs uppercase tracking-wide text-slate-700">
               <tr><th className="px-5 py-3">Interface</th><th className="px-5 py-3">Typical source</th><th className="px-5 py-3">Status</th></tr>
             </thead>
             <tbody>

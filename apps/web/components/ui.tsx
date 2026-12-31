@@ -6,7 +6,7 @@ export { cx };
 
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger";
 const btn: Record<BtnVariant, string> = {
-  primary: "bg-accent-500 text-white hover:bg-accent-600 disabled:bg-accent-700/60",
+  primary: "bg-accent-600 text-white hover:bg-accent-700 disabled:bg-accent-700/60",
   secondary: "border border-ink-600 bg-ink-800 text-ink-100 hover:bg-ink-750 hover:border-ink-400",
   ghost: "text-ink-200 hover:bg-ink-750 hover:text-white",
   danger: "bg-critical/90 text-white hover:bg-critical",

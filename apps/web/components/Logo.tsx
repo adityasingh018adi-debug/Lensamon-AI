@@ -12,13 +12,13 @@ export function LogoMark({ size = 32, className = "" }: { size?: number; classNa
   );
 }
 
-export function Logo({ size = 32, tagline = false, taglineClass = "text-ink-300" }: { size?: number; tagline?: boolean; taglineClass?: string }) {
+export function Logo({ size = 32, tagline = false, taglineClass = "text-ink-300", aiClass = "text-accent-400" }: { size?: number; tagline?: boolean; taglineClass?: string; aiClass?: string }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <LogoMark size={size} />
       <span className="flex flex-col leading-none">
         <span className="font-semibold tracking-[0.14em] text-[15px] text-current">
-          LENSMON<span className="text-accent-400"> AI</span>
+          LENSMON<span className={aiClass}> AI</span>
         </span>
         {tagline && <span className={`mt-1 text-[10px] font-medium tracking-[0.2em] ${taglineClass}`}>SEE • DETECT • PROTECT</span>}
       </span>
