@@ -6,6 +6,7 @@ import { useSession } from "@/lib/session";
 import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Spinner } from "@/components/ui";
 import { ChangePasswordCard } from "@/components/ChangePasswordCard";
 import { MyDataCard, TwoFactorCard } from "@/components/security";
+import { SummaryCard } from "@/components/SummaryCard";
 import { PhoneAlertsCard } from "@/components/PhoneAlertsCard";
 import { AlertEmailCard } from "@/components/AlertEmailCard";
 import { EscalationCard } from "@/components/EscalationCard";
@@ -45,7 +46,7 @@ export default function SettingsPage() {
             {edit ? <Button disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button> : <p className="text-xs text-ink-400">Only Client Admins can edit the company profile.</p>}
           </form>
         </Card>
-        <div className="space-y-6"><TwoFactorCard email={me.user.email} /><ChangePasswordCard /><PhoneAlertsCard /><AlertEmailCard />{edit && <EscalationCard />}<MyDataCard /></div>
+        <div className="space-y-6"><TwoFactorCard email={me.user.email} /><ChangePasswordCard /><PhoneAlertsCard /><SummaryCard /><AlertEmailCard />{edit && <EscalationCard />}<MyDataCard /></div>
       </div>
     </>
   );

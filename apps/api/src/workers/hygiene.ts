@@ -3,7 +3,7 @@
  *  - plan: creates a photo row for each scheduled time that has arrived. A time that passed while the
  *    worker was down is recorded as "not taken", never replaced by a later photo;
  *  - capture: takes the photos from the media gateway, up to 3 tries;
- *  - reminders: temperature readings that are 30 minutes overdue, and a morning summary of yesterday.
+ *  - reminders: temperature readings that are 30 minutes overdue.
  */
 import type { Db } from "../db.js";
 import { SYSTEM_CONTEXT } from "../db.js";
@@ -12,7 +12,7 @@ import { streamPath } from "../media/gateway.js";
 import { storeSnapshot } from "../alerts/service.js";
 import type { ObjectStore } from "../storage/objects.js";
 import type { Grab } from "../hygiene/capture.js";
-import { GRACE_MIN, hygieneDay, hygieneRecipients, notifyInApp, photoDays } from "../hygiene/service.js";
+import { GRACE_MIN, hygieneRecipients, notifyInApp, photoDays } from "../hygiene/service.js";
 import { istDay } from "./rollup.js";
 
 const MAX_TRIES = 3;
@@ -127,32 +127,4 @@ export async function remindMissedTemperatures(db: Db, now = new Date()): Promis
     }
     return n;
   });
-}
-
-/** From 7 am India time: one in-app summary of yesterday for each Client Admin whose company uses Kitchen hygiene. */
-export async function sendDailySummaries(db: Db, now = new Date()): Promise<number> {
-  if (new Date(now.getTime() + 5.5 * 3600_000).getUTCHours() < 7) return 0;
-  const day = istDay(now, -1);
-  const tenants = (await db.tx(SYSTEM_CONTEXT, (c) => c.query(`
-    SELECT t.id FROM tenants t WHERE t.status = 'active' AND t.deleted_at IS NULL
-      AND (EXISTS (SELECT 1 FROM hygiene_photo_schedules s WHERE s.tenant_id = t.id)
-        OR EXISTS (SELECT 1 FROM hygiene_checklist_items i WHERE i.tenant_id = t.id)
-        OR EXISTS (SELECT 1 FROM hygiene_temperature_points p WHERE p.tenant_id = t.id))
-      AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.tenant_id = t.id AND n.dedup_key LIKE 'hyg:day:' || $1 || ':%')`, [day]))).rows;
-  let n = 0;
-  for (const t of tenants) {
-    n += await db.tx({ tenantId: t.id, userId: null, isPlatformAdmin: false }, async (c) => {
-      const { photos: p, checklist: k, temperatures: m } = (await hygieneDay(c, { day, branchId: null, viewerUserId: null }, now)).summary;
-      if (!p.taken && !p.failed && !k.total && !m.readings && !m.missed) return 0;
-      const problems = p.problem + k.problem + m.breach, missed = k.missed + m.missed + p.failed;
-      const admins = (await c.query("SELECT id FROM tenant_users WHERE role = 'client_admin' AND status = 'active' AND deleted_at IS NULL")).rows;
-      let sent = 0;
-      for (const u of admins) {
-        sent += await notifyInApp(c, t.id, u.id, "hygiene.daily_report", `Kitchen report: ${problems} problem${problems === 1 ? "" : "s"}, ${missed} missed`,
-          `Checklist ${k.done} of ${k.total} done, ${m.breach} temperatures outside the limit, ${p.unreviewed} photos not checked yet.`, `hyg:day:${day}`);
-      }
-      return sent;
-    });
-  }
-  return n;
 }

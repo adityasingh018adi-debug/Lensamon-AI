@@ -100,7 +100,7 @@ export function AiCheck({ cameras, onDone }: { cameras: Cam[]; onDone: () => Pro
       <CardHeader title="AI check" description="Takes one live photo from each camera and shows what AI sees, with the reason. Photos here are not saved."
         action={<Button className="shrink-0 whitespace-nowrap" disabled={running} onClick={() => check(cameras)}><ScanEye className="size-4" /> {running ? `Checking ${done.length} of ${shown.length}` : "Check all cameras"}</Button>} />
       <div className="px-5 py-4">
-        <p className="text-xs text-ink-300">AI sees people, vehicles and camera problems. It cannot judge hairnets, masks, gloves or hand-washing yet. Use the photos in <Link href="/app/hygiene" className="underline">Kitchen hygiene</Link> for that.</p>
+        <p className="text-xs text-ink-300">AI sees people, vehicles and camera problems. It cannot judge caps, hairnets, uniforms, shoes, masks, gloves or hand-washing yet. Use the photos in <Link href="/app/hygiene" className="underline">Kitchen hygiene</Link> for that.</p>
         {done.length > 0 && <p className="mt-3 text-sm text-ink-100" role="status">{n("ok") + n("alert")} working, {n("problem")} need attention{n("alert") ? `, ${n("alert")} match an alert rule now` : ""}.</p>}
         {shown.length > 0 && (
           <ul className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

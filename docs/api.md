@@ -144,7 +144,7 @@ All need `hygiene.manage`. People mark the photos; nothing here detects PPE.
 | GET | `/` | Settings, cameras with their last result, counts per mark |
 | PUT | `/settings` `{isActive, cameraIds[], start, end, everyMin, staffInformed}` | Turning on needs `staffInformed: true` (`consent_required`) |
 | GET | `/samples`, `/samples/:id/image` | The next 30 photos to mark, and one photo |
-| POST | `/samples/:id/label` `{hairnet, mask, gloves}` | Each `yes`, `no` or `not_visible`; can be sent again to correct |
+| POST | `/samples/:id/label` `{cap, hairnet, mask, gloves, uniform, shoes}` | Each `yes`, `no` or `not_visible`; can be sent again to correct |
 | DELETE | `/samples/:id`, `/` | Deletes one photo, or stops collecting and deletes all |
 
 ### Kitchen hygiene (`/tenant/hygiene`)
@@ -256,6 +256,9 @@ Everyone sees tasks of the cameras and locations they may see. `alerts.manage` o
 | POST | `/:id/review` | `{result: approve\|send_back, note?, dueAt?}`; sending back needs a note |
 | POST | `/:id/cancel`, `/:id/comments` | |
 | GET | `/:id/photo/before`, `/:id/photo/after` | Kept as long as hygiene photos |
+
+### Daily summary (`/tenant/summary`)
+`GET /?day=` (default yesterday, India time; only what the person may see), `GET`/`PUT /preferences` (`{at: "HH:MM"\|"off", email}`, the person's own; 08:00 for Client Admins and off for others until changed), `POST /send` (yesterday's, to yourself, now).
 
 ### Phone alerts (`/tenant/push`, the signed-in person's own)
 `GET /` (server key, devices, lowest priority), `POST /devices`, `DELETE /devices/:id`, `PUT /preferences`, `POST /test`.

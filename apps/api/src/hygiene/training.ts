@@ -1,9 +1,9 @@
-/** Training photos for the hairnet, mask and gloves module: people cut out of a camera picture. */
+/** Training photos for the staff clothing module (cap, hairnet, mask, gloves, uniform, shoes): people cut out of a camera picture. */
 import { spawn } from "node:child_process";
 import type { Detection } from "../ai/check.js";
 
 export const LABELS = ["yes", "no", "not_visible"] as const;
-export const ITEMS = ["hairnet", "mask", "gloves"] as const;
+export const ITEMS = ["cap", "hairnet", "mask", "gloves", "uniform", "shoes"] as const;
 /** Photos with and without each item needed before a first test model is worth training. */
 export const FIRST_MODEL = 300;
 /** Collecting stops here; more photos of the same kitchen add little. */

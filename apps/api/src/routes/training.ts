@@ -1,5 +1,5 @@
 /**
- * Training photos for the hairnet, mask and gloves module (/api/tenant/training). Client Admins only
+ * Training photos for the staff clothing module (/api/tenant/training). Client Admins only
  * (company.manage): turn collecting on or off, mark photos, delete them. Nothing here detects PPE.
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -81,9 +81,11 @@ export async function trainingRoutes(app: FastifyInstance) {
   app.post("/samples/:id/label", async (req) => {
     const a = requireTenantPermission(req, "company.manage");
     const { id } = idParam.parse(req.params);
-    const b = z.object({ hairnet: label, mask: label, gloves: label }).parse(req.body);
+    const b = z.object({ cap: label, hairnet: label, mask: label, gloves: label, uniform: label, shoes: label })
+      .refine((x) => !(x.cap === "yes" && x.hairnet === "yes"), "Choose cap or hairnet, not both").parse(req.body);
     return db.tx(dbContext(a), async (c) => {
-      const r = await c.query("UPDATE training_samples SET hairnet = $2, mask = $3, gloves = $4, labelled_by = $5, labelled_at = now() WHERE id = $1", [id, b.hairnet, b.mask, b.gloves, a.userId]);
+      const r = await c.query("UPDATE training_samples SET hairnet = $2, mask = $3, gloves = $4, cap = $5, uniform = $6, shoes = $7, labelled_by = $8, labelled_at = now() WHERE id = $1",
+        [id, b.hairnet, b.mask, b.gloves, b.cap, b.uniform, b.shoes, a.userId]);
       if (!r.rowCount) throw notFound("Photo not found or deleted");
       return { ok: true };
     });

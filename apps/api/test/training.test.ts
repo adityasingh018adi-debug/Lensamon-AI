@@ -71,14 +71,15 @@ describe("training photos", () => {
     expect(img.headers["content-type"]).toBe("image/jpeg");
     expect(jpegSize(img.rawPayload)!.width).toBeLessThan(400);
     expect((await admin.post(`${T}/samples/${list[0].id}/label`, { hairnet: "yes" })).statusCode).toBe(400);
-    expect((await admin.post(`${T}/samples/${list[0].id}/label`, { hairnet: "yes", mask: "no", gloves: "not_visible" })).statusCode).toBe(200);
-    expect((await admin.post(`${T}/samples/${list[0].id}/label`, { hairnet: "no", mask: "no", gloves: "not_visible" })).statusCode).toBe(200);
-    expect((await admin.get(T)).json()).toMatchObject({ total: 3, todo: 2, items: { hairnet: { yes: 0, no: 1 }, gloves: { not_visible: 1 } } });
+    expect((await admin.post(`${T}/samples/${list[0].id}/label`, { cap: "yes", hairnet: "yes", mask: "no", gloves: "no", uniform: "no", shoes: "no" })).statusCode).toBe(400);
+    expect((await admin.post(`${T}/samples/${list[0].id}/label`, { cap: "no", uniform: "yes", shoes: "not_visible", hairnet: "yes", mask: "no", gloves: "not_visible" })).statusCode).toBe(200);
+    expect((await admin.post(`${T}/samples/${list[0].id}/label`, { cap: "yes", uniform: "yes", shoes: "no", hairnet: "no", mask: "no", gloves: "not_visible" })).statusCode).toBe(200);
+    expect((await admin.get(T)).json()).toMatchObject({ total: 3, todo: 2, items: { hairnet: { yes: 0, no: 1 }, cap: { yes: 1, no: 0 }, uniform: { yes: 1 }, shoes: { no: 1 }, gloves: { not_visible: 1 } } });
   });
 
   it("is closed to viewers and other companies, also through the alert photo address", async () => {
     const [s] = await samples();
-    const label = { hairnet: "yes", mask: "yes", gloves: "yes" };
+    const label = { cap: "no", uniform: "yes", shoes: "yes", hairnet: "yes", mask: "yes", gloves: "yes" };
     for (const [who, code] of [[viewer, 403], [other, 404]] as const) {
       expect((await who.get(`${T}/samples/${s.id}/image`)).statusCode).toBe(code);
       expect((await who.post(`${T}/samples/${s.id}/label`, label)).statusCode).toBe(code);

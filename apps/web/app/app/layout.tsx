@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { keepAlertsOn } from "@/lib/push";
-import { Bell, BrainCircuit, Building2, Camera, ChartColumn, ChefHat, ClipboardCheck, CreditCard, HeartPulse, LayoutDashboard, LifeBuoy, MonitorPlay, Plug, ScrollText, Settings, Wrench, ShieldCheck, Users } from "lucide-react";
+import { Bell, BrainCircuit, Building2, Camera, ChartColumn, ChefHat, ClipboardCheck, CreditCard, HeartPulse, LayoutDashboard, LifeBuoy, MonitorPlay, Plug, ScrollText, Settings, Sunrise, Wrench, ShieldCheck, Users } from "lucide-react";
 import { AppShell, type NavItem } from "@/components/AppShell";
 import { NotificationBell } from "@/components/ai";
 import { SessionProvider, useSession } from "@/lib/session";
@@ -17,6 +17,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { href: "/app/alerts", label: "Violations and alerts", icon: Bell, group: "Monitor", show: can("alerts.view") },
     { href: "/app/ai", label: "AI detection", icon: BrainCircuit, group: "Monitor", show: can("cameras.manage") },
     { href: "/app/hygiene", label: "Food safety", icon: ChefHat, group: "Compliance", show: can("reports.view") },
+    { href: "/app/summary", label: "Daily summary", icon: Sunrise, group: "Compliance", show: can("reports.view") },
     { href: "/app/tasks", label: "Fix-it tasks", icon: Wrench, group: "Compliance", show: can("reports.view") },
     { href: "/app/compliance", label: "Hygiene compliance", icon: ClipboardCheck, group: "Compliance", show: can("reports.view") },
     { href: "/app/reports", label: "Analytics and reports", icon: ChartColumn, group: "Compliance", show: can("reports.view") },

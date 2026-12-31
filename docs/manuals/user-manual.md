@@ -200,6 +200,9 @@ Settings → **Phone alerts** → **Turn on for this device**, allow notificatio
 - Choose the lowest camera alert priority to send. Tasks, late reminders and alerts given to you are always sent.
 - Signing out, or changing your password on another device, turns alerts off on that phone.
 
+### Morning summary
+Yesterday in one message: checks passed, problems, missed checks, alerts, tasks and offline cameras. Client Admins get it at 08:00; anyone can choose their own time, or turn it on or off, under Settings → **Morning summary**. It comes in the app, on phones with alerts on, and by email when the plan includes it. **Daily summary** in the menu shows any day.
+
 ## Fix-it tasks
 A problem becomes a job with a person, a finish time and a photo of the finished work.
 1. Create it with **New task**, from a camera alert (**Create task**), or from a failed checklist item, temperature (**Fix it**) or photo check.

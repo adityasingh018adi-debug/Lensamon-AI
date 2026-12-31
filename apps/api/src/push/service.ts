@@ -42,6 +42,7 @@ export const forgetDevices = (c: pg.PoolClient, userId: string, keepSessionId: s
 export function notificationHref(n: { template: string; alert_id: string | null; task_id: string | null }): string {
   if (n.task_id) return `/app/tasks/${n.task_id}`;
   if (n.alert_id) return `/app/alerts/${n.alert_id}`;
+  if (n.template === "summary.morning") return "/app/summary";
   if (n.template.startsWith("hygiene.")) return "/app/hygiene";
   return n.template === "push.test" ? "/app/settings" : "/app/alerts";
 }
@@ -79,7 +80,7 @@ export async function deliverPushes(db: Db, vault: CredentialVault, appOrigin: s
     const keys = await pushKeys(db, vault);
     const one = async ({ n, d }: (typeof jobs)[number]) => {
       const payload = JSON.stringify({ title: String(n.subject).slice(0, 120), body: String(n.body ?? "").slice(0, 240), url: notificationHref(n), tag: n.id });
-      const r = await send({ endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth_secret }, payload, { keys, subject: appOrigin, urgent: n.priority !== "low" && n.template !== "hygiene.daily_report" })
+      const r = await send({ endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth_secret }, payload, { keys, subject: appOrigin, urgent: n.priority !== "low" && n.template !== "summary.morning" })
         .catch((e: Error) => ({ result: "failed" as const, detail: e.message }));
       if (r.result === "sent") { sent++; ok.add(d.id); return; }
       failed++;

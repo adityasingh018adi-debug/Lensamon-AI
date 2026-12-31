@@ -152,13 +152,15 @@ export default async function aiRoutes(app: FastifyInstance) {
       const cameras = (await c.query(`
         SELECT cam.id, cam.name, b.name AS branch_name, cam.status, cam.ai_enabled, cam.ai_status, cam.ai_status_message, cam.ai_last_seen_at,
                (SELECT count(*)::int FROM ai_rules r WHERE r.camera_id = cam.id AND r.deleted_at IS NULL AND r.is_enabled) AS active_rules,
+               (SELECT count(*)::int FROM ai_rules r JOIN zone_references z ON z.zone_id = r.zone_id WHERE r.camera_id = cam.id AND r.deleted_at IS NULL AND r.is_enabled AND r.detection_type = 'area_check') AS area_checks,
                (SELECT count(*)::int FROM alerts al WHERE al.camera_id = cam.id AND al.first_seen_at > now() - interval '7 days') AS alerts_7d
         FROM cameras cam JOIN branches b ON b.id = cam.branch_id WHERE cam.deleted_at IS NULL ORDER BY b.name, cam.name`)).rows;
       const model = (await c.query(`SELECT name, version, licence FROM ai_models WHERE task = 'detection' AND is_active ORDER BY created_at DESC LIMIT 1`)).rows[0] ?? null;
       const s = (await c.query(`SELECT schedule, notify_channels FROM ai_rules WHERE name = $1 AND detection_type = 'person' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1`, [STARTER_PERSON])).rows[0];
       const w = s?.schedule?.windows?.[0];
       const starter = s ? { hours: w ? { start: w.start, end: w.end } : null, email: s.notify_channels.includes("email") } : null;
-      return { plan, starter, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers, model, cameras };
+      const clothingPhotos = (await c.query("SELECT count(*)::int AS n FROM training_samples WHERE cap IS NOT NULL")).rows[0].n;
+      return { plan, starter, clothingPhotos, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers, model, cameras };
     });
   });
 

@@ -33,6 +33,8 @@ must not be counted as missing PPE. Then set every attribute:
 |---|---|---|
 | `mask` | `yes` / `no` / `not_visible` | `yes` only if the mask covers the nose and mouth. A mask under the chin is `no`. Face turned away is `not_visible`. |
 | `hairnet` | `yes` / `no` / `not_visible` | A hairnet, bouffant cap or hood that covers the hair. A baseball cap alone is `no`, unless the site's rule says caps count (see the site sheet). |
+| `cap` | `yes` / `no` / `not_visible` | A kitchen cap or baseball cap without a hairnet. Never `yes` together with `hairnet`. |
+| `shoes` | `yes` / `no` / `not_visible` | Closed kitchen shoes on both feet. Slippers, sandals and bare feet are `no`. |
 | `gloves` | `yes` / `no` / `not_visible` | Both visible hands gloved means `yes`. One bare visible hand means `no`. Hands hidden means `not_visible`. |
 | `uniform` | site code (for example `A`, `B`) / `none` / `not_visible` | Use the uniform codes from the site sheet, which has a photo for each code. |
 | `occluded` | `yes` / `no` | More than half the person is hidden. |

@@ -1,5 +1,5 @@
 "use client";
-/** Teach AI: collect photos of people from the kitchen cameras and mark hairnet, mask and gloves. */
+/** Teach AI: collect photos of people from the kitchen cameras and mark what they wear. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Trash2, Undo2 } from "lucide-react";
@@ -8,14 +8,20 @@ import { useApi } from "@/lib/useApi";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, cx } from "@/components/ui";
 
 type Mark = "yes" | "no" | "not_visible";
-type Item = "hairnet" | "mask" | "gloves";
+type Item = "cap" | "hairnet" | "mask" | "gloves" | "uniform" | "shoes";
 type Cam = { id: string; name: string; branch: string; status: string; chosen: boolean; last_try_at: string | null; last_result: string | null; photos: number };
 type Data = {
   settings: { is_active: boolean; start: string; end: string; every_min: number; consent_at: string | null; consent_by: string | null } | null;
   cameras: Cam[]; total: number; todo: number; items: Record<Item, Record<Mark, number>>; firstModel: number; maxPhotos: number; maxTodo: number; keepDays: number; available: boolean;
 };
+type Marks = Partial<Record<Item, Mark>>;
 type Sample = { id: string; taken_at: string; camera: string };
-const ITEMS: { key: Item; label: string }[] = [{ key: "hairnet", label: "Hairnet" }, { key: "mask", label: "Mask" }, { key: "gloves", label: "Gloves" }];
+const ITEMS: { key: Item; label: string }[] = [{ key: "cap", label: "Cap" }, { key: "hairnet", label: "Hairnet" }, { key: "uniform", label: "Uniform" }, { key: "shoes", label: "Kitchen shoes" }, { key: "mask", label: "Mask" }, { key: "gloves", label: "Gloves" }];
+/** Cap and hairnet are one question: what is on the head? */
+const HEAD: { key: string; label: string; marks: Pick<Marks, "cap" | "hairnet"> }[] = [
+  { key: "cap", label: "Cap", marks: { cap: "yes", hairnet: "no" } }, { key: "hairnet", label: "Hairnet", marks: { cap: "no", hairnet: "yes" } },
+  { key: "none", label: "Nothing", marks: { cap: "no", hairnet: "no" } }, { key: "hidden", label: "Can't see", marks: { cap: "not_visible", hairnet: "not_visible" } },
+];
 const MARKS: { key: Mark; label: string }[] = [{ key: "yes", label: "Yes" }, { key: "no", label: "No" }, { key: "not_visible", label: "Can't see" }];
 const RESULT: Record<string, string> = {
   saved: "Saved a photo last time", nobody: "Nobody in the picture last time", too_small: "People are too far away or too small. Choose a closer camera.",
@@ -40,9 +46,9 @@ export default function TeachPage() {
   return (
     <>
       <Link href="/app/hygiene" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-white"><ArrowLeft className="size-4" /> Kitchen hygiene</Link>
-      <PageHeader title="Teach AI: hairnet, mask, gloves" description="Lensmon collects photos of people from your cameras. You mark what they wear. AI learns from your marks." />
+      <PageHeader title="Teach AI: cap, uniform, shoes and more" description="Lensmon collects photos of people from your cameras. You mark what they wear. AI learns from your marks." />
       <div className="space-y-5">
-        <Alert tone="warning">AI does not check hairnets, masks or gloves yet. This page prepares the photos it needs to learn.</Alert>
+        <Alert tone="warning">AI does not check caps, hairnets, uniforms, shoes, masks or gloves yet, so it cannot highlight them. This page prepares the photos it needs to learn.</Alert>
         {!d.available && <Alert tone="critical">Live video or the AI engine is not set up on this installation, so photos cannot be collected.</Alert>}
         <Collect key={`${d.settings?.consent_at}${d.settings?.is_active}`} d={d} reload={reload} />
         <Marking todo={d.todo} active={!!d.settings?.is_active} reload={reload} />
@@ -103,7 +109,7 @@ function Collect({ d, reload }: { d: Data; reload: () => Promise<unknown> }) {
           <Field label="One picture every"><Select value={every} onChange={(e) => setEvery(Number(e.target.value))}>{[5, 10, 20, 30, 60].map((m) => <option key={m} value={m}>{m} minutes</option>)}</Select></Field>
         </div>
         <label className="flex items-start gap-3 text-sm text-ink-200"><input type="checkbox" className="mt-1" checked={told} onChange={(e) => setTold(e.target.checked)} />
-          <span>I have told the staff that photos from these cameras, which can show their faces, will be used to teach Lensmon AI to check hairnets, masks and gloves. CCTV signs are up, and no chosen camera shows a toilet or changing room.</span></label>
+          <span>I have told the staff that photos from these cameras, which can show their faces, will be used to teach Lensmon AI to check caps, hairnets, uniforms, shoes, masks and gloves. CCTV signs are up, and no chosen camera shows a toilet or changing room.</span></label>
         {err && <Alert tone="critical">{err}</Alert>}
         {saved && <Alert tone="good">Saved.</Alert>}
         <div className="flex flex-wrap gap-2">
@@ -118,8 +124,8 @@ function Collect({ d, reload }: { d: Data; reload: () => Promise<unknown> }) {
 
 function Marking({ todo, active, reload }: { todo: number; active: boolean; reload: () => Promise<unknown> }) {
   const [queue, setQueue] = useState<Sample[] | null>(null);
-  const [last, setLast] = useState<{ s: Sample; m: Partial<Record<Item, Mark>> } | null>(null);
-  const [m, setM] = useState<Partial<Record<Item, Mark>>>({});
+  const [last, setLast] = useState<{ s: Sample; m: Marks } | null>(null);
+  const [m, setM] = useState<Marks>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const load = async () => {
@@ -150,7 +156,14 @@ function Marking({ todo, active, reload }: { todo: number; active: boolean; relo
               <figcaption className="mt-2 text-xs text-ink-400">{cur.camera}, {when(cur.taken_at)}</figcaption>
             </figure>
             <div className="space-y-4">
-              {ITEMS.map((i) => (
+              <div role="group" aria-label="On the head">
+                <div className="mb-1.5 text-sm font-medium text-ink-100">On the head</div>
+                <div className="grid max-w-md grid-cols-2 gap-2 sm:grid-cols-4">
+                  {HEAD.map((h) => { const on = m.cap === h.marks.cap && m.hairnet === h.marks.hairnet; return <button key={h.key} type="button" aria-pressed={on} onClick={() => setM((x) => ({ ...x, ...h.marks }))}
+                    className={cx("min-h-11 rounded-lg border px-2 text-sm", on ? "border-accent-500 bg-accent-600 font-medium text-white" : "border-ink-700 text-ink-200 hover:border-ink-500")}>{h.label}</button>; })}
+                </div>
+              </div>
+              {ITEMS.filter((i) => i.key !== "cap" && i.key !== "hairnet").map((i) => (
                 <div key={i.key} role="group" aria-label={i.label}>
                   <div className="mb-1.5 text-sm font-medium text-ink-100">{i.label}</div>
                   <div className="grid max-w-md grid-cols-3 gap-2">
@@ -159,7 +172,7 @@ function Marking({ todo, active, reload }: { todo: number; active: boolean; relo
                   </div>
                 </div>
               ))}
-              <p className="text-xs text-ink-400">Hairnet: a normal cap is &ldquo;No&rdquo;. Mask: under the chin is &ldquo;No&rdquo;. Gloves: one bare hand is &ldquo;No&rdquo;.</p>
+              <p className="text-xs text-ink-400">Uniform: your full kitchen uniform; an apron over home clothes is &ldquo;No&rdquo;. Kitchen shoes: closed shoes are &ldquo;Yes&rdquo;; slippers, sandals and bare feet are &ldquo;No&rdquo;. Mask: under the chin is &ldquo;No&rdquo;. Gloves: one bare hand is &ldquo;No&rdquo;.</p>
               <div className="flex flex-wrap gap-2">
                 <Button disabled={!ready || busy} onClick={() => void next(() => api(`/tenant/training/samples/${cur.id}/label`, { method: "POST", body: m }), { s: cur, m })}>Save and next</Button>
                 <Button variant="secondary" disabled={busy} onClick={() => void next(() => api(`/tenant/training/samples/${cur.id}`, { method: "DELETE" }), null)}><Trash2 className="size-4" /> Delete photo</Button>

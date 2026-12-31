@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { SYSTEM_CONTEXT } from "../src/db.js";
 import { istDay } from "../src/workers/rollup.js";
-import { captureDue, planPhotos, remindMissedTemperatures, sendDailySummaries, type CaptureDeps } from "../src/workers/hygiene.js";
+import { captureDue, planPhotos, remindMissedTemperatures, type CaptureDeps } from "../src/workers/hygiene.js";
 import { pruneAiData } from "../src/workers/notifications.js";
 import { complianceOf, shiftOf, TEMPLATES } from "../src/hygiene/service.js";
 import { purgeTenant } from "../src/privacy/retention.js";
@@ -338,15 +338,6 @@ describe("daily report and summary", () => {
     expect(pdf.rawPayload.includes(Buffer.from("/DCTDecode"))).toBe(true);
     expect((await admin.get(`${H}/report?format=xlsx`)).rawPayload.subarray(0, 2).toString()).toBe("PK");
     expect((await admin.get(`${H}/report?day=2999-01-01`)).statusCode).toBe(400);
-  });
-  it("one morning message to admins, after 7 am India time", async () => {
-    await sys("UPDATE hygiene_checklist_items SET created_at = now() - interval '9 days' WHERE tenant_id = $1", [A.id]);
-    const n = () => sys("SELECT user_id FROM notifications WHERE tenant_id = $1 AND template = 'hygiene.daily_report'", [A.id]);
-    await sendDailySummaries(t.db, new Date(`${today()}T06:30:00+05:30`));
-    expect((await n()).length).toBe(0);
-    await sendDailySummaries(t.db, new Date(`${today()}T07:05:00+05:30`));
-    await sendDailySummaries(t.db, new Date(`${today()}T07:06:00+05:30`));
-    expect(await n()).toEqual([{ user_id: A.adminId }]);
   });
 });
 
