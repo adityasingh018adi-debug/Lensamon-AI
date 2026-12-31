@@ -45,7 +45,7 @@ export type IngestResult = { duplicate: boolean; alertId: string | null; newAler
  * is orphaned; the bucket's lifecycle rule (docs/operations/object-storage.md) removes it.
  */
 export async function storeSnapshot(c: pg.PoolClient, tenantId: string, cameraId: string | null, jpeg: Buffer, retentionDays: number,
-  store: ObjectStore | null = null, kind: "snapshot" | "staff_photo" = "snapshot"): Promise<string> {
+  store: ObjectStore | null = null, kind: "snapshot" | "staff_photo" | "training" = "snapshot"): Promise<string> {
   const id = randomUUID();
   const key = `snapshots/${id}.jpg`;
   if (store) {

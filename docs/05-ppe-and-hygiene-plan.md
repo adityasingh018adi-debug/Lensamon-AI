@@ -152,6 +152,7 @@ Measured on the held-out site, published in `ai-evaluation.md`, and agreed with 
 | Site survey (what each camera looks at) and a suitability check on the measured sub-stream: placement, online, resolution, frame rate, codec, plus a reminder to check framing by eye | `GET /api/tenant/ai/modules`, `PUT/DELETE /api/tenant/cameras/:id/placement`, AI set-up → PPE & hygiene readiness |
 | `hygiene_events` table (no identity; opaque per-camera track reference), with RLS | migration `0016` |
 | Labelling guide | `ai-labelling-guide.md` |
+| Collecting and marking training photos (off until a Client Admin confirms staff were told; deleted after 180 days or on request; stops at 3,000 photos) | migration `0019`, `/api/tenant/training`, `workers/training.ts`, Kitchen hygiene → Teach AI |
 | Tests | `apps/api/test/ai-modules.test.ts`, `services/ai/tests/test_rules.py` |
 
 Not built: the models, the PPE classifier, the handwashing recogniser, writing `hygiene_events`, compliance

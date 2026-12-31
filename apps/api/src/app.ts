@@ -32,6 +32,7 @@ import { probeCamera, type ProbeInput, type ProbeOptions, type ProbeReport } fro
 import type { Registry } from "prom-client";
 import { createMetrics, instrumentFastify } from "./observability/metrics.js";
 import { reportError } from "./observability/errors.js";
+import { trainingRoutes } from "./routes/training.js";
 import { createDetect, type Detect } from "./ai/check.js";
 import { grabFrame, type Grab } from "./hygiene/capture.js";
 import { createObjectStore, type ObjectStore } from "./storage/objects.js";
@@ -182,6 +183,7 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(tenantReportRoutes, { prefix: "/api/tenant/reports" });
   await app.register(platformReportRoutes, { prefix: "/api/platform/reports" });
   await app.register(hygieneRoutes, { prefix: "/api/tenant/hygiene" });
+  await app.register(trainingRoutes, { prefix: "/api/tenant/training" });
   await app.register(supportTenantRoutes, { prefix: "/api/tenant/support" });
   await app.register(supportPlatformRoutes, { prefix: "/api/platform/support" });
   await app.register(privacyTenantRoutes, { prefix: "/api/tenant/privacy" });

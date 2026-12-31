@@ -46,6 +46,28 @@ export async function planPhotos(db: Db, now = new Date()): Promise<number> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** One still picture from a camera, in full quality when the camera can send it. */
+export async function takePicture(d: CaptureDeps, r: { camera_id: string; connection_mode: string; has_sub: boolean }): Promise<{ jpeg: Buffer; stream: "main" | "sub" }> {
+  const url = (path: string) => `${d.rtspUrl.replace("://", `://${encodeURIComponent(d.user)}:${encodeURIComponent(d.password)}@`).replace(/\/$/, "")}/${path}`;
+  let stream: "main" | "sub" = "main";
+  if (r.connection_mode === "edge") {
+    // The site's Edge device sends full quality only when asked. Ask, wait, and fall back to the sub-stream.
+    await d.db.tx(SYSTEM_CONTEXT, (c) => c.query("UPDATE cameras SET main_wanted_until = greatest(main_wanted_until, now() + interval '90 seconds') WHERE id = $1", [r.camera_id]));
+    const until = Date.now() + (d.mainWaitMs ?? 25_000);
+    let ready = false;
+    while (!(ready = !!(await d.gateway.getPath(streamPath(r.camera_id, "main")).catch(() => null))?.online) && Date.now() < until) await sleep(1500);
+    if (!ready && r.has_sub) stream = "sub";
+  }
+  let jpeg: Buffer;
+  try { jpeg = await d.grab(url(streamPath(r.camera_id, stream)), 25_000); }
+  catch (e) {
+    if (stream === "sub" || !r.has_sub) throw e;
+    stream = "sub";
+    jpeg = await d.grab(url(streamPath(r.camera_id, "sub")), 25_000);
+  }
+  return { jpeg, stream };
+}
+
 export async function captureDue(d: CaptureDeps, batch = 24, parallel = 2): Promise<{ captured: number; failed: number }> {
   const out = { captured: 0, failed: 0 };
   if (!d.gateway.enabled) return out;
@@ -56,27 +78,11 @@ export async function captureDue(d: CaptureDeps, batch = 24, parallel = 2): Prom
       ORDER BY due_at LIMIT $2 FOR UPDATE SKIP LOCKED)
     RETURNING p.id, p.tenant_id, p.camera_id, p.due_at, p.source, p.attempts, cam.connection_mode, cam.rtsp_sub_path IS NOT NULL AS has_sub, cam.deleted_at`,
     [MAX_TRIES, batch]))).rows;
-  const url = (path: string) => `${d.rtspUrl.replace("://", `://${encodeURIComponent(d.user)}:${encodeURIComponent(d.password)}@`).replace(/\/$/, "")}/${path}`;
 
   const one = async (r: (typeof rows)[number]) => {
     try {
       if (r.deleted_at) throw new Error("camera deleted");
-      let stream: "main" | "sub" = "main";
-      if (r.connection_mode === "edge") {
-        // The site's Edge device sends full quality only when asked. Ask, wait, and fall back to the sub-stream.
-        await d.db.tx(SYSTEM_CONTEXT, (c) => c.query("UPDATE cameras SET main_wanted_until = greatest(main_wanted_until, now() + interval '90 seconds') WHERE id = $1", [r.camera_id]));
-        const until = Date.now() + (d.mainWaitMs ?? 25_000);
-        let ready = false;
-        while (!(ready = !!(await d.gateway.getPath(streamPath(r.camera_id, "main")).catch(() => null))?.online) && Date.now() < until) await sleep(1500);
-        if (!ready && r.has_sub) stream = "sub";
-      }
-      let jpeg: Buffer;
-      try { jpeg = await d.grab(url(streamPath(r.camera_id, stream)), 25_000); }
-      catch (e) {
-        if (stream === "sub" || !r.has_sub) throw e;
-        stream = "sub";
-        jpeg = await d.grab(url(streamPath(r.camera_id, "sub")), 25_000);
-      }
+      const { jpeg, stream } = await takePicture(d, r);
       const takenAt = new Date();
       await d.db.tx({ tenantId: r.tenant_id, userId: null, isPlatformAdmin: false }, async (c) => {
         const key = await storeSnapshot(c, r.tenant_id, r.camera_id, jpeg, await photoDays(c, r.tenant_id), d.objects);

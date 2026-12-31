@@ -18,6 +18,8 @@ import { SettingsStore } from "./lib/settings.js";
 import { pruneAiData, sendDueEmails } from "./workers/notifications.js";
 import { backfillDays, backfillMissing, runRollup } from "./workers/rollup.js";
 import { captureDue, planPhotos, remindMissedTemperatures, sendDailySummaries } from "./workers/hygiene.js";
+import { createDetect } from "./ai/check.js";
+import { collectTraining } from "./workers/training.js";
 import { grabFrame } from "./hygiene/capture.js";
 import { runRetention } from "./privacy/retention.js";
 import { createObjectStore } from "./storage/objects.js";
@@ -168,6 +170,18 @@ const hworker = new Worker(HQUEUE, async (job) => {
 }, { connection, concurrency: 1 });
 hworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "hygiene job failed"));
 
+// Training photos for the PPE module (every minute). Its own queue, so it never delays hygiene photos.
+const TQUEUE = "training";
+const tqueue = new Queue(TQUEUE, { connection });
+const detect = createDetect(config.AI_SERVICE_URL, config.AI_SERVICE_TOKEN);
+const tworker = new Worker(TQUEUE, async (job) => {
+  if (job.name !== "collect" || !config.MEDIA_GATEWAY_ENABLED) return;
+  const r = await collectTraining({ db: deps.db, gateway: deps.gateway, objects, grab: grabFrame, log, rtspUrl: config.MEDIA_RTSP_READ_URL,
+    user: config.MEDIAMTX_API_USER, password: config.MEDIAMTX_API_PASSWORD!, detect });
+  if (r.cameras) log.info(r, "training photos");
+}, { connection, concurrency: 1, lockDuration: 300_000 });
+tworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "training job failed"));
+
 // Metrics (private network only) and error reports for every queue.
 const { registry } = createMetrics("worker", config.APP_RELEASE);
 instrumentPool(registry, deps.db);
@@ -175,7 +189,7 @@ instrumentPlatform(registry, deps.db);
 const jobMetrics = instrumentJobs(registry);
 const heartbeat = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
 for (const [name, q, w] of [["camera-health", queue, worker], [NQUEUE, nqueue, nworker], [BQUEUE, bqueue, bworker],
-  [RQUEUE, rqueue, rworker], [PQUEUE, pqueue, pworker], [HQUEUE, hqueue, hworker]] as const) {
+  [RQUEUE, rqueue, rworker], [PQUEUE, pqueue, pworker], [HQUEUE, hqueue, hworker], [TQUEUE, tqueue, tworker]] as const) {
   jobMetrics.watchQueue(name, () => q.getJobCounts("waiting", "active", "delayed", "failed"));
   w.on("completed", (job) => {
     jobMetrics.completed(name, job.finishedOn && job.processedOn ? (job.finishedOn - job.processedOn) / 1000 : null);
@@ -191,6 +205,7 @@ await rqueue.upsertJobScheduler("rollup", { every: 600_000 }, { name: "rollup", 
 await nqueue.upsertJobScheduler("deliver-notifications", { every: 15_000 }, { name: "deliver", opts: { removeOnComplete: 50, removeOnFail: 50 } });
 await bqueue.upsertJobScheduler("billing", { every: 60_000 }, { name: "billing", opts: { removeOnComplete: 50, removeOnFail: 50 } });
 await hqueue.upsertJobScheduler("hygiene", { every: 15_000 }, { name: "hygiene", opts: { removeOnComplete: 20, removeOnFail: 20 } });
+await tqueue.upsertJobScheduler("training", { every: 60_000 }, { name: "collect", opts: { removeOnComplete: 20, removeOnFail: 20 } });
 await queue.upsertJobScheduler("health-sweep", { every: 60_000 }, { name: "sweep", opts: { removeOnComplete: 100, removeOnFail: 100 } });
 log.info({ gateway: deps.gateway.enabled }, "worker started");
 
@@ -204,6 +219,8 @@ const shutdown = async () => {
   await rqueue.close();
   await hworker.close();
   await hqueue.close();
+  await tworker.close();
+  await tqueue.close();
   await pworker.close();
   await pqueue.close();
   await queue.close();

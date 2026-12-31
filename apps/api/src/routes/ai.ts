@@ -527,7 +527,7 @@ export default async function aiRoutes(app: FastifyInstance) {
     const a = requireTenantPermission(req, "alerts.view");
     const { file } = z.object({ file: z.string().regex(/^[0-9a-f-]{36}\.jpg$/) }).parse(req.params);
     const obj = await db.tx(dbContext(a), async (c) => (await c.query(
-      `SELECT data, content_type, storage, object_key FROM media_objects WHERE key = $1 AND expires_at > now() ${visible(a, "camera_id")}`,
+      `SELECT data, content_type, storage, object_key FROM media_objects WHERE key = $1 AND kind <> 'training' AND expires_at > now() ${visible(a, "camera_id")}`,
       [`snapshots/${file}`])).rows[0]);
     if (!obj) throw notFound("Snapshot not found or deleted after the retention period");
     let body: Buffer | null = obj.data;

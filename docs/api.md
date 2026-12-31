@@ -135,6 +135,18 @@ Query on every call: `from`, `to` (YYYY-MM-DD, India days, at most 366, default 
 | GET | `/cameras/:id/timeline` | Camera details (no connection details) and status episodes from raw health checks (30 days) |
 | GET | `/export?dataset=summary\|alerts\|cameras&format=pdf\|xlsx\|csv` | File download; 20/min per IP; audited |
 
+### Training photos (`/tenant/training`)
+
+All need `hygiene.manage`. People mark the photos; nothing here detects PPE.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/` | Settings, cameras with their last result, counts per mark |
+| PUT | `/settings` `{isActive, cameraIds[], start, end, everyMin, staffInformed}` | Turning on needs `staffInformed: true` (`consent_required`) |
+| GET | `/samples`, `/samples/:id/image` | The next 30 photos to mark, and one photo |
+| POST | `/samples/:id/label` `{hairnet, mask, gloves}` | Each `yes`, `no` or `not_visible`; can be sent again to correct |
+| DELETE | `/samples/:id`, `/` | Deletes one photo, or stops collecting and deletes all |
+
 ### Kitchen hygiene (`/tenant/hygiene`)
 People make every judgement; nothing here is AI detection. Days and times are India time. Viewers see only the
 cameras granted to them, and the checklist and temperatures of those cameras' branches.

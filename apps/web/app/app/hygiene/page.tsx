@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Camera, Check, ClipboardCheck, FileDown, ImageOff, Settings2, Thermometer, TriangleAlert } from "lucide-react";
+import { Camera, Check, ClipboardCheck, FileDown, GraduationCap, ImageOff, Settings2, Thermometer, TriangleAlert } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Alert, Badge, Button, ButtonLink, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, Stat, Table, Td, Textarea, Th, cx } from "@/components/ui";
@@ -67,6 +67,7 @@ export default function HygienePage() {
         actions={<div className="flex flex-wrap gap-2">
           {d.canRecord && isToday && d.photosAvailable && d.photoCameras > 0 && <Button className="whitespace-nowrap" disabled={batch?.busy || left > 0} onClick={() => void takeAll()}><Camera className="size-4" /> {left > 0 ? `Taking photos, ${left} left` : `Photos from all ${d.photoCameras} cameras`}</Button>}
           <a href={report("pdf")} download className="inline-flex h-10 items-center whitespace-nowrap gap-2 rounded-lg border border-ink-600 bg-ink-800 px-4 text-sm font-medium text-ink-100 hover:border-ink-400"><FileDown className="size-4" /> Daily report (PDF)</a>
+          {d.canManage && <ButtonLink className="whitespace-nowrap" variant="secondary" href="/app/hygiene/teach"><GraduationCap className="size-4" /> Teach AI</ButtonLink>}
           {d.canManage && <ButtonLink className="whitespace-nowrap" variant="secondary" href="/app/hygiene/setup"><Settings2 className="size-4" /> Set up</ButtonLink>}
         </div>} />
       {error && <div className="mb-4"><Alert tone="critical">{error}</Alert></div>}
