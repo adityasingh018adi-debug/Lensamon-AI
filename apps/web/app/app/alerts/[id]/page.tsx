@@ -4,9 +4,10 @@ import { use, useState } from "react";
 import { ArrowLeft, ImageOff } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
+import { useSession } from "@/lib/session";
 import { dateTime, humanize } from "@/lib/format";
-import { Alert, Button, ButtonLink, Card, CardHeader, PageHeader, Spinner, Table, Td, Textarea, Th } from "@/components/ui";
-import { AlertStatusBadge, PriorityBadge, TYPE_LABEL, VerificationBadge } from "@/components/ai";
+import { Alert, Badge, Button, ButtonLink, Card, CardHeader, PageHeader, Select, Spinner, Table, Td, Textarea, Th } from "@/components/ui";
+import { AlertStatusBadge, PriorityBadge, TYPE_LABEL, VerificationBadge, alertRef } from "@/components/ai";
 
 type Detail = {
   alert: {
@@ -14,20 +15,22 @@ type Detail = {
     detection_type: string; priority: string; status: string; verification: string; title: string; description: string | null;
     first_seen_at: string; last_seen_at: string; event_count: number; max_confidence: number | null; snapshot_url: string | null; snapshot_expired: boolean;
     acknowledged_at: string | null; acknowledged_by_name: string | null; resolved_at: string | null; resolved_by_name: string | null; resolution_note: string | null;
+    assigned_to: string | null; assigned_name: string | null; escalated_at: string | null;
   };
   events: { id: string; label: string | null; confidence: number; frame_ts: string; message: string | null; object_count: number; inference_ms: number | null;
     model_name: string | null; model_version: string | null; snapshot_url: string | null }[];
   actions: { id: string; action: string; note: string | null; created_at: string; actor_name: string | null }[];
-  canManage: boolean;
+  canManage: boolean; people: { id: string; name: string }[];
 };
 
 const ACTION_TEXT: Record<string, string> = {
-  acknowledged: "acknowledged the alert", resolved: "resolved the alert", dismissed: "dismissed the alert", confirmed: "confirmed it was a real event",
+  acknowledged: "acknowledged the alert", under_review: "started a review", assigned: "assigned the alert", unassigned: "removed the assigned person", escalated: "told the managers again", resolved: "resolved the alert", dismissed: "dismissed the alert", confirmed: "confirmed it was a real event",
   false_positive: "marked it as a false alarm", reopened: "reopened the alert", comment: "commented", notified: "sent notifications",
 };
 
 export default function AlertDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { me } = useSession();
   const { data, error, reload } = useApi<Detail>(`/tenant/alerts/${id}`);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,14 +39,14 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
 
   if (error) return <Alert tone="critical">{error}</Alert>;
   if (!data) return <Spinner />;
-  const { alert: a, events, actions, canManage } = data;
-  const open = ["open", "notified", "acknowledged"].includes(a.status);
+  const { alert: a, events, actions, canManage, people } = data;
+  const open = ["open", "notified", "acknowledged", "under_review"].includes(a.status);
   const image = shown ?? a.snapshot_url;
 
-  const act = async (action: string, withNote = false) => {
+  const act = async (action: string, withNote = false, extra: object = {}) => {
     setBusy(true); setMsg(null);
     try {
-      await api(`/tenant/alerts/${id}/actions`, { method: "POST", body: { action, ...(withNote && note.trim() ? { note: note.trim() } : {}) } });
+      await api(`/tenant/alerts/${id}/actions`, { method: "POST", body: { action, ...extra, ...(withNote && note.trim() ? { note: note.trim() } : {}) } });
       if (withNote) setNote("");
       await reload();
     } catch (e) { setMsg({ tone: "critical", text: errorMessage(e) }); } finally { setBusy(false); }
@@ -52,8 +55,8 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
   return (
     <>
       <Link href="/app/alerts" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Alerts</Link>
-      <PageHeader title={a.title} description={`${a.camera_name}${a.branch_name ? ` · ${a.branch_name}` : ""}`}
-        actions={<><PriorityBadge priority={a.priority} /><AlertStatusBadge status={a.status} /><VerificationBadge verification={a.verification} /></>} />
+      <PageHeader title={a.title} description={`${alertRef(a.id)} · ${a.camera_name}${a.branch_name ? ` · ${a.branch_name}` : ""}`}
+        actions={<><PriorityBadge priority={a.priority} /><AlertStatusBadge status={a.status} /><VerificationBadge verification={a.verification} />{a.escalated_at && <Badge tone="critical">Escalated</Badge>}</>} />
       {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -80,6 +83,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
               <dt className="text-ink-400">Last seen</dt><dd className="text-ink-100">{dateTime(a.last_seen_at)}</dd>
               <dt className="text-ink-400">Detections</dt><dd className="text-ink-100">{a.event_count}</dd>
               {a.max_confidence !== null && <><dt className="text-ink-400">{a.detection_type === "area_check" ? "Looks different" : "Top confidence"}</dt><dd className="text-ink-100">{Math.round(a.max_confidence * 100)}%</dd></>}
+              <dt className="text-ink-400">Assigned to</dt><dd className="text-ink-100">{a.assigned_name ?? "Nobody"}</dd>
               {a.acknowledged_at && <><dt className="text-ink-400">Acknowledged</dt><dd className="text-ink-100">{a.acknowledged_by_name ?? "—"}, {dateTime(a.acknowledged_at)}</dd></>}
               {a.resolved_at && <><dt className="text-ink-400">Closed</dt><dd className="text-ink-100">{a.resolved_by_name ?? "—"}, {dateTime(a.resolved_at)}</dd></>}
               {a.resolution_note && <><dt className="text-ink-400">Note</dt><dd className="text-ink-100">{a.resolution_note}</dd></>}
@@ -92,10 +96,20 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
               <div className="space-y-3 p-5">
                 <div className="flex flex-wrap gap-2">
                   {["open", "notified"].includes(a.status) && <Button disabled={busy} onClick={() => act("acknowledge")}>Acknowledge</Button>}
+                  {open && a.status !== "under_review" && <Button variant="secondary" disabled={busy} onClick={() => act("review")}>Start review</Button>}
                   {open && <Button variant="secondary" disabled={busy} onClick={() => act("resolve", true)}>Resolve</Button>}
                   {open && <Button variant="ghost" disabled={busy} onClick={() => act("dismiss", true)}>Dismiss</Button>}
                   {!open && <Button variant="secondary" disabled={busy} onClick={() => act("reopen")}>Reopen</Button>}
                 </div>
+                {open && <div className="border-t border-ink-700 pt-3">
+                  <label className="block text-xs text-ink-300">Who handles this?
+                    <Select className="mt-1" disabled={busy} value={a.assigned_to ?? ""} onChange={(e) => act("assign", false, { assigneeId: e.target.value || null })}>
+                      <option value="">Nobody</option>
+                      {a.assigned_to && !people.some((p) => p.id === a.assigned_to) && <option value={a.assigned_to} disabled>{a.assigned_name} (no access now)</option>}
+                      {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.id === me.user.id ? " (me)" : ""}</option>)}
+                    </Select></label>
+                  <p className="mt-1 text-xs text-ink-400">The person gets a message. Only people who can manage alerts and see this camera are listed.</p>
+                </div>}
                 <div className="flex flex-wrap gap-2 border-t border-ink-700 pt-3">
                   <span className="w-full text-xs text-ink-400">Was this a real event? Your answer is used to measure accuracy.</span>
                   <Button variant="secondary" disabled={busy || a.verification === "confirmed"} onClick={() => act("confirm")}>Yes, real event</Button>
@@ -135,7 +149,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
             <ol className="space-y-3 px-5 py-4">
               {actions.map((x) => (
                 <li key={x.id} className="text-sm">
-                  <div className="text-ink-100"><span className="font-medium">{x.actor_name ?? (x.action === "notified" ? "Lensmon AI" : "Someone")}</span> {ACTION_TEXT[x.action] ?? x.action}</div>
+                  <div className="text-ink-100"><span className="font-medium">{x.actor_name ?? (["notified", "escalated"].includes(x.action) ? "Lensmon AI" : "Someone")}</span> {ACTION_TEXT[x.action] ?? x.action}</div>
                   {x.note && <div className="mt-0.5 whitespace-pre-wrap rounded-md bg-ink-900 px-2 py-1 text-xs text-ink-200">{x.note}</div>}
                   <div className="mt-0.5 text-[11px] text-ink-400">{dateTime(x.created_at)}</div>
                 </li>

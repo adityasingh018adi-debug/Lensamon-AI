@@ -54,7 +54,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
         SELECT count(*) FILTER (WHERE first_seen_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today,
                count(*) FILTER (WHERE first_seen_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '1 day') AT TIME ZONE 'Asia/Kolkata'
                                   AND first_seen_at < now() - interval '1 day')::int AS yesterday_by_now,
-               count(*) FILTER (WHERE priority = 'critical' AND status IN ('open','notified','acknowledged'))::int AS critical_open,
+               count(*) FILTER (WHERE priority = 'critical' AND status IN ('open','notified','acknowledged','under_review'))::int AS critical_open,
                count(*) FILTER (WHERE status IN ('open','notified'))::int AS pending
         FROM alerts al WHERE true ${scope.replaceAll("c.id", "al.camera_id")}`)).rows;
       const [events] = (await c.query(`
@@ -75,7 +75,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
                count(c.id) FILTER (WHERE c.status = 'online')::int AS online,
                count(c.id) FILTER (WHERE c.status IN ('offline','auth_failed','error'))::int AS offline,
                count(c.id) FILTER (WHERE c.status = 'unstable')::int AS unstable,
-               (SELECT count(*)::int FROM alerts al WHERE al.branch_id = b.id AND al.status IN ('open','notified','acknowledged') ${scope.replaceAll("c.id", "al.camera_id")}) AS open_alerts
+               (SELECT count(*)::int FROM alerts al WHERE al.branch_id = b.id AND al.status IN ('open','notified','acknowledged','under_review') ${scope.replaceAll("c.id", "al.camera_id")}) AS open_alerts
         FROM branches b LEFT JOIN cameras c ON c.branch_id = b.id AND c.deleted_at IS NULL ${scope}
         ${branchId ? `WHERE b.id = '${branchId}'::uuid` : ""}
         GROUP BY b.id ORDER BY b.name`)).rows;
@@ -164,6 +164,23 @@ export default async function tenantRoutes(app: FastifyInstance) {
       const without = (await c.query("SELECT count(*)::int AS n FROM tenant_users WHERE deleted_at IS NULL AND status = 'active' AND NOT totp_enabled")).rows[0].n;
       await audit(c, { ...meta(req, a), action: "tenant.security_policy_updated", targetType: "tenant", targetId: a.tenantId, metadata: body });
       return { require2fa: r.rows[0].require_2fa, usersWithout2fa: without };
+    });
+  });
+
+  // ------------------------------------------------------------------ alert escalation
+  app.get("/alert-escalation", async (req) => {
+    const a = requireTenantPermission(req, "company.manage");
+    return db.tx(dbContext(a), async (c) => (await c.query('SELECT escalate_critical_min AS "criticalMin", escalate_high_min AS "highMin" FROM tenants WHERE id = $1', [a.tenantId])).rows[0]);
+  });
+
+  app.put("/alert-escalation", async (req) => {
+    const a = requireTenantPermission(req, "company.manage");
+    const minutes = z.number().int().min(5).max(1440).nullable();
+    const b = z.object({ criticalMin: minutes, highMin: minutes }).parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      await c.query("UPDATE tenants SET escalate_critical_min = $2, escalate_high_min = $3, escalate_since = now() WHERE id = $1", [a.tenantId, b.criticalMin, b.highMin]);
+      await audit(c, { ...meta(req, a), action: "tenant.alert_escalation_updated", targetType: "tenant", targetId: a.tenantId, metadata: b });
+      return b;
     });
   });
 
@@ -325,6 +342,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
       if (!u) throw notFound("User not found");
       await assertAdminRemains(c, id, "client_viewer", "disabled");
       await c.query("UPDATE tenant_users SET deleted_at = now(), status = 'disabled' WHERE id = $1", [id]);
+      await c.query("UPDATE alerts SET assigned_to = NULL, assigned_at = NULL WHERE assigned_to = $1 AND status NOT IN ('resolved', 'dismissed')", [id]);
       await c.query("UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [id]);
       await audit(c, { ...meta(req, a), action: "tenant.user_removed", targetType: "user", targetId: id });
       return { ok: true };

@@ -101,7 +101,7 @@ export function instrumentPlatform(registry: client.Registry, db: Db) {
         for (const r of await q("SELECT CASE WHEN deleted_at IS NOT NULL THEN 'deleted' ELSE status END AS s, count(*)::int AS n FROM tenants GROUP BY 1")) tenants.set({ status: r.s }, r.n);
         subs.reset();
         for (const r of await q("SELECT effective_status AS s, count(*)::int AS n FROM current_subscriptions GROUP BY 1")) subs.set({ status: r.s }, r.n);
-        openAlerts.set((await q("SELECT count(*)::int AS n FROM alerts WHERE status IN ('open', 'notified', 'acknowledged')"))[0].n);
+        openAlerts.set((await q("SELECT count(*)::int AS n FROM alerts WHERE status IN ('open', 'notified', 'acknowledged', 'under_review')"))[0].n);
         webhooksFailed.set((await q(`SELECT count(*)::int AS n FROM webhook_events
           WHERE received_at > now() - interval '24 hours' AND (NOT signature_valid OR processing_error IS NOT NULL)`))[0].n);
         tickets.reset();

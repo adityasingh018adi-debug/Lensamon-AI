@@ -12,6 +12,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
 import { dbContext, requireAuth, requireTenantPermission, type Auth } from "../auth/context.js";
+import { alertRef, assignablePeople, assignAlert } from "../alerts/service.js";
+import { toCsv } from "../reports/export.js";
 import { RULE_TYPES, tenantAiPlan } from "../ai/plan.js";
 import { RULE_DEFAULTS, ruleSchema, TYPE_LABEL, zoneSchema, type RuleInput } from "../ai/rules.js";
 import { seenText, verdict } from "../ai/check.js";
@@ -25,7 +27,7 @@ const idParam = z.object({ id: uuid });
 /** Names of the rules made by "Start AI on all cameras"; pressing it again updates these and leaves other rules alone. */
 const STARTER_PERSON = "Person seen (all cameras)";
 const STARTER_TAMPER = "Camera covered or moved (all cameras)";
-const ACTIVE = ["open", "notified", "acknowledged"];
+const ACTIVE = ["open", "notified", "acknowledged", "under_review"];
 
 const RULE_COLS = `r.id, r.camera_id, r.zone_id, r.name, r.detection_type, r.object_classes, r.confidence_threshold::float AS confidence_threshold,
   r.schedule, r.min_duration_sec, r.cooldown_sec, r.priority, r.notify_channels, r.params, r.is_enabled, r.created_at, r.updated_at`;
@@ -473,7 +475,9 @@ export default async function aiRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------------ alerts centre
   const alertList = z.object({
-    status: z.enum(["active", "resolved", "dismissed", "all"]).default("active"),
+    status: z.enum(["active", "new", "acknowledged", "under_review", "resolved", "dismissed", "all"]).default("active"),
+    search: z.string().trim().max(100).optional(),
+    assigned: z.union([z.enum(["me", "none"]), uuid]).optional(),
     priority: z.enum(["critical", "high", "medium", "low"]).optional(),
     type: z.enum(RULE_TYPES).optional(),
     cameraId: uuid.optional(),
@@ -485,13 +489,13 @@ export default async function aiRoutes(app: FastifyInstance) {
     limit: z.coerce.number().int().min(1).max(100).default(50),
   });
 
-  app.get("/alerts", async (req) => {
-    const a = requireTenantPermission(req, "alerts.view");
-    const q = alertList.parse(req.query);
+  /** Filters shared by the list and its export. Every value is a parameter. */
+  const alertWhere = (a: Auth, q: z.infer<typeof alertList>) => {
     const where: string[] = [];
     const args: unknown[] = [];
-    const add = (sql: string, v: unknown) => { args.push(v); where.push(sql.replace("?", `$${args.length}`)); };
-    if (q.status === "active") where.push(`al.status IN ('open','notified','acknowledged')`);
+    const add = (sql: string, v: unknown) => { args.push(v); where.push(sql.replaceAll("?", `$${args.length}`)); };
+    if (q.status === "active") where.push(`al.status IN ('open','notified','acknowledged','under_review')`);
+    else if (q.status === "new") where.push("al.status IN ('open','notified')");
     else if (q.status !== "all") add("al.status = ?", q.status);
     if (q.priority) add("al.priority = ?", q.priority);
     if (q.type) add("al.detection_type = ?", q.type);
@@ -501,25 +505,66 @@ export default async function aiRoutes(app: FastifyInstance) {
     if (q.from) add("al.last_seen_at >= ?", q.from);
     if (q.to) add("al.first_seen_at <= ?", q.to);
     if (q.before) add("al.first_seen_at < ?", q.before);
+    if (q.assigned === "none") where.push("al.assigned_to IS NULL");
+    else if (q.assigned) add("al.assigned_to = ?", q.assigned === "me" ? a.userId : q.assigned);
+    for (const word of (q.search ?? "").split(/\s+/).filter(Boolean).slice(0, 6)) {
+      const text = word.replace(/[%_\\]/g, "\\$&");
+      const ref = /^(?:AL-)?([0-9a-f]{4,8})$/i.exec(word);
+      if (ref) { args.push(`${ref[1]!.toLowerCase()}%`); }
+      const byRef = ref ? ` OR al.id::text LIKE $${args.length}` : "";
+      add(`(al.title ILIKE ? OR al.description ILIKE ? OR al.resolution_note ILIKE ? OR cam.name ILIKE ? OR b.name ILIKE ? OR ass.full_name ILIKE ?${byRef})`, `%${text}%`);
+    }
+    return { sql: `${where.length ? "AND " + where.join(" AND ") : ""} ${visible(a, "al.camera_id")}`, args };
+  };
+  const ALERT_FROM = `FROM alerts al JOIN cameras cam ON cam.id = al.camera_id LEFT JOIN branches b ON b.id = al.branch_id LEFT JOIN ai_rules r ON r.id = al.rule_id
+        LEFT JOIN tenant_users ass ON ass.id = al.assigned_to`;
+
+  app.get("/alerts/export.csv", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const a = requireTenantPermission(req, "alerts.view");
+    if (!a.permissions.has("reports.view")) throw forbidden();
+    const w = alertWhere(a, alertList.parse(req.query));
+    const rows = await db.tx(dbContext(a), async (c) => {
+      const rows = (await c.query(`
+        SELECT al.id, al.first_seen_at, al.last_seen_at, al.title, al.description, al.priority, al.status, al.verification, cam.name AS camera, b.name AS branch,
+               ass.full_name AS assigned, al.acknowledged_at, al.resolved_at, al.resolution_note, al.event_count, round(100 * al.max_confidence)::int AS confidence
+        ${ALERT_FROM} WHERE true ${w.sql} ORDER BY al.first_seen_at DESC LIMIT 10000`, w.args)).rows;
+      await audit(c, { ...meta(req, a), action: "alert.exported", targetType: "tenant", targetId: a.tenantId, metadata: { rows: rows.length } });
+      return rows;
+    });
+    const csv = toCsv({ title: "Alerts", rows: rows.map((r) => ({ ...r, id: alertRef(r.id), status: r.status === "open" || r.status === "notified" ? "new" : r.status.replace("_", " "), verification: r.verification.replace("_", " ") })), columns: [
+      { key: "id", label: "Alert" }, { key: "first_seen_at", label: "First seen (IST)", kind: "datetime" }, { key: "last_seen_at", label: "Last seen (IST)", kind: "datetime" },
+      { key: "title", label: "What" }, { key: "description", label: "Reason" }, { key: "priority", label: "Priority" }, { key: "status", label: "Status" }, { key: "verification", label: "Review" },
+      { key: "camera", label: "Camera" }, { key: "branch", label: "Location" }, { key: "assigned", label: "Assigned to" }, { key: "acknowledged_at", label: "Acknowledged (IST)", kind: "datetime" },
+      { key: "resolved_at", label: "Closed (IST)", kind: "datetime" }, { key: "resolution_note", label: "Closing note" }, { key: "event_count", label: "Detections", kind: "int" }, { key: "confidence", label: "Top confidence %", kind: "int" }] });
+    return reply.header("content-type", "text/csv; charset=utf-8").header("cache-control", "no-store").header("x-content-type-options", "nosniff")
+      .header("content-disposition", `attachment; filename="lensmon-alerts-${new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10)}.csv"`).send(csv);
+  });
+
+  app.get("/alerts", async (req) => {
+    const a = requireTenantPermission(req, "alerts.view");
+    const q = alertList.parse(req.query);
+    const w = alertWhere(a, q);
     return db.tx(dbContext(a), async (c) => {
       const rows = (await c.query(`
         SELECT al.id, al.camera_id, cam.name AS camera_name, b.name AS branch_name, al.rule_id, r.name AS rule_name, al.detection_type,
                al.priority, al.status, al.verification, al.title, al.description, al.first_seen_at, al.last_seen_at, al.event_count,
-               al.max_confidence::float AS max_confidence, al.snapshot_object_key, al.acknowledged_at, al.resolved_at
-        FROM alerts al JOIN cameras cam ON cam.id = al.camera_id LEFT JOIN branches b ON b.id = al.branch_id LEFT JOIN ai_rules r ON r.id = al.rule_id
-        WHERE true ${where.length ? "AND " + where.join(" AND ") : ""} ${visible(a, "al.camera_id")}
-        ORDER BY al.first_seen_at DESC, al.id DESC LIMIT ${q.limit + 1}`, args)).rows;
+               al.max_confidence::float AS max_confidence, al.snapshot_object_key, al.acknowledged_at, al.resolved_at, al.escalated_at,
+               al.assigned_to, ass.full_name AS assigned_name
+        ${ALERT_FROM} WHERE true ${w.sql}
+        ORDER BY al.first_seen_at DESC, al.id DESC LIMIT ${q.limit + 1}`, w.args)).rows;
       const more = rows.length > q.limit;
       const alerts = rows.slice(0, q.limit).map(({ snapshot_object_key, ...r }) => ({ ...r, snapshot_url: snapUrl(snapshot_object_key) }));
       const counts = (await c.query(`
         SELECT count(*) FILTER (WHERE status IN ('open','notified'))::int AS needs_action,
                count(*) FILTER (WHERE status = 'acknowledged')::int AS acknowledged,
-               count(*) FILTER (WHERE status IN ('open','notified','acknowledged') AND priority = 'critical')::int AS critical,
-               count(*) FILTER (WHERE status IN ('open','notified','acknowledged') AND priority = 'high')::int AS high,
+               count(*) FILTER (WHERE status = 'under_review')::int AS under_review,
+               count(*) FILTER (WHERE assigned_to = $1 AND status NOT IN ('resolved','dismissed'))::int AS mine,
+               count(*) FILTER (WHERE status IN ('open','notified','acknowledged','under_review') AND priority = 'critical')::int AS critical,
+               count(*) FILTER (WHERE status IN ('open','notified','acknowledged','under_review') AND priority = 'high')::int AS high,
                count(*) FILTER (WHERE first_seen_at > date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today,
                count(*) FILTER (WHERE verification = 'false_positive' AND first_seen_at > now() - interval '30 days')::int AS false_positive_30d,
                count(*) FILTER (WHERE verification <> 'unverified' AND first_seen_at > now() - interval '30 days')::int AS verified_30d
-        FROM alerts al WHERE true ${visible(a, "al.camera_id")}`)).rows[0];
+        FROM alerts al WHERE true ${visible(a, "al.camera_id")}`, [a.userId])).rows[0];
       return { alerts, counts, nextBefore: more ? alerts[alerts.length - 1]!.first_seen_at : null, canManage: a.permissions.has("alerts.manage") };
     });
   });
@@ -530,10 +575,10 @@ export default async function aiRoutes(app: FastifyInstance) {
     return db.tx(dbContext(a), async (c) => {
       const al = (await c.query(`
         SELECT al.*, al.max_confidence::float AS max_confidence, cam.name AS camera_name, b.name AS branch_name, r.name AS rule_name,
-               r.zone_id, z.name AS zone_name, z.polygon AS zone_polygon, ua.full_name AS acknowledged_by_name, ur.full_name AS resolved_by_name
+               r.zone_id, z.name AS zone_name, z.polygon AS zone_polygon, ua.full_name AS acknowledged_by_name, ur.full_name AS resolved_by_name, us.full_name AS assigned_name
         FROM alerts al JOIN cameras cam ON cam.id = al.camera_id LEFT JOIN branches b ON b.id = al.branch_id
         LEFT JOIN ai_rules r ON r.id = al.rule_id LEFT JOIN detection_zones z ON z.id = r.zone_id
-        LEFT JOIN tenant_users ua ON ua.id = al.acknowledged_by LEFT JOIN tenant_users ur ON ur.id = al.resolved_by
+        LEFT JOIN tenant_users ua ON ua.id = al.acknowledged_by LEFT JOIN tenant_users ur ON ur.id = al.resolved_by LEFT JOIN tenant_users us ON us.id = al.assigned_to
         WHERE al.id = $1 ${visible(a, "al.camera_id")}`, [id])).rows[0];
       if (!al) throw notFound("Alert not found");
       const events = (await c.query(`
@@ -549,30 +594,46 @@ export default async function aiRoutes(app: FastifyInstance) {
       await c.query("UPDATE notifications SET status = 'read', read_at = now() WHERE alert_id = $1 AND user_id = $2 AND channel = 'in_app' AND read_at IS NULL", [id, a.userId]);
       const { snapshot_object_key, dedup_key: _d, ...rest } = al;
       return { alert: { ...rest, snapshot_url: snapOk ? snapUrl(snapshot_object_key) : null, snapshot_expired: !!snapshot_object_key && !snapOk },
-               events, actions, canManage: a.permissions.has("alerts.manage") };
+               events, actions, canManage: a.permissions.has("alerts.manage"),
+               people: a.permissions.has("alerts.manage") ? (await assignablePeople(c, al.camera_id)).map((p) => ({ id: p.id, name: p.full_name })) : [] };
     });
   });
 
   const actionBody = z.object({
-    action: z.enum(["acknowledge", "resolve", "dismiss", "confirm", "false_positive", "comment", "reopen"]),
+    action: z.enum(["acknowledge", "review", "assign", "resolve", "dismiss", "confirm", "false_positive", "comment", "reopen"]),
     note: z.string().trim().max(1000).optional(),
+    /** For "assign": who handles it, or null for nobody. */
+    assigneeId: uuid.nullable().optional(),
   });
 
   app.post("/alerts/:id/actions", async (req) => {
     const a = requireTenantPermission(req, "alerts.manage");
     const { id } = idParam.parse(req.params);
     const b = actionBody.parse(req.body);
+    if (b.action === "assign" && b.assigneeId === undefined) throw badRequest("Choose a person");
     if (b.action === "comment" && !b.note) throw badRequest("Write a comment first");
     return db.tx(dbContext(a), async (c) => {
-      const al = (await c.query(`SELECT al.id, al.status, al.camera_id, al.rule_id FROM alerts al WHERE al.id = $1 ${visible(a, "al.camera_id")} FOR UPDATE`, [id])).rows[0];
+      const al = (await c.query(`SELECT al.id, al.status, al.camera_id, al.rule_id, al.title FROM alerts al WHERE al.id = $1 ${visible(a, "al.camera_id")} FOR UPDATE`, [id])).rows[0];
       if (!al) throw notFound("Alert not found");
       const active = ACTIVE.includes(al.status);
-      let logged: string = b.action;
+      let logged: string = b.action, note = b.note ?? null;
       switch (b.action) {
         case "acknowledge":
           if (!["open", "notified"].includes(al.status)) throw conflict("Only new alerts can be acknowledged");
           await c.query("UPDATE alerts SET status = 'acknowledged', acknowledged_by = $2, acknowledged_at = now() WHERE id = $1", [id, a.userId]);
           logged = "acknowledged"; break;
+        case "review":
+          if (!active || al.status === "under_review") throw conflict(active ? "This alert is already under review" : "This alert is already closed");
+          await c.query("UPDATE alerts SET status = 'under_review', acknowledged_by = coalesce(acknowledged_by, $2), acknowledged_at = coalesce(acknowledged_at, now()) WHERE id = $1", [id, a.userId]);
+          logged = "under_review"; break;
+        case "assign": {
+          if (!active) throw conflict("This alert is already closed");
+          const r = await assignAlert(c, { tenantId: a.tenantId, alertId: id, cameraId: al.camera_id, title: al.title, assigneeId: b.assigneeId!, by: { id: a.userId, name: a.fullName },
+            email: (await tenantAiPlan(c)).email, appOrigin: app.deps.config.APP_ORIGIN });
+          if (!r) throw badRequest("This person cannot handle alerts from this camera", "not_assignable");
+          logged = r.name ? "assigned" : "unassigned";
+          note = [r.name ? `To ${r.name}` : null, b.note].filter(Boolean).join(". ") || null; break;
+        }
         case "resolve":
         case "dismiss":
           if (!active) throw conflict("This alert is already closed");
@@ -585,9 +646,9 @@ export default async function aiRoutes(app: FastifyInstance) {
         case "false_positive":
           // A false alarm is also closed, so it stops asking for attention.
           await c.query(`UPDATE alerts SET verification = 'false_positive',
-                           status = CASE WHEN status IN ('open','notified','acknowledged') THEN 'dismissed' ELSE status END,
-                           resolved_by = CASE WHEN status IN ('open','notified','acknowledged') THEN $2 ELSE resolved_by END,
-                           resolved_at = CASE WHEN status IN ('open','notified','acknowledged') THEN now() ELSE resolved_at END,
+                           status = CASE WHEN status IN ('open','notified','acknowledged','under_review') THEN 'dismissed' ELSE status END,
+                           resolved_by = CASE WHEN status IN ('open','notified','acknowledged','under_review') THEN $2 ELSE resolved_by END,
+                           resolved_at = CASE WHEN status IN ('open','notified','acknowledged','under_review') THEN now() ELSE resolved_at END,
                            resolution_note = coalesce($3, resolution_note) WHERE id = $1`, [id, a.userId, b.note ?? null]);
           break;
         case "reopen":
@@ -600,10 +661,10 @@ export default async function aiRoutes(app: FastifyInstance) {
           break;
       }
       await c.query("INSERT INTO alert_actions (tenant_id, alert_id, actor_user_id, action, note) VALUES ($1, $2, $3, $4, $5)",
-        [a.tenantId, id, a.userId, logged, b.note ?? null]);
+        [a.tenantId, id, a.userId, logged, note]);
       await c.query("UPDATE notifications SET status = 'read', read_at = now() WHERE alert_id = $1 AND user_id = $2 AND channel = 'in_app' AND read_at IS NULL", [id, a.userId]);
       await audit(c, { ...meta(req, a), action: `alert.${logged}`, targetType: "alert", targetId: id });
-      const updated = (await c.query("SELECT id, status, verification, acknowledged_at, resolved_at, resolution_note FROM alerts WHERE id = $1", [id])).rows[0];
+      const updated = (await c.query("SELECT id, status, verification, acknowledged_at, resolved_at, resolution_note, assigned_to FROM alerts WHERE id = $1", [id])).rows[0];
       return { alert: updated };
     });
   });

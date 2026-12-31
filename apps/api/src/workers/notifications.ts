@@ -10,6 +10,8 @@ import type { Db } from "../db.js";
 import { SYSTEM_CONTEXT } from "../db.js";
 import type { Mailer } from "../lib/mailer.js";
 import { ConsoleMailer } from "../lib/mailer.js";
+import { tenantAiPlan } from "../ai/plan.js";
+import { escalateAlert } from "../alerts/service.js";
 
 const RETRY_MINUTES = [1, 5, 15, 60];
 export const MAX_ATTEMPTS = RETRY_MINUTES.length + 1;
@@ -54,6 +56,26 @@ export async function sendDueEmails(db: Db, mailer: Mailer, log: Logger, batch =
     }
   });
   return { sent, failed };
+}
+
+/**
+ * Tells all Client Admins again when a critical (or high, if chosen) alert got no reaction in time. Once per alert.
+ * Alerts from before the setting was made, or older than a day, are left alone: turning this on never sends a flood of old news.
+ */
+export async function escalateDue(db: Db, appOrigin: string, log: Logger, limit = 100): Promise<number> {
+  const due = (await db.tx(SYSTEM_CONTEXT, (c) => c.query(`
+    SELECT al.id, al.tenant_id FROM alerts al JOIN tenants t ON t.id = al.tenant_id
+    WHERE al.status IN ('open', 'notified') AND al.escalated_at IS NULL AND t.status = 'active' AND t.deleted_at IS NULL
+      AND al.created_at > greatest(now() - interval '1 day', t.escalate_since)
+      AND al.created_at <= now() - make_interval(mins => CASE al.priority WHEN 'critical' THEN t.escalate_critical_min WHEN 'high' THEN t.escalate_high_min END)
+    ORDER BY al.created_at LIMIT $1`, [limit]))).rows as { id: string; tenant_id: string }[];
+  let n = 0;
+  for (const al of due) {
+    try {
+      if (await db.tx({ tenantId: al.tenant_id, userId: null, isPlatformAdmin: false }, async (c) => escalateAlert(c, al.tenant_id, al.id, { email: (await tenantAiPlan(c)).email, appOrigin }))) n++;
+    } catch (err) { log.warn({ alertId: al.id, err: (err as Error).message }, "alert escalation failed"); } // the next run tries again
+  }
+  return n;
 }
 
 /** Deletes expired snapshots and AI events older than the retention setting. Alerts are kept. */

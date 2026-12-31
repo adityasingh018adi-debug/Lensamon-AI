@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SYSTEM_CONTEXT } from "../src/db.js";
 import { ConsoleMailer, UnconfiguredMailer, type Mailer } from "../src/lib/mailer.js";
-import { pruneAiData, sendDueEmails } from "../src/workers/notifications.js";
+import { escalateDue, pruneAiData, sendDueEmails } from "../src/workers/notifications.js";
 import { Agent, createTenant, makeApp, type TestCtx } from "./helpers.js";
 
 const AI_TOKEN = "ai-service-token-ai-service-token-0123";
@@ -369,6 +369,96 @@ describe("alerts centre", () => {
     expect((await adminA.post(`/api/tenant/alerts/${id}/actions`, { action: "reopen" })).json().alert.status).toBe("acknowledged");
     const counts = (await adminA.get("/api/tenant/alerts")).json().counts;
     expect(counts.false_positive_30d).toBe(1);
+  });
+
+  describe("review, assignment, search and escalation", () => {
+    const sys = (q: string, p: unknown[] = []) => t.db.tx(SYSTEM_CONTEXT, async (c) => (await c.query(q, p)).rows);
+    const make = async (over: { title?: string; priority?: string; ago?: number; cam?: string; tenant?: { id: string; branchId: string } } = {}) => (await sys(
+      `INSERT INTO alerts (tenant_id, camera_id, branch_id, detection_type, priority, status, title, description, first_seen_at, last_seen_at, created_at, dedup_key)
+       VALUES ($1, $2, $3, 'person', $4, 'notified', $5, 'Seen near the 100% cotton shelf', now(), now(), now() - make_interval(mins => $6), $7) RETURNING id`,
+      [(over.tenant ?? A).id, over.cam ?? camA, (over.tenant ?? A).branchId, over.priority ?? "critical", over.title ?? "Zebra alert", over.ago ?? 0, randomUUID()]))[0].id as string;
+    // Later tests count alerts and messages.
+    afterAll(() => sys("DELETE FROM alerts WHERE description = 'Seen near the 100% cotton shelf'"));
+    const act = (who: Agent, id: string, body: object) => who.post(`/api/tenant/alerts/${id}/actions`, body);
+
+    it("under review is open work: it can be resolved, and it is not new any more", async () => {
+      const id = await make();
+      expect((await act(adminA, id, { action: "review" })).json().alert).toMatchObject({ status: "under_review" });
+      expect((await act(adminA, id, { action: "review" })).statusCode).toBe(409);
+      const ids = async (s: string) => (await adminA.get(`/api/tenant/alerts?status=${s}`)).json().alerts.map((x: { id: string }) => x.id);
+      expect(await ids("active")).toContain(id);
+      expect(await ids("under_review")).toEqual([id]);
+      expect(await ids("new")).not.toContain(id);
+      expect((await act(adminA, id, { action: "resolve" })).json().alert.status).toBe("resolved");
+      expect((await act(adminA, id, { action: "review" })).statusCode).toBe(409);
+      expect((await act(adminA, id, { action: "assign", assigneeId: A.adminId })).statusCode).toBe(409);
+    });
+
+    it("assigns only to people who can handle the camera's alerts, and tells them", async () => {
+      const id = await make();
+      expect((await act(adminA, id, { action: "assign" })).statusCode).toBe(400);
+      for (const other of [B.adminId, A.viewerId, viewer2A.id]) expect((await act(adminA, id, { action: "assign", assigneeId: other })).statusCode).toBe(400);
+      expect((await act(viewerA, id, { action: "assign", assigneeId: A.viewerId })).statusCode).toBe(403);
+      expect((await act(adminB, id, { action: "assign", assigneeId: B.adminId })).statusCode).toBe(404);
+      await sys(`UPDATE tenant_users SET extra_permissions = '["alerts.manage"]', alert_email_min_priority = 'critical' WHERE id IN ($1, $2)`, [A.viewerId, viewer2A.id]);
+      expect((await act(adminA, id, { action: "assign", assigneeId: viewer2A.id })).statusCode).toBe(400); // cannot see this camera
+      expect((await adminA.get(`/api/tenant/alerts/${id}`)).json().people.map((p: { id: string }) => p.id).sort()).toEqual([A.adminId, A.viewerId].sort());
+      expect((await act(adminA, id, { action: "assign", assigneeId: A.viewerId })).json().alert.assigned_to).toBe(A.viewerId);
+      const told = await sys("SELECT user_id, channel FROM notifications WHERE alert_id = $1 AND template = 'alert.assigned' ORDER BY channel", [id]);
+      expect(told).toEqual([{ user_id: A.viewerId, channel: "email" }, { user_id: A.viewerId, channel: "in_app" }]);
+      const mine = (await viewerA.get("/api/tenant/alerts?assigned=me")).json();
+      expect(mine.alerts.map((x: { id: string }) => x.id)).toEqual([id]);
+      expect(mine.counts.mine).toBe(1);
+      // "Never email me" is respected; the app still tells them.
+      await sys("UPDATE tenant_users SET alert_email_min_priority = 'none' WHERE id = $1", [A.viewerId]);
+      await act(adminA, id, { action: "assign", assigneeId: A.viewerId });
+      expect(await sys("SELECT channel, count(*)::int AS n FROM notifications WHERE alert_id = $1 AND template = 'alert.assigned' GROUP BY 1 ORDER BY 1", [id])).toEqual([{ channel: "email", n: 1 }, { channel: "in_app", n: 2 }]);
+      expect((await act(adminA, id, { action: "assign", assigneeId: null })).json().alert.assigned_to).toBeNull();
+      const d = (await adminA.get(`/api/tenant/alerts/${id}`)).json();
+      expect(d.actions.map((x: { action: string; note: string | null }) => [x.action, x.note])).toEqual([["assigned", "To AiA Viewer"], ["assigned", "To AiA Viewer"], ["unassigned", null]]);
+      await act(adminA, id, { action: "dismiss" });
+      await sys("UPDATE tenant_users SET extra_permissions = '[]' WHERE id IN ($1, $2)", [A.viewerId, viewer2A.id]);
+    });
+
+    it("search finds words and references, treats % as a letter, and stays inside the company", async () => {
+      const id = await make({ title: "Giraffe near gate" });
+      const find = async (who: Agent, s: string) => (await who.get(`/api/tenant/alerts?status=all&search=${encodeURIComponent(s)}`)).json().alerts.map((x: { id: string }) => x.id);
+      expect(await find(adminA, "giraffe loading")).toEqual([id]); // title + camera name
+      expect(await find(adminA, `AL-${id.slice(0, 8).toUpperCase()}`)).toEqual([id]);
+      expect(await find(adminA, "giraffe 100%")).toEqual([id]);
+      expect(await find(adminA, "gir%gate")).toEqual([]);
+      expect(await find(adminA, "' OR 1=1 --")).toEqual([]);
+      expect(await find(adminB, "giraffe")).toEqual([]);
+      const csv = await adminA.get("/api/tenant/alerts/export.csv?status=all&search=giraffe");
+      expect(csv.headers["content-type"]).toContain("text/csv");
+      expect(csv.body.trim().split("\r\n")).toHaveLength(2);
+      expect(csv.body).toContain("Giraffe near gate");
+      expect((await adminB.get("/api/tenant/alerts/export.csv?status=all&search=giraffe")).body).not.toContain("Giraffe");
+      await act(adminA, id, { action: "dismiss" });
+    });
+
+    it("escalates a critical alert once when nobody reacts, and nothing else", async () => {
+      expect((await adminA.get("/api/tenant/alert-escalation")).json()).toEqual({ criticalMin: 15, highMin: null });
+      expect((await viewerA.put("/api/tenant/alert-escalation", { criticalMin: 5, highMin: 5 })).statusCode).toBe(403);
+      expect((await adminA.put("/api/tenant/alert-escalation", { criticalMin: 1, highMin: null })).statusCode).toBe(400);
+      const old = await make({ ago: 30 });
+      expect(await escalateDue(t.db, "http://x", log)).toBe(0); // older than the setting
+      await sys("UPDATE tenants SET escalate_since = now() - interval '3 days' WHERE id IN ($1, $2)", [A.id, B.id]);
+      const fresh = await make({ ago: 5 }), high = await make({ ago: 60, priority: "high" }), ancient = await make({ ago: 2000 }), seen = await make({ ago: 30 }), b = await make({ ago: 30, cam: camB, tenant: B });
+      await act(adminA, seen, { action: "acknowledge" });
+      expect(await escalateDue(t.db, "http://x", log)).toBe(2);
+      expect(await escalateDue(t.db, "http://x", log)).toBe(0);
+      const esc = await sys("SELECT id FROM alerts WHERE escalated_at IS NOT NULL ORDER BY id");
+      expect(esc.map((x) => x.id)).toEqual([old, b].sort());
+      const told = await sys("SELECT DISTINCT alert_id, user_id FROM notifications WHERE template = 'alert.escalated'");
+      expect(told.find((x) => x.alert_id === old)!.user_id).toBe(A.adminId);
+      expect(told.find((x) => x.alert_id === b)!.user_id).toBe(B.adminId);
+      expect(told).toHaveLength(2);
+      expect((await adminA.put("/api/tenant/alert-escalation", { criticalMin: null, highMin: 30 })).statusCode).toBe(200);
+      await sys("UPDATE tenants SET escalate_since = now() - interval '3 days' WHERE id = $1", [A.id]);
+      expect(await escalateDue(t.db, "http://x", log)).toBe(1); // only the high one now
+      await sys("DELETE FROM alerts WHERE id = ANY($1)", [[old, fresh, high, ancient, seen, b]]);
+    });
   });
 
   it("in-app notifications: unread count, opening the alert marks it read, mark all read", async () => {

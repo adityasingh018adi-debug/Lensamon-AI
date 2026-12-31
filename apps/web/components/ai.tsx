@@ -40,12 +40,14 @@ export function PriorityBadge({ priority }: { priority: string }) {
 
 const ALERT_STATUS: Record<string, { label: string; tone: "accent" | "warning" | "good" | "neutral" }> = {
   open: { label: "New", tone: "accent" }, notified: { label: "New", tone: "accent" },
-  acknowledged: { label: "Acknowledged", tone: "warning" }, resolved: { label: "Resolved", tone: "good" }, dismissed: { label: "Dismissed", tone: "neutral" },
+  acknowledged: { label: "Acknowledged", tone: "warning" }, under_review: { label: "Under review", tone: "warning" }, resolved: { label: "Resolved", tone: "good" }, dismissed: { label: "Dismissed", tone: "neutral" },
 };
 export function AlertStatusBadge({ status }: { status: string }) {
   const s = ALERT_STATUS[status] ?? { label: status, tone: "neutral" as const };
   return <Badge tone={s.tone}>{s.label}</Badge>;
 }
+/** Same reference as in the export; search finds it. */
+export const alertRef = (id: string) => `AL-${id.slice(0, 8).toUpperCase()}`;
 export function VerificationBadge({ verification }: { verification: string }) {
   if (verification === "confirmed") return <Badge tone="good">Confirmed</Badge>;
   if (verification === "false_positive") return <Badge tone="neutral">False alarm</Badge>;

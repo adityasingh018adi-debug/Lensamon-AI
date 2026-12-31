@@ -7,6 +7,7 @@ import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Spinner } fr
 import { ChangePasswordCard } from "@/components/ChangePasswordCard";
 import { MyDataCard, TwoFactorCard } from "@/components/security";
 import { AlertEmailCard } from "@/components/AlertEmailCard";
+import { EscalationCard } from "@/components/EscalationCard";
 
 type Profile = Record<string, string | null> & { name: string; slug: string };
 
@@ -43,7 +44,7 @@ export default function SettingsPage() {
             {edit ? <Button disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button> : <p className="text-xs text-ink-400">Only Client Admins can edit the company profile.</p>}
           </form>
         </Card>
-        <div className="space-y-6"><TwoFactorCard email={me.user.email} /><ChangePasswordCard /><AlertEmailCard /><MyDataCard /></div>
+        <div className="space-y-6"><TwoFactorCard email={me.user.email} /><ChangePasswordCard /><AlertEmailCard />{edit && <EscalationCard />}<MyDataCard /></div>
       </div>
     </>
   );

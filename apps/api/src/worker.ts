@@ -15,7 +15,7 @@ import { probeCamera } from "./cameras/probe.js";
 import { checkCameraEndpoint } from "./security/ssrf.js";
 import { createMailer } from "./lib/mailer.js";
 import { SettingsStore } from "./lib/settings.js";
-import { pruneAiData, sendDueEmails } from "./workers/notifications.js";
+import { escalateDue, pruneAiData, sendDueEmails } from "./workers/notifications.js";
 import { backfillDays, backfillMissing, runRollup } from "./workers/rollup.js";
 import { captureDue, planPhotos, remindMissedTemperatures, sendDailySummaries } from "./workers/hygiene.js";
 import { createDetect } from "./ai/check.js";
@@ -90,6 +90,8 @@ const nqueue = new Queue(NQUEUE, { connection });
 let nCount = 0;
 const nworker = new Worker(NQUEUE, async (job) => {
   if (job.name !== "deliver") return;
+  const escalated = await escalateDue(deps.db, config.APP_ORIGIN, log);
+  if (escalated) log.info({ escalated }, "alerts escalated");
   const r = await sendDueEmails(deps.db, mailer, log);
   if (r.sent || r.failed) log.info(r, "alert emails");
   const n = nCount++;
