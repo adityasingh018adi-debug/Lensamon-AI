@@ -97,6 +97,11 @@ export async function readPhoto(c: pg.PoolClient, key: string | null, store: Obj
   return m.storage === "s3" ? (store ? store.get(m.object_key) : null) : m.data;
 }
 
+export const DEFAULT_PHOTO_DAYS = 1;
+/** Days this company keeps hygiene photos. Call inside the tenant's own context. */
+export const photoDays = async (c: pg.PoolClient, tenantId: string): Promise<number> =>
+  (await c.query("SELECT photo_days FROM hygiene_settings WHERE tenant_id = $1", [tenantId])).rows[0]?.photo_days ?? DEFAULT_PHOTO_DAYS;
+
 const REPORT_PHOTOS = 12;
 /** Photos for the PDF: problems first, then the rest, newest first. */
 export async function reportPhotos(c: pg.PoolClient, d: HygieneDay, store: ObjectStore | null) {
@@ -143,7 +148,7 @@ export function hygieneDoc(tenant: string, d: HygieneDay, dayLabel: string, scop
         { key: "due", label: "Due", width: 7 }, { key: "branch", label: "Branch", width: 14 }, { key: "camera", label: "Camera", width: 18 }, { key: "taken", label: "Taken", width: 7 },
         { key: "result", label: "Result", width: 30 }, { key: "reviewed_by", label: "Checked by", width: 15 }, { key: "note", label: "Note", width: 28 }],
         rows: d.photos.map((x) => ({ ...x, due: x.source === "manual" ? "Extra" : istTime(x.due_at), taken: istTime(x.captured_at), result: reviewText(x), note: x.note ?? x.error })),
-        note: "Results are marked by a person looking at each photo. They are not made by AI. Long notes are cut in the PDF; the Excel file has them in full." },
+        note: "Results are marked by a person looking at each photo. They are not made by AI. Long notes are cut in the PDF; the Excel file has them in full. Photos are included only while they are stored." },
     ],
     images,
   };

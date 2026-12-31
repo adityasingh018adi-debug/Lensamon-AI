@@ -43,6 +43,7 @@ const COMPANY_PARTS: Part[] = [
     note: "Snapshot images are not included in the export; download them from the alert pages while they are kept." },
   { file: "notification_rules.json", sql: "SELECT * FROM notification_rules WHERE tenant_id = $1" },
   { file: "notifications.json", sql: "SELECT * FROM notifications WHERE tenant_id = $1 ORDER BY created_at DESC", drop: ["last_error"] },
+  { file: "hygiene_settings.json", sql: "SELECT * FROM hygiene_settings WHERE tenant_id = $1" },
   { file: "hygiene_photo_schedules.json", sql: "SELECT * FROM hygiene_photo_schedules WHERE tenant_id = $1" },
   { file: "hygiene_photo_reviews.json", sql: "SELECT * FROM hygiene_photos WHERE tenant_id = $1 ORDER BY due_at DESC",
     note: "Hygiene photos are not included in the export; download them from the Kitchen hygiene pages while they are kept." },

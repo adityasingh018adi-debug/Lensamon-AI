@@ -213,10 +213,12 @@ the permission **Fill in kitchen hygiene** in **Users & access**, and access to 
 - **Checklist:** press **Fill in**, choose **Done** or **Problem**, and add a photo if needed.
 - **Temperatures:** press **Record** and type the number. If it is outside the limit, write what you did about it.
   Client Admins get a message. Readings cannot be edited; add a new one with a note if you made a mistake.
+- **Photos from all cameras:** one press takes a photo from every camera chosen in **Set up**.
 - **Photo checks:** open each photo and mark it **OK**, or choose what is wrong and press **Mark Problem**.
 
 A task or reading more than 30 minutes late shows as **Missed**. You can still fill it in that day; it is marked late.
 If a camera was not sending video, the photo shows as **not taken**.
 
 **Report:** press **Daily report (PDF)** for one day with results and photos. Client Admins also get a short
-summary of the day before at 7 am. Photos are deleted after your storage period; the results stay.
+summary of the day before at 7 am. Hygiene photos are deleted after 24 hours unless
+you choose a longer time in **Set up**; the results stay. Download the PDF first if you need the photos.

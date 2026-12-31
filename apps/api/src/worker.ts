@@ -162,9 +162,8 @@ const hworker = new Worker(HQUEUE, async (job) => {
   }
   await planPhotos(deps.db);
   if (!config.MEDIA_GATEWAY_ENABLED) return;
-  const s = await settings.get();
   const r = await captureDue({ db: deps.db, gateway: deps.gateway, objects, grab: grabFrame, log, rtspUrl: config.MEDIA_RTSP_READ_URL,
-    user: config.MEDIAMTX_API_USER, password: config.MEDIAMTX_API_PASSWORD!, retentionDays: s["evidence.default_snapshot_retention_days"] });
+    user: config.MEDIAMTX_API_USER, password: config.MEDIAMTX_API_PASSWORD! });
   if (r.captured || r.failed) log.info(r, "hygiene photos");
 }, { connection, concurrency: 1 });
 hworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "hygiene job failed"));

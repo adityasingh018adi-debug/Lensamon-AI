@@ -19,7 +19,7 @@ type Day = {
   summary: { photos: { taken: number; failed: number; pending: number; ok: number; problem: number; unreviewed: number };
     checklist: { total: number; done: number; problem: number; missed: number; pending: number }; temperatures: { readings: number; breach: number; missed: number; pending: number } };
   cameras: { id: string; name: string; branch_id: string; status: string }[]; branches: { id: string; name: string }[];
-  isSetUp: boolean; photosAvailable: boolean; canRecord: boolean; canManage: boolean;
+  isSetUp: boolean; photoCameras: number; photoRetentionDays: number; photosAvailable: boolean; canRecord: boolean; canManage: boolean;
 };
 const CATEGORY: Record<string, string> = { opening: "Opening", cleaning: "Cleaning", closing: "Closing", pest_control: "Pest control", waste: "Waste" };
 const clock = (d: string | null) => (d ? new Date(d).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }) : "");
@@ -38,6 +38,7 @@ export default function HygienePage() {
   const [reading, setReading] = useState<{ pointId: string } | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [asking, setAsking] = useState(false);
+  const [batch, setBatch] = useState<{ ids: string[]; error?: string; busy?: boolean } | null>(null);
   const q = new URLSearchParams({ ...(day && { day }), ...(branch && { branchId: branch }) }).toString();
   const { data: d, error, reload } = useApi<Day>(`/tenant/hygiene/day${q ? `?${q}` : ""}`);
   const waiting = !!d?.photos.some((p) => p.status === "pending");
@@ -48,16 +49,31 @@ export default function HygienePage() {
 
   if (!d) return error ? <Alert tone="critical">{error}</Alert> : <Spinner />;
   const isToday = d.day === d.today;
+  const mine = d.photos.filter((p) => batch?.ids.includes(p.id));
+  const left = (batch?.ids.length ?? 0) - mine.filter((p) => p.status !== "pending").length;
+  const missing = mine.filter((p) => p.status === "failed").length;
+  async function takeAll() {
+    setTab("photos"); setBatch({ ids: [], busy: true });
+    try {
+      const r = await api<{ ids: string[] }>("/tenant/hygiene/photos/all", { method: "POST", body: { branchId: branch || null } });
+      await reload(); setBatch({ ids: r.ids });
+    } catch (e) { setBatch({ ids: [], error: errorMessage(e) }); }
+  }
   const s = d.summary;
   const report = (f: string) => `/api/tenant/hygiene/report?format=${f}&day=${d.day}${branch ? `&branchId=${branch}` : ""}`;
   return (
     <>
       <PageHeader title="Kitchen hygiene" description="Daily checklist, temperatures and camera photos. Your team marks every result; this section does not use AI."
-        actions={<>
-          <a href={report("pdf")} download className="inline-flex h-10 items-center gap-2 rounded-lg border border-ink-600 bg-ink-800 px-4 text-sm font-medium text-ink-100 hover:border-ink-400"><FileDown className="size-4" /> Daily report (PDF)</a>
-          {d.canManage && <ButtonLink variant="secondary" href="/app/hygiene/setup"><Settings2 className="size-4" /> Set up</ButtonLink>}
-        </>} />
+        actions={<div className="flex flex-wrap gap-2">
+          {d.canRecord && isToday && d.photosAvailable && d.photoCameras > 0 && <Button className="whitespace-nowrap" disabled={batch?.busy || left > 0} onClick={() => void takeAll()}><Camera className="size-4" /> {left > 0 ? `Taking photos, ${left} left` : `Photos from all ${d.photoCameras} cameras`}</Button>}
+          <a href={report("pdf")} download className="inline-flex h-10 items-center whitespace-nowrap gap-2 rounded-lg border border-ink-600 bg-ink-800 px-4 text-sm font-medium text-ink-100 hover:border-ink-400"><FileDown className="size-4" /> Daily report (PDF)</a>
+          {d.canManage && <ButtonLink className="whitespace-nowrap" variant="secondary" href="/app/hygiene/setup"><Settings2 className="size-4" /> Set up</ButtonLink>}
+        </div>} />
       {error && <div className="mb-4"><Alert tone="critical">{error}</Alert></div>}
+      {batch?.error && <div className="mb-4"><Alert tone="critical">{batch.error}</Alert></div>}
+      {isToday && !!batch?.ids.length && <div className="mb-4" aria-live="polite"><Alert tone={left ? "neutral" : missing ? "warning" : "good"}>
+        {left ? `Taking photos: ${batch.ids.length - left} of ${batch.ids.length} finished. This can take a few minutes. You can leave this page.`
+          : `Finished: ${batch.ids.length - missing} photo${batch.ids.length - missing === 1 ? "" : "s"} taken${missing ? `, ${missing} camera${missing === 1 ? " was" : "s were"} not sending video` : ""}. Now look at each one and mark it.`}</Alert></div>}
       <div className="mb-5 grid gap-3 sm:flex sm:items-end">
         <Field label="Day"><Input type="date" max={d.today} value={day || d.day} onChange={(e) => setDay(e.target.value === d.today ? "" : e.target.value)} /></Field>
         {d.branches.length > 1 && <Field label="Branch"><Select value={branch} onChange={(e) => setBranch(e.target.value)}><option value="">All branches</option>{d.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>}
@@ -137,8 +153,8 @@ export default function HygienePage() {
 
       {tab === "photos" && (
         <Card>
-          <CardHeader title="Photo checks" description="Look at each photo and mark it OK or Problem."
-            action={d.canRecord && isToday && d.photosAvailable && d.cameras.length ? <Button className="shrink-0 whitespace-nowrap" onClick={() => setAsking(true)}><Camera className="size-4" /> Take a photo now</Button> : undefined} />
+          <CardHeader title="Photo checks" description={`Look at each photo and mark it OK or Problem. Photos are deleted after ${d.photoRetentionDays === 1 ? "24 hours" : `${d.photoRetentionDays} days`}; results stay.`}
+            action={d.canRecord && isToday && d.photosAvailable && d.cameras.length ? <Button className="shrink-0 whitespace-nowrap" onClick={() => setAsking(true)}><Camera className="size-4" /> One camera</Button> : undefined} />
           {!d.photos.length ? <EmptyState icon={<Camera className="size-8" />} title="No photos for this day" /> : (
             <div className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
               {d.photos.map((p) => (

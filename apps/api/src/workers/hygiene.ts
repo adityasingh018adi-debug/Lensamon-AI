@@ -12,7 +12,7 @@ import { streamPath } from "../media/gateway.js";
 import { storeSnapshot } from "../alerts/service.js";
 import type { ObjectStore } from "../storage/objects.js";
 import type { Grab } from "../hygiene/capture.js";
-import { GRACE_MIN, hygieneDay, hygieneRecipients, notifyInApp } from "../hygiene/service.js";
+import { GRACE_MIN, hygieneDay, hygieneRecipients, notifyInApp, photoDays } from "../hygiene/service.js";
 import { istDay } from "./rollup.js";
 
 const MAX_TRIES = 3;
@@ -20,7 +20,7 @@ const MAX_TRIES = 3;
 export const PHOTO_WINDOW_MIN = 15;
 type Logger = { info: (o: object, m?: string) => void; warn: (o: object, m?: string) => void };
 export type CaptureDeps = { db: Db; gateway: Gateway; objects: ObjectStore | null; grab: Grab; log: Logger;
-  rtspUrl: string; user: string; password: string; retentionDays: number; mainWaitMs?: number };
+  rtspUrl: string; user: string; password: string; mainWaitMs?: number };
 
 export async function planPhotos(db: Db, now = new Date()): Promise<number> {
   return db.tx(SYSTEM_CONTEXT, async (c) => {
@@ -79,7 +79,7 @@ export async function captureDue(d: CaptureDeps, batch = 24, parallel = 2): Prom
       }
       const takenAt = new Date();
       await d.db.tx({ tenantId: r.tenant_id, userId: null, isPlatformAdmin: false }, async (c) => {
-        const key = await storeSnapshot(c, r.tenant_id, r.camera_id, jpeg, d.retentionDays, d.objects);
+        const key = await storeSnapshot(c, r.tenant_id, r.camera_id, jpeg, await photoDays(c, r.tenant_id), d.objects);
         await c.query("UPDATE hygiene_photos SET status = 'captured', captured_at = $2, stream = $3, media_key = $4, error = NULL WHERE id = $1 AND status = 'pending'", [r.id, takenAt, stream, key]);
       });
       out.captured++;

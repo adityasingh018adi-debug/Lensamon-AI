@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { SYSTEM_CONTEXT } from "../src/db.js";
 import { istDay } from "../src/workers/rollup.js";
 import { captureDue, planPhotos, remindMissedTemperatures, sendDailySummaries, type CaptureDeps } from "../src/workers/hygiene.js";
+import { pruneAiData } from "../src/workers/notifications.js";
 import { purgeTenant } from "../src/privacy/retention.js";
 import { Agent, createTenant, makeApp, type TestCtx } from "./helpers.js";
 
@@ -19,7 +20,7 @@ const hhmm = (d: Date) => new Date(d.getTime() + 5.5 * 3600_000).toISOString().s
 const today = () => istDay(new Date());
 
 const deps = (over: Partial<CaptureDeps> = {}): CaptureDeps => ({
-  db: t.db, objects: null, log: { info: () => {}, warn: () => {} }, rtspUrl: "rtsp://gw:8554", user: "svc", password: "p@ss/word", retentionDays: 30, mainWaitMs: 0,
+  db: t.db, objects: null, log: { info: () => {}, warn: () => {} }, rtspUrl: "rtsp://gw:8554", user: "svc", password: "p@ss/word", mainWaitMs: 0,
   gateway: { enabled: true, getPath: async () => ({ online: true, readerCount: 0 }) } as never,
   grab: async () => JPEG, ...over });
 
@@ -109,6 +110,43 @@ describe("photo checks", () => {
     expect(await planPhotos(t.db)).toBe(0);
     await sys("UPDATE subscriptions SET status = 'active' WHERE tenant_id = $1", [A.id]);
     await admin.del(`${H}/schedules/${cam}`);
+  });
+});
+
+describe("all cameras in one press, and photo deletion", () => {
+  it("takes one photo from every chosen camera", async () => {
+    expect((await admin.post(`${H}/photos/all`)).json().error.code).toBe("no_photo_cameras");
+    await admin.put(`${H}/schedules`, { cameraIds: [cam, hidden], times: ["09:00"], days: ALL });
+    await sys("UPDATE hygiene_photos SET status = 'failed' WHERE status = 'pending'");
+    expect((await admin.post(`${H}/photos/all`, { branchId: B.branchId })).statusCode).toBe(404);
+    const r = await admin.post(`${H}/photos/all`);
+    expect(r.statusCode, r.body).toBe(202);
+    expect(r.json().ids.length).toBe(2);
+    expect((await admin.post(`${H}/photos/all`)).json().error.code).toBe("photo_pending");
+    expect(await captureDue(deps())).toEqual({ captured: 2, failed: 0 });
+    expect((await viewer.post(`${H}/photos/all`)).statusCode).toBe(403);
+    expect((await adminB.post(`${H}/photos/all`)).json().error.code).toBe("no_photo_cameras");
+  });
+
+  it("photos go after 24 hours by default, results stay, alert snapshots are not touched", async () => {
+    const ph = (await admin.get(`${H}/day`)).json().photos.find((x: { status: string }) => x.status === "captured");
+    await admin.post(`${H}/photos/${ph.id}/review`, { review: "ok" });
+    const hours = async () => (await sys("SELECT round(extract(epoch FROM m.expires_at - m.created_at) / 3600)::int AS h FROM media_objects m JOIN hygiene_photos p ON p.media_key = m.key WHERE p.id = $1", [ph.id]))[0]?.h;
+    expect(await hours()).toBe(24);
+    await sys("INSERT INTO media_objects (key, tenant_id, camera_id, kind, content_type, data, bytes, expires_at) VALUES ('snapshots/' || gen_random_uuid() || '.jpg', $1, $2, 'snapshot', 'image/jpeg', 'x', 1, now() + interval '30 days')", [A.id, cam]);
+    expect((await viewer.put(`${H}/settings`, { photoDays: 7 })).statusCode).toBe(403);
+    expect((await admin.put(`${H}/settings`, { photoDays: 0 })).statusCode).toBe(400);
+    expect((await admin.put(`${H}/settings`, { photoDays: 7 })).statusCode).toBe(200);
+    expect(await hours()).toBe(168);
+    await admin.put(`${H}/settings`, { photoDays: 1 });
+    expect(await hours()).toBe(24);
+    expect((await sys("SELECT count(*)::int AS n FROM media_objects WHERE tenant_id = $1 AND expires_at > now() + interval '29 days'", [A.id]))[0].n).toBe(1);
+    await sys("UPDATE media_objects SET expires_at = now() - interval '1 second' FROM hygiene_photos p WHERE p.media_key = key AND p.id = $1", [ph.id]);
+    expect((await admin.get(`${H}/photos/${ph.id}/image`)).statusCode).toBe(404);
+    await pruneAiData(t.db, 90);
+    expect(await hours()).toBeUndefined();
+    expect((await admin.get(`${H}/day`)).json().photos.find((x: { id: string }) => x.id === ph.id)).toMatchObject({ review: "ok", has_image: false });
+    await sys("DELETE FROM hygiene_photo_schedules WHERE tenant_id = $1", [A.id]);
   });
 });
 

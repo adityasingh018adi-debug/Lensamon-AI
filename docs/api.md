@@ -144,6 +144,8 @@ cameras granted to them, and the checklist and temperatures of those cameras' br
 | GET | `/day?day=&branchId=` | `reports.view` | Checklist, temperatures, photos and totals for one day |
 | GET | `/report?day=&branchId=&format=pdf\|xlsx` | `reports.view` | Daily report; the PDF ends with up to 12 photos, problems first |
 | POST | `/photos` `{cameraId}` | `hygiene.record` | Asks for one photo now (202); the worker takes it |
+| POST | `/photos/all` `{branchId?}` | `hygiene.record` | One photo from every camera that has photo times (202) |
+| PUT | `/settings` `{photoDays}` | `hygiene.manage` | 1 to 90 days, default 1; also applies to stored hygiene photos |
 | GET | `/photos/:id/image`, `/checklist-entries/:id/image` | `reports.view` | JPEG |
 | POST | `/photos/:id/review` `{review: ok\|problem, problems[], note}` | `hygiene.record` | `problems` is required for `problem` |
 | POST | `/checklist-items/:id/entry` `{day?, result: done\|problem, note, photoJpeg?}` | `hygiene.record` | Today or yesterday; `photoJpeg` is base64, up to 1.5 MB |

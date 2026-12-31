@@ -17,7 +17,7 @@ import { audit } from "../lib/audit.js";
 import { badRequest, conflict, HttpError, notFound } from "../lib/errors.js";
 import { CONTENT_TYPES, render } from "../reports/export.js";
 import { istDay } from "../workers/rollup.js";
-import { CATEGORIES, hygieneDay, hygieneDoc, hygieneRecipients, limitText, notifyInApp, POINT_KINDS, PROBLEMS, readPhoto, reportPhotos,
+import { CATEGORIES, hygieneDay, hygieneDoc, hygieneRecipients, limitText, notifyInApp, photoDays, POINT_KINDS, PROBLEMS, readPhoto, reportPhotos,
   STARTER_ITEMS, STARTER_PHOTO_TIMES, STARTER_POINTS, type Scope } from "../hygiene/service.js";
 
 const uuid = z.string().uuid();
@@ -39,7 +39,7 @@ const pointBody = z.object({ branchId: uuid, name: z.string().trim().min(2).max(
   .refine((b) => b.minC === null || b.maxC === null || b.minC < b.maxC, { message: "The lowest must be below the highest", path: ["minC"] });
 
 export default async function hygieneRoutes(app: FastifyInstance) {
-  const { db, settings, config } = app.deps;
+  const { db, config } = app.deps;
   const objects = () => app.deps.objects;
   const meta = (req: FastifyRequest, a: Auth) => ({ tenantId: a.tenantId, actorUserId: a.userId, actorRole: a.role, ip: req.ip, userAgent: req.headers["user-agent"] ?? null });
   const viewer = (a: Auth) => (a.permissions.has("cameras.manage") ? null : a.userId); // same rule as the camera list
@@ -79,9 +79,11 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       const branches = (await c.query("SELECT id, name FROM branches ORDER BY name")).rows.filter((b) => !viewer(a) || mine.has(b.id));
       const points = (await c.query("SELECT id, name, kind, branch_id, min_c, max_c FROM hygiene_temperature_points WHERE deleted_at IS NULL ORDER BY name")).rows
         .filter((x) => (!viewer(a) || mine.has(x.branch_id)) && (!s.branchId || x.branch_id === s.branchId));
+      const photoCameras = (await c.query(`SELECT count(*)::int AS n FROM hygiene_photo_schedules s JOIN cameras cam ON cam.id = s.camera_id AND cam.deleted_at IS NULL
+        WHERE ($1::uuid IS NULL OR cam.branch_id = $1) AND ($2::uuid IS NULL OR cam.id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $2))`, [s.branchId, viewer(a)])).rows[0].n;
       const used = (await c.query(`SELECT EXISTS (SELECT 1 FROM hygiene_photo_schedules) OR EXISTS (SELECT 1 FROM hygiene_checklist_items WHERE deleted_at IS NULL)
         OR EXISTS (SELECT 1 FROM hygiene_temperature_points WHERE deleted_at IS NULL) AS yes`)).rows[0].yes;
-      return { day: s.day, today: istDay(new Date()), ...data, cameras, branches, points, isSetUp: used, problems: PROBLEMS,
+      return { day: s.day, today: istDay(new Date()), ...data, cameras, branches, points, isSetUp: used, photoCameras, photoRetentionDays: await photoDays(c, a.tenantId), problems: PROBLEMS,
         photosAvailable: config.MEDIA_GATEWAY_ENABLED, canRecord: a.permissions.has("hygiene.record"), canManage: a.permissions.has("hygiene.manage") };
     });
   });
@@ -136,6 +138,28 @@ export default async function hygieneRoutes(app: FastifyInstance) {
     return reply.status(202).send({ photo });
   });
 
+  /** One press: a photo from every camera chosen for photos in the set-up (within the caller's scope). */
+  app.post("/photos/all", { config: { rateLimit: { max: 6, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const a = requireTenantPermission(req, "hygiene.record");
+    const { branchId } = z.object({ branchId: uuid.nullish() }).parse(req.body);
+    if (!config.MEDIA_GATEWAY_ENABLED) throw new HttpError(503, "media_unavailable", "Live video is not enabled on this installation, so photos cannot be taken.");
+    const ids = await db.tx(dbContext(a), async (c) => {
+      if (branchId) await branch(c, a, branchId);
+      const sub = (await c.query("SELECT effective_status FROM current_subscriptions")).rows[0];
+      if (!["active", "trialing", "past_due"].includes(sub?.effective_status)) throw new HttpError(403, "subscription_inactive", "Your subscription is not active.");
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended('hygiene-all:' || $1, 0))", [a.tenantId]);
+      const cams = (await c.query(`SELECT cam.id, EXISTS (SELECT 1 FROM hygiene_photos p WHERE p.camera_id = cam.id AND p.status = 'pending' AND p.source = 'manual') AS busy
+        FROM hygiene_photo_schedules s JOIN cameras cam ON cam.id = s.camera_id AND cam.deleted_at IS NULL
+        WHERE ($1::uuid IS NULL OR cam.branch_id = $1) AND ($2::uuid IS NULL OR cam.id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $2))`, [branchId ?? null, viewer(a)])).rows;
+      if (!cams.length) throw badRequest("No cameras are chosen for photos. Choose them in Set up.", "no_photo_cameras");
+      const free = cams.filter((x) => !x.busy).map((x) => x.id);
+      if (!free.length) throw conflict("Photos are already being taken.", "photo_pending");
+      return (await c.query(`INSERT INTO hygiene_photos (tenant_id, camera_id, source, due_at, requested_by)
+        SELECT $1, unnest($2::uuid[]), 'manual', now(), $3 RETURNING id`, [a.tenantId, free, a.userId])).rows.map((r) => r.id as string);
+    });
+    return reply.status(202).send({ ids });
+  });
+
   app.post("/photos/:id/review", async (req) => {
     const a = requireTenantPermission(req, "hygiene.record");
     const { id } = idParam.parse(req.params);
@@ -164,7 +188,6 @@ export default async function hygieneRoutes(app: FastifyInstance) {
     if (d !== today && d !== istDay(now, -1)) throw badRequest("Only today's or yesterday's checklist can be filled in.", "day_closed");
     const jpeg = b.photoJpeg ? Buffer.from(b.photoJpeg, "base64") : null;
     if (jpeg && (jpeg.length > MAX_UPLOAD || jpeg[0] !== 0xff || jpeg[1] !== 0xd8)) throw badRequest("The photo must be a JPEG under 1.5 MB.", "bad_photo");
-    const s = await settings.get();
     return db.tx(dbContext(a), async (c) => {
       const item = (await c.query("SELECT id, branch_id, photo_required, extract(isodow FROM $2::date) = ANY (days) AS planned FROM hygiene_checklist_items WHERE id = $1 AND deleted_at IS NULL", [id, d])).rows[0];
       if (!item) throw notFound("Checklist item not found");
@@ -172,7 +195,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       if (!item.planned) throw badRequest("This task is not planned for that day.", "not_planned");
       const before = (await c.query("SELECT result, media_key FROM hygiene_checklist_entries WHERE item_id = $1 AND day = $2 FOR UPDATE", [id, d])).rows[0];
       if (item.photo_required && b.result === "done" && !jpeg && !before?.media_key) throw badRequest("This task needs a photo.", "photo_required");
-      const key = jpeg ? await storeSnapshot(c, a.tenantId, null, jpeg, s["evidence.default_snapshot_retention_days"], objects(), "staff_photo") : null;
+      const key = jpeg ? await storeSnapshot(c, a.tenantId, null, jpeg, await photoDays(c, a.tenantId), objects(), "staff_photo") : null;
       const e = (await c.query(`
         INSERT INTO hygiene_checklist_entries (tenant_id, item_id, day, result, note, media_key, done_by) VALUES ($1, $2, $3, $4, $5, $6, $7)
         ON CONFLICT (tenant_id, item_id, day) DO UPDATE SET result = EXCLUDED.result, note = EXCLUDED.note,
@@ -242,7 +265,6 @@ export default async function hygieneRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------------ set-up (Client Admins)
   app.get("/setup", async (req) => {
     const a = requireTenantPermission(req, "hygiene.manage");
-    const s = await settings.get();
     return db.tx(dbContext(a), async (c) => ({
       branches: (await c.query("SELECT id, name FROM branches ORDER BY name")).rows,
       cameras: (await c.query(`SELECT cam.id, cam.name, b.name AS branch, cam.status, s.days, s.is_active,
@@ -254,7 +276,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       points: (await c.query(`SELECT t.id, t.branch_id, b.name AS branch, t.name, t.kind, t.min_c, t.max_c,
           coalesce((SELECT array_agg(to_char(x, 'HH24:MI') ORDER BY x) FROM unnest(t.times) x), '{}') AS times
         FROM hygiene_temperature_points t JOIN branches b ON b.id = t.branch_id WHERE t.deleted_at IS NULL ORDER BY b.name, t.name`)).rows,
-      starter: { items: STARTER_ITEMS.length, points: STARTER_POINTS.length, photoTimes: STARTER_PHOTO_TIMES }, categories: CATEGORIES, pointKinds: POINT_KINDS, photoRetentionDays: s["evidence.default_snapshot_retention_days"],
+      starter: { items: STARTER_ITEMS.length, points: STARTER_POINTS.length, photoTimes: STARTER_PHOTO_TIMES }, categories: CATEGORIES, pointKinds: POINT_KINDS, photoRetentionDays: await photoDays(c, a.tenantId),
       photosAvailable: config.MEDIA_GATEWAY_ENABLED,
     }));
   });
@@ -293,6 +315,20 @@ export default async function hygieneRoutes(app: FastifyInstance) {
     return db.tx(dbContext(a), async (c) => {
       if (!(await c.query("DELETE FROM hygiene_photo_schedules WHERE camera_id = $1", [id])).rowCount) throw notFound("No photo times are set for this camera");
       await audit(c, { ...meta(req, a), action: "hygiene.photo_schedule_removed", targetType: "camera", targetId: id });
+      return { ok: true };
+    });
+  });
+
+  app.put("/settings", async (req) => {
+    const a = requireTenantPermission(req, "hygiene.manage");
+    const b = z.object({ photoDays: z.number().int().min(1).max(90) }).parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      await c.query(`INSERT INTO hygiene_settings (tenant_id, photo_days, updated_by) VALUES ($1, $2, $3)
+        ON CONFLICT (tenant_id) DO UPDATE SET photo_days = EXCLUDED.photo_days, updated_by = EXCLUDED.updated_by, updated_at = now()`, [a.tenantId, b.photoDays, a.userId]);
+      // Also for photos already stored (AI alert snapshots are not touched).
+      await c.query(`UPDATE media_objects m SET expires_at = m.created_at + make_interval(days => $1)
+        WHERE m.expires_at > now() AND (EXISTS (SELECT 1 FROM hygiene_photos p WHERE p.media_key = m.key) OR EXISTS (SELECT 1 FROM hygiene_checklist_entries e WHERE e.media_key = m.key))`, [b.photoDays]);
+      await audit(c, { ...meta(req, a), action: "hygiene.photo_retention_set", targetType: "tenant", targetId: a.tenantId, metadata: b });
       return { ok: true };
     });
   });
