@@ -17,7 +17,7 @@ import { audit } from "../lib/audit.js";
 import { badRequest, conflict, HttpError, notFound } from "../lib/errors.js";
 import { CONTENT_TYPES, render } from "../reports/export.js";
 import { istDay } from "../workers/rollup.js";
-import { CATEGORIES, complianceOf, hygieneDay, hygieneDoc, hygieneRecipients, limitText, notifyInApp, photoDays, POINT_KINDS, PROBLEMS, readPhoto, reportPhotos,
+import { CATEGORIES, complianceDoc, complianceOf, loadShifts, shiftHours, TEMPLATES, type Shift, hygieneDay, hygieneDoc, hygieneRecipients, limitText, notifyInApp, photoDays, POINT_KINDS, PROBLEMS, readPhoto, reportPhotos,
   PACKS, STARTER_ITEMS, STARTER_PHOTO_TIMES, STARTER_POINTS, type Scope } from "../hygiene/service.js";
 
 const uuid = z.string().uuid();
@@ -88,20 +88,51 @@ export default async function hygieneRoutes(app: FastifyInstance) {
     });
   });
 
-  /** Compliance score for the last days, and for the same number of days before that. */
+  /** The last days (default), or one calendar month in India time. */
+  const periodQuery = z.object({ days: z.coerce.number().int().refine((n) => [7, 14, 30].includes(n)).default(7), branchId: uuid.optional(),
+    month: z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/, "Use YYYY-MM").optional() });
+  const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const label = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { ...o, timeZone: "UTC" });
+  /** Score of the period, and of the period before it: the same number of days, or the whole month before. */
+  async function compliance(c: pg.PoolClient, a: Auth & { tenantId: string }, q: z.infer<typeof periodQuery>) {
+    const s = await scopeFor(c, a, { branchId: q.branchId ?? null }), shifts: Shift[] = await loadShifts(c, a.tenantId), today: string = s.day;
+    let from = addDays(today, 1 - q.days), to = today, prevFrom = addDays(from, -q.days);
+    let period = `${label(from, { day: "numeric", month: "short" })} to ${label(to, { day: "numeric", month: "short", year: "numeric" })}`, previous = `the ${q.days} days before`;
+    if (q.month) {
+      if (q.month > today.slice(0, 7)) throw badRequest("The month cannot be in the future.");
+      from = `${q.month}-01`;
+      const last = addDays(`${addDays(from, 31).slice(0, 7)}-01`, -1);
+      to = last < today ? last : today;
+      prevFrom = `${addDays(from, -1).slice(0, 7)}-01`;
+      period = label(from, { month: "long", year: "numeric" }); previous = label(prevFrom, { month: "long", year: "numeric" });
+    }
+    const days: Parameters<typeof complianceOf>[0] = [];
+    for (let day = prevFrom; day <= to; day = addDays(day, 1)) days.push({ day, data: await hygieneDay(c, { ...s, day }) });
+    return { from, to, period, previous, shifts, label: s.label, result: complianceOf(days.filter((d) => d.day >= from), shifts), previousScore: complianceOf(days.filter((d) => d.day < from), shifts).score };
+  }
+
+  /** Compliance score for a period, by location, shift and type of check. */
   app.get("/compliance", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req) => {
     const a = requireTenantPermission(req, "reports.view");
-    const q = z.object({ days: z.coerce.number().int().refine((n) => [7, 14, 30].includes(n)).default(7), branchId: uuid.optional() }).parse(req.query);
+    const q = periodQuery.parse(req.query);
     return db.tx(dbContext(a), async (c) => {
-      const s = await scopeFor(c, a, { branchId: q.branchId ?? null });
-      const days: { day: string; data: Awaited<ReturnType<typeof hygieneDay>> }[] = [];
-      for (let i = 2 * q.days - 1; i >= 0; i--) {
-        const day = istDay(new Date(Date.now() - i * 86_400_000));
-        days.push({ day, data: await hygieneDay(c, { ...s, day }) });
-      }
-      const now = complianceOf(days.slice(q.days)), before = complianceOf(days.slice(0, q.days));
-      return { days: q.days, ...now, previousScore: before.score };
+      const { result, ...r } = await compliance(c, a, q);
+      return { days: q.days, ...result, period: r.period, previous: r.previous, previousScore: r.previousScore, hours: shiftHours(r.shifts) };
     });
+  });
+
+  app.get("/compliance/report", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const a = requireTenantPermission(req, "reports.view");
+    const { format, ...q } = periodQuery.extend({ format: z.enum(["pdf", "xlsx"]).default("pdf") }).parse(req.query);
+    const { doc, tenant, r } = await db.tx(dbContext(a), async (c) => {
+      const r = await compliance(c, a, q);
+      const tenant: string = (await c.query("SELECT name FROM tenants WHERE id = $1", [a.tenantId])).rows[0]?.name ?? "";
+      await audit(c, { ...meta(req, a), action: "report.exported", targetType: "report", metadata: { dataset: "compliance", format, from: r.from, to: r.to, branchId: q.branchId ?? null } });
+      return { doc: complianceDoc(tenant, r.result, { ...r, scope: r.label, now: new Date() }), tenant, r };
+    });
+    return reply.header("content-type", CONTENT_TYPES[format]).header("content-disposition", `attachment; filename="lensmon-compliance-${r.from}-to-${r.to}.${format}"`)
+      .header("cache-control", "no-store").header("x-content-type-options", "nosniff")
+      .send(await render(doc, format, 0, `${tenant} · ${r.label} · Generated by Lensmon AI. Confidential.`));
   });
 
   app.get("/report", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
@@ -282,7 +313,9 @@ export default async function hygieneRoutes(app: FastifyInstance) {
   app.get("/setup", async (req) => {
     const a = requireTenantPermission(req, "hygiene.manage");
     return db.tx(dbContext(a), async (c) => ({
-      branches: (await c.query("SELECT id, name FROM branches ORDER BY name")).rows,
+      branches: (await c.query("SELECT id, name, industry FROM branches ORDER BY name")).rows,
+      shifts: await loadShifts(c, a.tenantId),
+      templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: t.label, description: t.description, items: t.items.map((i) => i.title), points: t.points.map((i) => i.name), cameraChecks: t.cameraChecks })),
       cameras: (await c.query(`SELECT cam.id, cam.name, b.name AS branch, cam.status, s.days, s.is_active,
           (SELECT array_agg(to_char(x, 'HH24:MI') ORDER BY x) FROM unnest(s.times) x) AS times
         FROM cameras cam JOIN branches b ON b.id = cam.branch_id LEFT JOIN hygiene_photo_schedules s ON s.camera_id = cam.id
@@ -350,6 +383,21 @@ export default async function hygieneRoutes(app: FastifyInstance) {
     });
   });
 
+  /** Company-wide. Scores are worked out when they are shown, so this also regroups past days. */
+  app.put("/shifts", async (req) => {
+    const a = requireTenantPermission(req, "hygiene.manage");
+    const b = z.object({ shifts: z.array(z.object({ name: z.string().trim().min(1).max(30), start: time })).min(1).max(4) }).parse(req.body);
+    const shifts = [...b.shifts].sort((x, y) => (x.start < y.start ? -1 : 1));
+    if (new Set(shifts.map((s) => s.name.toLowerCase())).size < shifts.length) throw badRequest("Give each shift a different name.");
+    if (new Set(shifts.map((s) => s.start)).size < shifts.length) throw badRequest("Two shifts cannot start at the same time.");
+    return db.tx(dbContext(a), async (c) => {
+      await c.query(`INSERT INTO hygiene_settings (tenant_id, shifts, updated_by) VALUES ($1, $2, $3)
+        ON CONFLICT (tenant_id) DO UPDATE SET shifts = EXCLUDED.shifts, updated_by = EXCLUDED.updated_by, updated_at = now()`, [a.tenantId, JSON.stringify(shifts), a.userId]);
+      await audit(c, { ...meta(req, a), action: "hygiene.shifts_set", targetType: "tenant", targetId: a.tenantId, metadata: { shifts } });
+      return { shifts };
+    });
+  });
+
   const MAX_ROWS = 200;
   async function room(c: pg.PoolClient, table: "hygiene_checklist_items" | "hygiene_temperature_points", adding = 1) {
     const n = (await c.query(`SELECT count(*)::int AS n FROM ${table} WHERE deleted_at IS NULL`)).rows[0].n;
@@ -404,7 +452,8 @@ export default async function hygieneRoutes(app: FastifyInstance) {
 
   app.post("/starter", async (req, reply) => {
     const a = requireTenantPermission(req, "hygiene.manage");
-    const { branchId, replace } = z.object({ branchId: uuid, replace: z.boolean().default(false) }).parse(req.body);
+    const { branchId, replace, template } = z.object({ branchId: uuid, replace: z.boolean().default(false), template: z.enum(Object.keys(TEMPLATES) as [keyof typeof TEMPLATES]).default("restaurant") }).parse(req.body);
+    const { items, points } = TEMPLATES[template];
     const all = [1, 2, 3, 4, 5, 6, 7];
     await db.tx(dbContext(a), async (c) => {
       await branch(c, a, branchId);
@@ -416,12 +465,14 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       const has = (await c.query(`SELECT EXISTS (SELECT 1 FROM hygiene_checklist_items WHERE branch_id = $1 AND deleted_at IS NULL)
         OR EXISTS (SELECT 1 FROM hygiene_temperature_points WHERE branch_id = $1 AND deleted_at IS NULL) AS yes`, [branchId])).rows[0].yes;
       if (has) throw conflict("This branch already has a checklist or temperature points.", "already_set_up");
-      await room(c, "hygiene_checklist_items", STARTER_ITEMS.length);
-      for (const i of STARTER_ITEMS) await addItem(c, a, { branchId, category: i.category, title: i.title, dueTime: i.due, days: i.days ?? all, photoRequired: false });
-      for (const p of STARTER_POINTS) await addPoint(c, a, { branchId, name: p.name, kind: p.kind, minC: p.min ?? null, maxC: p.max ?? null, times: p.times });
-      await audit(c, { ...meta(req, a), action: "hygiene.starter_added", targetType: "branch", targetId: branchId, metadata: { replace } });
+      await room(c, "hygiene_checklist_items", items.length);
+      await room(c, "hygiene_temperature_points", points.length);
+      for (const i of items) await addItem(c, a, { branchId, category: i.category, title: i.title, dueTime: i.due, days: i.days ?? all, photoRequired: false });
+      for (const p of points) await addPoint(c, a, { branchId, name: p.name, kind: p.kind, minC: p.min ?? null, maxC: p.max ?? null, times: p.times });
+      await audit(c, { ...meta(req, a), action: "hygiene.starter_added", targetType: "branch", targetId: branchId, metadata: { template, replace } });
+      await c.query("UPDATE branches SET industry = $2 WHERE id = $1", [branchId, template]);
     });
-    return reply.status(201).send({ items: STARTER_ITEMS.length, points: STARTER_POINTS.length });
+    return reply.status(201).send({ items: items.length, points: points.length });
   });
 
   /** Adds an extra ready-made list to a branch. Tasks with the same name are not added twice; nothing is removed. */

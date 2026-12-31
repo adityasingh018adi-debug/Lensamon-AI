@@ -5,12 +5,15 @@ import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner } from "@/components/ui";
+import { ShiftCard, type Shift } from "@/components/ShiftCard";
 import { ALL_DAYS, DayPicker, daysText, limitText, parseTimes } from "@/components/hygiene";
 
 type Cam = { id: string; name: string; branch: string; status: string; days: number[] | null; is_active: boolean | null; times: string[] | null };
 type Item = { id: string; branch_id: string; branch: string; category: string; title: string; due_time: string; days: number[]; photo_required: boolean };
 type Point = { id: string; branch_id: string; branch: string; name: string; kind: string; min_c: number | null; max_c: number | null; times: string[] };
-type Setup = { branches: { id: string; name: string }[]; cameras: Cam[]; items: Item[]; points: Point[]; categories: Record<string, string>; pointKinds: Record<string, string>; photoRetentionDays: number; photosAvailable: boolean; starter: { items: number; points: number; photoTimes: string[] }; packs?: { id: string; label: string; description: string; items: string[]; points: string[] }[] };
+type Place = { id: string; name: string; industry: string | null };
+type Template = { id: string; label: string; description: string; items: string[]; points: string[]; cameraChecks: string[] };
+type Setup = { branches: Place[]; templates: Template[]; shifts: Shift[]; cameras: Cam[]; items: Item[]; points: Point[]; categories: Record<string, string>; pointKinds: Record<string, string>; photoRetentionDays: number; photosAvailable: boolean; starter: { items: number; points: number; photoTimes: string[] }; packs?: { id: string; label: string; description: string; items: string[]; points: string[] }[] };
 type Dialog = { kind: "cameras" } | { kind: "camera"; row: Cam } | { kind: "item"; row: Item | null } | { kind: "point"; row: Point | null };
 
 export default function HygieneSetupPage() {
@@ -20,7 +23,7 @@ export default function HygieneSetupPage() {
   const [starter, setStarter] = useState("");
   const [packBranch, setPackBranch] = useState("");
   const [note, setNote] = useState<string | null>(null);
-  const [replacing, setReplacing] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState<{ branch: Place; template: Template } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!d) return error ? <Alert tone="critical">{error}</Alert> : <Spinner />;
@@ -30,8 +33,7 @@ export default function HygieneSetupPage() {
   };
   const done = async () => { await reload(); setDialog(null); };
   const free = d.branches.filter((b) => !d.items.some((i) => i.branch_id === b.id) && !d.points.some((p) => p.branch_id === b.id));
-  const used = d.branches.filter((b) => !free.includes(b));
-  const starterBranch = starter || free[0]?.id;
+  const place = d.branches.find((b) => b.id === starter) ?? free[0] ?? d.branches[0]!;
   return (
     <>
       <Link href="/app/hygiene" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-white"><ArrowLeft className="size-4" /> Kitchen hygiene</Link>
@@ -39,13 +41,26 @@ export default function HygieneSetupPage() {
       {msg && !remove && !replacing && <div className="mb-4"><Alert tone="critical">{msg}</Alert></div>}
       <div className="space-y-5">
         {!d.branches.length && <Alert tone="warning">Add a branch first. <Link className="underline" href="/app/branches">Go to Branches</Link></Alert>}
-        {free.length > 0 && (
-          <Card><div className="flex flex-wrap items-end gap-3 p-5">
-            <div className="min-w-[16rem] flex-1"><div className="text-sm font-semibold text-white">Start with a ready-made list</div>
-              <p className="mt-1 text-sm text-ink-300">Adds {d.starter.items} common tasks and {d.starter.points} temperature points, for a kitchen working 9 am to 11 pm. You can change them all. The temperature limits are common values: check them against your own food-safety plan.</p></div>
-            {free.length > 1 && <Select aria-label="Branch" className="w-auto" value={starterBranch} onChange={(e) => setStarter(e.target.value)}>{free.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>}
-            <Button disabled={busy} onClick={() => void run(() => api("/tenant/hygiene/starter", { method: "POST", body: { branchId: starterBranch } }))}>Add ready-made list</Button>
-          </div></Card>
+        {d.branches.length > 0 && (
+          <Card>
+            <CardHeader title="What kind of place is this?" description="Start from a ready-made list for your business and change anything afterwards."
+              action={d.branches.length > 1 ? <Select aria-label="Location for the template" className="w-auto" value={place.id} onChange={(e) => setStarter(e.target.value)}>{d.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select> : undefined} />
+            <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">{d.templates.map((t) => (
+              <div key={t.id} className={`flex flex-col gap-3 rounded-lg border p-4 ${place.industry === t.id ? "border-accent-500" : "border-ink-600"}`}>
+                <div><div className="flex items-center justify-between gap-2 text-sm font-semibold text-white">{t.label}{place.industry === t.id && <Badge tone="good">In use</Badge>}</div><p className="mt-1 text-sm text-ink-300">{t.description}</p></div>
+                <details className="text-xs text-ink-300"><summary className="cursor-pointer text-accent-300">See {t.items.length} tasks and {t.points.length} temperature points</summary>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">{[...t.items, ...t.points].map((x) => <li key={x}>{x}</li>)}</ul></details>
+                <details className="text-xs text-ink-300"><summary className="cursor-pointer text-accent-300">Camera checks that fit</summary>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">{t.cameraChecks.map((x) => <li key={x}>{x}</li>)}</ul>
+                  <p className="mt-2">Not switched on by the template. Set them for each camera in <Link href="/app/ai" className="underline">AI detection</Link>.</p></details>
+                <Button variant="secondary" className="mt-auto self-start" disabled={busy} onClick={() => {
+                  setMsg(null); setNote(null);
+                  if (free.includes(place)) void run(() => api("/tenant/hygiene/starter", { method: "POST", body: { branchId: place.id, template: t.id } }));
+                  else setReplacing({ branch: place, template: t });
+                }}>{free.includes(place) ? "Use this list" : place.industry === t.id ? "Start again" : "Replace with this"}</Button>
+              </div>))}</div>
+            <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">Tasks, times and temperature limits are common values, not a legal checklist. Check them against your own food-safety plan.</p>
+          </Card>
         )}
 
         {d.branches.length > 0 && !!d.packs?.length && (
@@ -72,7 +87,7 @@ export default function HygieneSetupPage() {
         )}
 
         <Card>
-          <CardHeader title="Checklist" description={used.length ? <button type="button" className="text-accent-300 hover:underline" onClick={() => { setMsg(null); setReplacing(used[0]!.id); }}>Replace with the ready-made list</button> : undefined}
+          <CardHeader title="Checklist"
             action={d.branches.length ? <Button className="shrink-0 whitespace-nowrap" onClick={() => setDialog({ kind: "item", row: null })}><Plus className="size-4" /> Add task</Button> : undefined} />
           {!d.items.length ? <EmptyState title="No tasks yet" /> : (
             <ul className="divide-y divide-ink-700">{d.items.map((i) => (
@@ -89,6 +104,8 @@ export default function HygieneSetupPage() {
                 <RowActions name={p.name} edit={() => setDialog({ kind: "point", row: p })} del={() => { setMsg(null); setRemove({ url: `/tenant/hygiene/temperature-points/${p.id}`, what: p.name }); }} />
               </Row>))}</ul>)}
         </Card>
+
+        <ShiftCard shifts={d.shifts} reload={reload} />
 
         <Card>
           <CardHeader title="Camera photos" description={`Lensmon saves one photo from the camera at each time.`}
@@ -113,12 +130,11 @@ export default function HygieneSetupPage() {
       {dialog?.kind === "item" && <ItemDialog d={d} row={dialog.row} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.kind === "point" && <PointDialog d={d} row={dialog.row} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.kind === "cameras" && <CamerasDialog d={d} onClose={() => setDialog(null)} onSaved={done} />}
-      <Modal open={!!replacing} title="Replace with the ready-made list?" onClose={() => setReplacing(null)}>
+      <Modal open={!!replacing} title={`Use the ${replacing?.template.label ?? ""} list?`} onClose={() => setReplacing(null)}>
         <div className="space-y-4">
-          {used.length > 1 && <Field label="Branch"><Select value={replacing ?? ""} onChange={(e) => setReplacing(e.target.value)}>{used.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>}
-          <p className="text-sm text-ink-200">All current tasks and temperature points of this branch are removed, with any changes you made, and the ready-made ones are added. Past records stay in your reports. Camera photo times do not change.</p>
+          <p className="text-sm text-ink-200">All current tasks and temperature points of <strong className="text-white">{replacing?.branch.name}</strong> are removed, with any changes you made, and the {replacing?.template.label} ones are added. Past records stay in your reports. Camera photo times do not change.</p>
           {msg && <Alert tone="critical">{msg}</Alert>}
-          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setReplacing(null)}>Cancel</Button><Button disabled={busy} onClick={() => void run(() => api("/tenant/hygiene/starter", { method: "POST", body: { branchId: replacing, replace: true } }))}>Replace list</Button></div>
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setReplacing(null)}>Cancel</Button><Button disabled={busy} onClick={() => void run(() => api("/tenant/hygiene/starter", { method: "POST", body: { branchId: replacing!.branch.id, template: replacing!.template.id, replace: true } }))}>Replace list</Button></div>
         </div>
       </Modal>
       <Modal open={!!remove} title="Remove this?" onClose={() => setRemove(null)}>

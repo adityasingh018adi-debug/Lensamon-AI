@@ -5,7 +5,7 @@ import { SYSTEM_CONTEXT } from "../src/db.js";
 import { istDay } from "../src/workers/rollup.js";
 import { captureDue, planPhotos, remindMissedTemperatures, sendDailySummaries, type CaptureDeps } from "../src/workers/hygiene.js";
 import { pruneAiData } from "../src/workers/notifications.js";
-import { complianceOf } from "../src/hygiene/service.js";
+import { complianceOf, shiftOf, TEMPLATES } from "../src/hygiene/service.js";
 import { purgeTenant } from "../src/privacy/retention.js";
 import { Agent, createTenant, makeApp, type TestCtx } from "./helpers.js";
 
@@ -228,12 +228,57 @@ describe("checklist", () => {
 describe("compliance score", () => {
   it("counts only finished checks, and gives no score when there is nothing to score", () => {
     const day = (checklist: string[], temps: string[], photos: (string | null)[]) => ({ day: "2026-12-01", data: {
-      checklist: checklist.map((status) => ({ status, branch: "A", title: "Floor" })), temperatures: temps.map((status) => ({ status, branch: "B", name: "Fridge" })),
-      photos: photos.map((review) => ({ review, branch: "A", camera: "Cam" })) } }) as unknown as Parameters<typeof complianceOf>[0][number];
+      checklist: checklist.map((status) => ({ status, branch: "A", title: "Floor", due: "09:00" })), temperatures: temps.map((status) => ({ status, branch: "B", name: "Fridge", slot: "15:00" })),
+      photos: photos.map((review) => ({ review, branch: "A", camera: "Cam", due_at: "2026-12-01T20:00:00Z" })) } }) as unknown as Parameters<typeof complianceOf>[0][number];
     expect(complianceOf([day(["pending"], ["pending"], [null])])).toMatchObject({ score: null, passed: 0, failed: 0, trend: [{ score: null }] });
     const r = complianceOf([day(["done", "done", "missed", "pending"], ["ok", "breach"], ["ok", "problem", null])]);
     expect(r).toMatchObject({ passed: 4, failed: 3, score: 57.1, topFailures: [{ name: "Floor", count: 1 }, { name: "Fridge temperature", count: 1 }, { name: "Cam photo", count: 1 }] });
-    expect(r.branches).toEqual([{ name: "B", passed: 1, failed: 1, score: 50 }, { name: "A", passed: 3, failed: 2, score: 60 }]);
+    expect(r.branches).toMatchObject([{ name: "B", passed: 1, failed: 1, score: 50 }, { name: "A", passed: 3, failed: 2, score: 60 }]);
+    // 20:00 UTC is 01:30 in India: the night shift that began the evening before.
+    expect(r.shifts).toEqual([{ name: "Morning", passed: 2, failed: 1, score: 66.7 }, { name: "Evening", passed: 1, failed: 1, score: 50 }, { name: "Night", passed: 1, failed: 1, score: 50 }]);
+    expect(r.branches[1]!.shifts.map((s) => s.score)).toEqual([66.7, null, 50]);
+  });
+  it("finds the shift of a time, also past midnight", () => {
+    const s = [{ name: "Day", start: "09:00" }, { name: "Late", start: "18:00" }];
+    expect(["08:59", "09:00", "17:59", "18:00", "23:59", "00:00"].map((t) => shiftOf(t, s).name)).toEqual(["Late", "Day", "Day", "Late", "Late", "Late"]);
+  });
+  it("shifts: only managers set them, for their own company", async () => {
+    const shifts = [{ name: "Late", start: "18:00" }, { name: "Day", start: "09:00" }];
+    expect((await viewer.put(`${H}/shifts`, { shifts })).statusCode).toBe(403);
+    for (const bad of [[], [{ name: "A", start: "9:00" }], [{ name: "A", start: "09:00" }, { name: "a", start: "10:00" }], [{ name: "A", start: "09:00" }, { name: "B", start: "09:00" }]]) {
+      expect((await admin.put(`${H}/shifts`, { shifts: bad })).statusCode).toBe(400);
+    }
+    const keep = (await admin.get(`${H}/setup`)).json().photoRetentionDays;
+    expect((await admin.put(`${H}/shifts`, { shifts })).json().shifts.map((x: { name: string }) => x.name)).toEqual(["Day", "Late"]);
+    expect((await admin.get(`${H}/setup`)).json().photoRetentionDays).toBe(keep);
+    expect((await admin.get(`${H}/compliance`)).json().hours).toEqual([{ name: "Day", start: "09:00", end: "18:00" }, { name: "Late", start: "18:00", end: "09:00" }]);
+    expect((await adminB.get(`${H}/compliance`)).json().shifts.map((x: { name: string }) => x.name)).toEqual(["Morning", "Evening", "Night"]);
+  });
+  it("month view covers the calendar month up to today, and exports", async () => {
+    const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10), month = today.slice(0, 7);
+    const r = (await admin.get(`${H}/compliance?month=${month}`)).json();
+    expect([r.trend[0].day, r.trend.at(-1).day, r.trend.length]).toEqual([`${month}-01`, today, Number(today.slice(8))]);
+    const feb = (await admin.get(`${H}/compliance?month=2024-02`)).json();
+    expect([feb.trend.at(-1).day, feb.period, feb.previous, feb.score]).toEqual(["2024-02-29", "February 2024", "January 2024", null]);
+    expect((await admin.get(`${H}/compliance?month=2099-01`)).statusCode).toBe(400);
+    expect((await admin.get(`${H}/compliance?month=2026-13`)).statusCode).toBe(400);
+    for (const [format, magic] of [["pdf", "%PDF"], ["xlsx", "PK"]] as const) {
+      const f = await admin.get(`${H}/compliance/report?format=${format}&days=7`);
+      expect(f.statusCode).toBe(200);
+      expect(f.rawPayload.subarray(0, magic.length).toString()).toBe(magic);
+    }
+    expect((await adminB.get(`${H}/compliance/report?branchId=${A.branchId}`)).statusCode).toBe(404);
+  });
+  it("every template can be applied, and is remembered on the location", async () => {
+    for (const [id, tpl] of Object.entries(TEMPLATES)) {
+      const r = await admin.post(`${H}/starter`, { branchId: branch2, replace: true, template: id });
+      expect(r.statusCode, r.body).toBe(201);
+      expect(r.json()).toEqual({ items: tpl.items.length, points: tpl.points.length });
+      expect(new Set([...tpl.items.map((i) => i.title), ...tpl.points.map((p) => p.name)]).size).toBe(tpl.items.length + tpl.points.length);
+      expect((await admin.get(`${H}/setup`)).json().branches.find((b: { id: string }) => b.id === branch2).industry).toBe(id);
+    }
+    expect((await admin.post(`${H}/starter`, { branchId: branch2, replace: true, template: "bar" })).statusCode).toBe(400);
+    expect((await viewer.post(`${H}/starter`, { branchId: branch2, replace: true, template: "cafe" })).statusCode).toBe(403);
   });
   it("stays inside the company", async () => {
     const r = await admin.get(`${H}/compliance?days=7`);

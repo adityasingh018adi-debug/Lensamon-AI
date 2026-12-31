@@ -94,31 +94,47 @@ const tally = (): Tally => ({ passed: 0, failed: 0 });
 /** Share of passed checks, or null when there was nothing to check: never a made-up 100%. */
 export const score = (t: Tally): number | null => (t.passed + t.failed ? Math.round((1000 * t.passed) / (t.passed + t.failed)) / 10 : null);
 
+/** A shift runs from its start until the next shift starts; the last one runs past midnight until the first. */
+export type Shift = { name: string; start: string };
+export const DEFAULT_SHIFTS: Shift[] = [{ name: "Morning", start: "06:00" }, { name: "Evening", start: "14:00" }, { name: "Night", start: "22:00" }];
+/** time is "HH:MM" in India time; shifts are sorted by start. */
+export const shiftOf = (time: string, shifts: Shift[]): Shift => shifts.findLast((s) => s.start <= time) ?? shifts.at(-1)!;
+export const loadShifts = async (c: pg.PoolClient, tenantId: string): Promise<Shift[]> =>
+  (await c.query("SELECT shifts FROM hygiene_settings WHERE tenant_id = $1", [tenantId])).rows[0]?.shifts ?? DEFAULT_SHIFTS;
+/** "06:00 to 14:00" for each shift. */
+export const shiftHours = (shifts: Shift[]) => shifts.map((s, i) => ({ ...s, end: shifts[(i + 1) % shifts.length]!.start }));
+
 /**
  * Compliance score. Only recorded or missed checks count, each with the same weight:
  *   passed: task done (also when late), temperature inside its limit, photo reviewed as OK
  *   failed: task marked as a problem or missed, temperature outside its limit or missed, photo reviewed as a problem
  * Not counted: checks not due yet, photos nobody has reviewed or that could not be taken, and AI alerts.
+ * A check belongs to the shift of its planned time (extra temperature readings: the time they were taken).
  */
-export function complianceOf(days: { day: string; data: Pick<HygieneDay, "photos" | "checklist" | "temperatures"> }[]) {
+export function complianceOf(days: { day: string; data: Pick<HygieneDay, "photos" | "checklist" | "temperatures"> }[], shifts: Shift[] = DEFAULT_SHIFTS) {
+  const perShift = () => new Map(shifts.map((s) => [s.name, tally()]));
+  const byShift = perShift(), branchShift = new Map<string, Map<string, Tally>>();
+  const shiftRows = (m: Map<string, Tally>) => shifts.map((s) => ({ name: s.name, ...m.get(s.name)!, score: score(m.get(s.name)!) }));
   const total = tally(), kinds = { checklist: tally(), temperatures: tally(), photos: tally() };
   const branches = new Map<string, Tally>(), failures = new Map<string, number>();
   const trend = days.map(({ day, data }) => {
     const t = tally();
-    const add = (kind: keyof typeof kinds, branch: string, ok: boolean, what: string) => {
-      if (!branches.has(branch)) branches.set(branch, tally());
-      for (const x of [t, total, kinds[kind], branches.get(branch)!]) ok ? x.passed++ : x.failed++;
+    const add = (kind: keyof typeof kinds, branch: string, time: string, ok: boolean, what: string) => {
+      if (!branches.has(branch)) { branches.set(branch, tally()); branchShift.set(branch, perShift()); }
+      const shift = shiftOf(time, shifts).name;
+      for (const x of [t, total, kinds[kind], branches.get(branch)!, byShift.get(shift)!, branchShift.get(branch)!.get(shift)!]) ok ? x.passed++ : x.failed++;
       if (!ok) failures.set(what, (failures.get(what) ?? 0) + 1);
     };
-    for (const x of data.checklist) if (x.status !== "pending") add("checklist", x.branch, x.status === "done", x.title);
-    for (const x of data.temperatures) if (x.status !== "pending") add("temperatures", x.branch, x.status === "ok", `${x.name} temperature`);
-    for (const x of data.photos) if (x.review) add("photos", x.branch, x.review === "ok", `${x.camera} photo`);
+    for (const x of data.checklist) if (x.status !== "pending") add("checklist", x.branch, x.due, x.status === "done", x.title);
+    for (const x of data.temperatures) if (x.status !== "pending") add("temperatures", x.branch, x.slot ?? istTime(x.recorded_at), x.status === "ok", `${x.name} temperature`);
+    for (const x of data.photos) if (x.review) add("photos", x.branch, istTime(x.due_at), x.review === "ok", `${x.camera} photo`);
     return { day, score: score(t), ...t };
   });
   return {
     ...total, score: score(total), trend,
     kinds: Object.entries(kinds).map(([kind, t]) => ({ kind, ...t, score: score(t) })),
-    branches: [...branches].map(([name, t]) => ({ name, ...t, score: score(t) })).sort((x, y) => (x.score ?? 0) - (y.score ?? 0)),
+    shifts: shiftRows(byShift),
+    branches: [...branches].map(([name, t]) => ({ name, ...t, score: score(t), shifts: shiftRows(branchShift.get(name)!) })).sort((x, y) => (x.score ?? 0) - (y.score ?? 0)),
     topFailures: [...failures].map(([name, count]) => ({ name, count })).sort((x, y) => y.count - x.count).slice(0, 8),
   };
 }
@@ -185,6 +201,30 @@ export function hygieneDoc(tenant: string, d: HygieneDay, dayLabel: string, scop
         note: "Results are marked by a person looking at each photo. They are not made by AI. Long notes are cut in the PDF; the Excel file has them in full. Photos are included only while they are stored." },
     ],
     images,
+  };
+}
+
+const pct = (s: number | null) => (s === null ? "No checks" : `${s}%`);
+/** One period (a week or a month) as a printable report. */
+export function complianceDoc(tenant: string, r: ReturnType<typeof complianceOf>, o: { period: string; scope: string; previous: string; previousScore: number | null; shifts: Shift[]; now: Date }): ReportDoc {
+  const cols = (label: string, width = 34) => [{ key: "name", label, width }, { key: "passed", label: "Passed", kind: "int" as const, width: 12 }, { key: "failed", label: "Failed or missed", kind: "int" as const, width: 16 }, { key: "result", label: "Score", width: 14 }];
+  const rows = <T extends { score: number | null }>(l: T[]) => l.map((x) => ({ ...x, result: pct(x.score) }));
+  const kind = { checklist: "Checklist tasks", temperatures: "Temperatures", photos: "Reviewed photos" };
+  return {
+    title: "Hygiene compliance report", subtitle: `${tenant} · ${o.period}`,
+    meta: [["Scope", o.scope], ["Score", `${pct(r.score)}${r.score === null ? "" : ` (${r.passed} of ${r.passed + r.failed} checks passed)`}`], [`Before (${o.previous})`, pct(o.previousScore)],
+      ["How it is calculated", "Passed checks divided by passed plus failed or missed checks. Each check counts the same."],
+      ["Please note", "An internal score from your own records. It is not an official food-safety certificate."],
+      ["Generated", `${new Date(o.now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10)} ${istTime(o.now)} (India time)`]],
+    sections: [
+      { title: "By location and shift", columns: [{ key: "name", label: "Location", width: 28 }, ...o.shifts.map((s, i) => ({ key: `s${i}`, label: s.name, width: 14 })), { key: "result", label: "All shifts", width: 14 }],
+        rows: rows(r.branches).map((b) => ({ ...b, ...Object.fromEntries(b.shifts.map((s, i) => [`s${i}`, pct(s.score)])) })),
+        note: `Shifts: ${shiftHours(o.shifts).map((s) => `${s.name} ${s.start} to ${s.end}`).join(", ")}. A check belongs to the shift of its planned time.` },
+      { title: "By shift", columns: cols("Shift"), rows: rows(r.shifts) },
+      { title: "By type of check", columns: cols("Type"), rows: rows(r.kinds).map((x) => ({ ...x, name: kind[x.kind as keyof typeof kind] })) },
+      { title: "Failed most often", columns: [{ key: "name", label: "Check", width: 60 }, { key: "count", label: "Times", kind: "int", width: 12 }], rows: r.topFailures },
+      { title: "By day", columns: cols("Day"), rows: rows(r.trend).map((x) => ({ ...x, name: x.day })) },
+    ],
   };
 }
 
@@ -271,6 +311,73 @@ export const PACKS: Record<"kitchen_more" | "hotel", Pack> = {
       { name: "Breakfast buffet: hot food", kind: "hot_holding", min: 65, times: ["07:30", "09:30"] },
       { name: "Breakfast buffet: cold food", kind: "other", max: 5, times: ["07:30", "09:30"] },
     ] },
+};
+
+const EVERY_DAY_CHECKS = ["Person in a danger zone", "Dirty area or items left in the wrong place, compared with a clean photo", "Camera covered or moved"];
+type Template = Pack & { /** Camera checks that exist today and suit this business; the owner sets them up per camera. */ cameraChecks: string[] };
+/** One per type of business. A location starts from a template and the owner changes anything afterwards. Not a legal checklist. */
+export const TEMPLATES: Record<"cafe" | "restaurant" | "hotel" | "central_kitchen", Template> = {
+  cafe: { label: "Café", description: "Counter, coffee machine, display fridge and seating. Open 7 am to 10 pm.",
+    items: [
+      { category: "opening", title: "Staff in clean uniform, hair covered, hands washed", due: "07:00" },
+      { category: "opening", title: "Handwash sink has soap, water and paper towels", due: "07:00" },
+      { category: "opening", title: "Counter, tables and coffee machine clean before opening", due: "07:15" },
+      { category: "food_safety", title: "Milk and cream in date and kept cold", due: "07:30" },
+      { category: "food_safety", title: "Display food covered, labelled with date and time", due: "08:00" },
+      { category: "food_safety", title: "Allergen list up to date for today's menu", due: "08:00" },
+      { category: "receiving", title: "Deliveries checked: temperature, expiry dates and packaging", due: "10:00" },
+      { category: "cleaning", title: "Steam wand, grinder and blender cleaned: midday", due: "13:00" },
+      { category: "guest_areas", title: "Seating area and restroom clean: morning round", due: "11:00" },
+      { category: "guest_areas", title: "Seating area and restroom clean: evening round", due: "18:00" },
+      { category: "waste", title: "Waste bins emptied and covered", due: "16:00" },
+      { category: "closing", title: "Coffee machine cleaned and flushed", due: "21:45" },
+      { category: "closing", title: "Leftover food thrown away or labelled and stored", due: "22:00" },
+      { category: "closing", title: "Equipment off, floor cleaned, doors locked", due: "22:15" },
+      { category: "pest_control", title: "Checked for signs of pests; traps in place", due: "09:00", days: [1] },
+      { category: "safety", title: "Fire extinguisher in place, exit clear", due: "09:00", days: [1] },
+    ],
+    points: [
+      { name: "Milk fridge", kind: "fridge", max: 5, times: ["07:15", "13:00", "19:00"] },
+      { name: "Display fridge", kind: "fridge", max: 5, times: ["07:15", "13:00", "19:00"] },
+      { name: "Freezer", kind: "freezer", max: -18, times: ["07:15", "19:00"] },
+      { name: "Reheated food (centre)", kind: "cooking", min: 75, times: [] },
+    ], cameraChecks: ["Counter left without staff", "Long queue at the counter", ...EVERY_DAY_CHECKS.slice(1)] },
+  restaurant: { label: "Restaurant", description: "Kitchen working 9 am to 11 pm, serving from 1 pm.", items: STARTER_ITEMS, points: STARTER_POINTS, cameraChecks: EVERY_DAY_CHECKS },
+  hotel: { label: "Hotel", description: "The restaurant kitchen list, plus lobby, rooms, breakfast buffet, pool and safety rounds.",
+    items: [...STARTER_ITEMS, ...PACKS.hotel.items], points: [...STARTER_POINTS, ...PACKS.hotel.points], cameraChecks: ["Reception left without staff", "Long queue at reception", ...EVERY_DAY_CHECKS] },
+  central_kitchen: { label: "Central kitchen", description: "Receiving, batch cooking, cooling, packing and dispatch to outlets. Works 5 am to 9 pm.",
+    items: [
+      { category: "opening", title: "Staff in clean uniform, hairnet, mask and gloves before entering", due: "05:00" },
+      { category: "opening", title: "Staff fit for work: no fever, vomiting or open cuts", due: "05:00" },
+      { category: "opening", title: "Production lines and equipment clean before use", due: "05:15" },
+      { category: "receiving", title: "Raw material checked: temperature, expiry dates and supplier batch", due: "06:30" },
+      { category: "receiving", title: "Raw material labelled and stored, older stock first", due: "07:00" },
+      { category: "food_safety", title: "Raw and cooked areas and tools kept apart", due: "06:00" },
+      { category: "food_safety", title: "Batch sheet filled in: product, batch number, cooking time", due: "10:00" },
+      { category: "food_safety", title: "Cooked food cooled quickly, start and end time written in the note", due: "11:00" },
+      { category: "food_safety", title: "Packs labelled with product, batch, date and allergens", due: "12:00" },
+      { category: "food_safety", title: "Retained food sample kept for each batch", due: "12:30" },
+      { category: "food_safety", title: "Dispatch: vehicle clean, boxes closed, order checked: first run", due: "13:00" },
+      { category: "food_safety", title: "Dispatch: vehicle clean, boxes closed, order checked: second run", due: "17:00" },
+      { category: "cleaning", title: "Lines cleaned and sanitised between products", due: "14:00" },
+      { category: "cleaning", title: "Floors and drains cleaned", due: "20:00" },
+      { category: "cleaning", title: "Exhaust hood and filters cleaned", due: "19:00", days: [1] },
+      { category: "waste", title: "Food waste removed from production area: midday", due: "13:30" },
+      { category: "waste", title: "Food waste removed from production area: night", due: "20:30" },
+      { category: "pest_control", title: "Checked for signs of pests; traps and door seals in place", due: "08:00", days: [1] },
+      { category: "safety", title: "Fire extinguishers in place, exits clear", due: "05:30" },
+      { category: "safety", title: "Machine guards in place", due: "05:30" },
+      { category: "closing", title: "Gas and equipment off, cold rooms closed, doors locked", due: "21:00" },
+    ],
+    points: [
+      { name: "Raw cold room", kind: "cold_room", max: 5, times: ["05:15", "11:00", "17:00", "21:00"] },
+      { name: "Cooked food cold room", kind: "cold_room", max: 5, times: ["05:15", "11:00", "17:00", "21:00"] },
+      { name: "Frozen store", kind: "freezer", max: -18, times: ["05:15", "11:00", "17:00", "21:00"] },
+      { name: "Batch cooking (centre)", kind: "cooking", min: 75, times: [] },
+      { name: "Chilled dispatch", kind: "other", max: 5, times: ["13:00", "17:00"] },
+      { name: "Hot dispatch", kind: "hot_holding", min: 65, times: [] },
+      { name: "Chilled goods on delivery", kind: "other", max: 5, times: [] },
+    ], cameraChecks: ["Packing or dispatch desk left without staff", "Person too long in the cold room", ...EVERY_DAY_CHECKS] },
 };
 
 /** Suggested photo times: staff arrive at 9 am, the kitchen closes between 10 and 11 pm. */
