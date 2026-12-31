@@ -64,6 +64,8 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
       <div className="mb-4 space-y-3">
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         {!s.aiAvailable && <Alert tone="warning">AI analysis is not set up on this installation yet, so it cannot be turned on. You can still draw zones and prepare rules.</Alert>}
+        {!c.ai_enabled && s.aiAvailable && s.plan.active && s.plan.types.length > 0 && s.rules.some((r) => r.is_enabled) &&
+          <Alert tone="warning"><strong>Your rules are not working yet.</strong> AI analysis is off for this camera, so no alerts will come. Press &ldquo;Turn on AI analysis&rdquo; below.</Alert>}
         {!s.plan.active && <Alert tone="warning">Your subscription is {s.plan.status ?? "missing"}. AI analysis needs an active subscription.</Alert>}
         {s.plan.active && !s.plan.types.length && <Alert tone="warning">Your plan does not include AI analysis. <Link href="/app/subscription" className="underline">See plans</Link>.</Alert>}
       </div>

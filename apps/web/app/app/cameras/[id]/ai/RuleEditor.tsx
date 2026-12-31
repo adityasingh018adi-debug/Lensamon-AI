@@ -75,7 +75,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
     try {
       if (rule) await api(`/tenant/rules/${rule.id}`, { method: "PATCH", body });
       else await api(`/tenant/cameras/${cameraId}/rules`, { method: "POST", body });
-      onSaved(rule ? "Rule updated." : "Rule added. The AI service picks it up within a minute.");
+      onSaved(rule ? "Rule updated." : setup.camera.ai_enabled ? "Rule added. The AI service picks it up within a minute." : "Rule added. It starts working when you turn on AI analysis for this camera.");
     } catch (x) { setErr(errorMessage(x)); } finally { setBusy(false); }
   };
 
