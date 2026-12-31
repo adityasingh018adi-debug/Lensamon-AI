@@ -4,8 +4,8 @@ import type { Detection } from "../ai/check.js";
 
 export const LABELS = ["yes", "no", "not_visible"] as const;
 export const ITEMS = ["cap", "hairnet", "mask", "gloves", "uniform", "shoes"] as const;
-/** Photos with and without each item needed before a first test model is worth training. */
-export const FIRST_MODEL = 300;
+/** Photos with and without each item needed before a first test model is worth training (measured: docs/05-ppe-and-hygiene-plan.md). */
+export const FIRST_MODEL = 100;
 /** Collecting stops here; more photos of the same kitchen add little. */
 export const MAX_SAMPLES = 3000;
 export const MAX_UNLABELLED = 600;

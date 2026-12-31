@@ -92,7 +92,7 @@ function WhatWorks({ d }: { d: Overview }) {
     { name: "People and restricted areas", text: "A box is drawn around each person.", state: on(people), link: null },
     { name: "Cleaning: dirty, cluttered or blocked area", text: "Needs two steps on each camera: draw the area, then approve a photo of it when it is clean. The area turns red when it looks different.", state: on(clean),
       link: next ? { href: `/app/cameras/${next.id}/ai`, text: `Set up ${next.name}` } : null },
-    { name: "Cap, hairnet, uniform, shoes, mask, gloves", text: `AI has to learn these from photos of your kitchen first. ${d.clothingPhotos} photos marked so far; a first test needs about 600.`, state: <Badge tone="neutral" dot>Not working yet</Badge>, link: { href: "/app/hygiene/teach", text: "Teach AI" } },
+    { name: "Cap, hairnet, uniform, shoes, mask, gloves", text: `AI has to learn these from photos of your kitchen first. ${d.clothingPhotos} photos marked so far; a first test needs about 200, half of them without the item.`, state: <Badge tone="neutral" dot>Not working yet</Badge>, link: { href: "/app/hygiene/teach", text: "Teach AI" } },
   ];
   return (
     <Card className="mb-4">

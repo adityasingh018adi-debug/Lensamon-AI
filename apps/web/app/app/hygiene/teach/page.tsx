@@ -205,7 +205,7 @@ function Progress({ d }: { d: Data }) {
             })}
           </div>
         ))}
-        <p className="text-xs text-ink-400 md:col-span-3">After that we train and test a first model. Alerts are switched on only if the test shows it is accurate enough. That usually needs more photos, from more than one kitchen.</p>
+        <p className="text-xs text-ink-400 md:col-span-3">After that we train and test a first model. Alerts are switched on only if the test shows it is accurate enough. More photos make it better. If your staff always wear an item, there are no photos without it to learn from: ask someone who agrees to stand in front of the camera without it for a short time, when no food is being made.</p>
       </div>
     </Card>
   );

@@ -165,3 +165,20 @@ P3 and P4 can run in parallel once data exists. Work that does not need footage 
 * the setup screens;
 * the labelling guide;
 * the camera-placement check.
+
+## Feasibility measurement (31 December 2026)
+
+How many marked photos does a first model need? Measured on a stand-in task, because no openly licensed hairnet or cap photos were found:
+heads with and without a safety helmet (`Voxel51/hard-hat-detection`, CC0). Features from SigLIP 2 base (`google/siglip2-base-patch16-224`,
+Apache-2.0, int8 ONNX) and a logistic classifier; 1,474 heads of at least 26 px, median 49 px, from 800 pictures. Average of 12 runs, tested on 200 pictures not used for training.
+
+| Marked photos (half without) | Missing item caught | False alarms | Caught / false alarms when it speaks only if very sure |
+|---|---|---|---|
+| 50 | 87% | 16% | 75% / 9% |
+| 100 | 89% | 13% | 77% / 6% |
+| 200 | 91% | 10% | 79% / 4% |
+| 400 | 92% | 8% | 82% / 3% |
+
+About 28 ms per head on 4 CPU cores. **This is not the accuracy of the cap, uniform or shoes check**: a helmet is easier to see than a hairnet, and
+the heads were given, not detected. It only shows that about 100 photos with and 100 without an item are enough for a first test. The check is
+switched on for customers only after it is measured on their own marked photos.
