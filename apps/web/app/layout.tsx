@@ -8,7 +8,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Lensmon AI — See. Detect. Protect.", template: "%s · Lensmon AI" },
   description: "AI camera monitoring for businesses: connect your CCTV, get intelligent alerts, and manage every site from one secure dashboard.",
-  icons: { icon: "/favicon.svg" },
+  icons: { icon: "/favicon.svg", apple: "/icons/apple-180.png" },
+  appleWebApp: { capable: true, title: "Lensmon", statusBarStyle: "black" },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

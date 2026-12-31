@@ -56,7 +56,8 @@ Every staff action on a customer account is recorded in the audit log.
 The Customer authorises the following sub-processors:
 - `[[cloud hosting provider and region]]`;
 - `[[email provider]]`;
-- Razorpay (payments, billing data only).
+- Razorpay (payments, billing data only);
+- browser push services (Google, Apple, Mozilla, Microsoft), only for users who turn on phone alerts; message content is end-to-end encrypted.
 
 Lensmon AI gives `[[30]]` days' notice of new sub-processors, and the Customer may object. Each sub-processor is bound by obligations no weaker than this agreement.
 

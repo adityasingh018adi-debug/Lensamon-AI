@@ -16,6 +16,8 @@ import { checkCameraEndpoint } from "./security/ssrf.js";
 import { createMailer } from "./lib/mailer.js";
 import { SettingsStore } from "./lib/settings.js";
 import { escalateDue, pruneAiData, sendDueEmails } from "./workers/notifications.js";
+import { remindOverdueTasks } from "./workers/tasks.js";
+import { deliverPushes } from "./push/service.js";
 import { backfillDays, backfillMissing, runRollup } from "./workers/rollup.js";
 import { captureDue, planPhotos, remindMissedTemperatures, sendDailySummaries } from "./workers/hygiene.js";
 import { createDetect } from "./ai/check.js";
@@ -92,6 +94,8 @@ const nworker = new Worker(NQUEUE, async (job) => {
   if (job.name !== "deliver") return;
   const escalated = await escalateDue(deps.db, config.APP_ORIGIN, log);
   if (escalated) log.info({ escalated }, "alerts escalated");
+  const late = await remindOverdueTasks(deps.db, config.APP_ORIGIN, log);
+  if (late) log.info({ late }, "late tasks reminded");
   const r = await sendDueEmails(deps.db, mailer, log);
   if (r.sent || r.failed) log.info(r, "alert emails");
   const n = nCount++;
@@ -106,6 +110,16 @@ const nworker = new Worker(NQUEUE, async (job) => {
   }
 }, { connection, concurrency: 1 });
 nworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "notification job failed"));
+
+// Phone alerts (every 5 s). Their own queue: a slow push service never delays emails or escalations.
+const UQUEUE = "push";
+const uqueue = new Queue(UQUEUE, { connection });
+const uworker = new Worker(UQUEUE, async (job) => {
+  if (job.name !== "deliver") return;
+  const r = await deliverPushes(deps.db, deps.vault, config.APP_ORIGIN, log);
+  if (r.sent || r.failed) log.info(r, "phone alerts");
+}, { connection, concurrency: 1 });
+uworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "phone alert job failed"));
 
 worker.on("failed", (job, err) => log.warn({ job: job?.name, id: job?.id, err: err.message }, "job failed"));
 
@@ -191,7 +205,7 @@ instrumentPlatform(registry, deps.db);
 const jobMetrics = instrumentJobs(registry);
 const heartbeat = new Redis(config.REDIS_URL, { maxRetriesPerRequest: 2 });
 for (const [name, q, w] of [["camera-health", queue, worker], [NQUEUE, nqueue, nworker], [BQUEUE, bqueue, bworker],
-  [RQUEUE, rqueue, rworker], [PQUEUE, pqueue, pworker], [HQUEUE, hqueue, hworker], [TQUEUE, tqueue, tworker]] as const) {
+  [RQUEUE, rqueue, rworker], [PQUEUE, pqueue, pworker], [HQUEUE, hqueue, hworker], [TQUEUE, tqueue, tworker], [UQUEUE, uqueue, uworker]] as const) {
   jobMetrics.watchQueue(name, () => q.getJobCounts("waiting", "active", "delayed", "failed"));
   w.on("completed", (job) => {
     jobMetrics.completed(name, job.finishedOn && job.processedOn ? (job.finishedOn - job.processedOn) / 1000 : null);
@@ -207,6 +221,7 @@ await rqueue.upsertJobScheduler("rollup", { every: 600_000 }, { name: "rollup", 
 await nqueue.upsertJobScheduler("deliver-notifications", { every: 15_000 }, { name: "deliver", opts: { removeOnComplete: 50, removeOnFail: 50 } });
 await bqueue.upsertJobScheduler("billing", { every: 60_000 }, { name: "billing", opts: { removeOnComplete: 50, removeOnFail: 50 } });
 await hqueue.upsertJobScheduler("hygiene", { every: 15_000 }, { name: "hygiene", opts: { removeOnComplete: 20, removeOnFail: 20 } });
+await uqueue.upsertJobScheduler("push", { every: 5_000 }, { name: "deliver", opts: { removeOnComplete: 20, removeOnFail: 20 } });
 await tqueue.upsertJobScheduler("training", { every: 60_000 }, { name: "collect", opts: { removeOnComplete: 20, removeOnFail: 20 } });
 await queue.upsertJobScheduler("health-sweep", { every: 60_000 }, { name: "sweep", opts: { removeOnComplete: 100, removeOnFail: 100 } });
 log.info({ gateway: deps.gateway.enabled }, "worker started");
@@ -223,6 +238,8 @@ const shutdown = async () => {
   await hqueue.close();
   await tworker.close();
   await tqueue.close();
+  await uworker.close();
+  await uqueue.close();
   await pworker.close();
   await pqueue.close();
   await queue.close();

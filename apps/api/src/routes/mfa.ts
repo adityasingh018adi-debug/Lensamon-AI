@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
 import { dbContext, requireAuth, type Auth } from "../auth/context.js";
+import { forgetDevices } from "../push/service.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, forbidden } from "../lib/errors.js";
 import { sendSecurityEmail } from "../lib/security-email.js";
@@ -98,6 +99,7 @@ export default async function mfaRoutes(app: FastifyInstance) {
       const codes = await storeRecoveryCodes(c, a);
       // Other sessions were signed in with the password alone: end them.
       await c.query("UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL", [a.userId, a.sessionId]);
+      await forgetDevices(c, a.userId, a.sessionId);
       await audit(c, { ...meta(req, a), action: "auth.2fa_enabled", targetType: "user", targetId: a.userId });
       return { codes, name: u.full_name };
     });
@@ -151,5 +153,6 @@ export async function resetUserMfa(c: pg.PoolClient, userId: string) {
   if (!r.rowCount) return null;
   await c.query("DELETE FROM mfa_recovery_codes WHERE user_id = $1", [userId]);
   await c.query("UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [userId]);
+  await forgetDevices(c, userId);
   return r.rows[0] as { id: string; email: string; full_name: string; tenant_id: string | null; role: string };
 }

@@ -24,6 +24,8 @@ import aiInternalRoutes from "./routes/ai-internal.js";
 import { billingTenantRoutes, billingPlatformRoutes, razorpayWebhookRoutes } from "./routes/billing.js";
 import { tenantReportRoutes, platformReportRoutes } from "./routes/reports.js";
 import hygieneRoutes from "./routes/hygiene.js";
+import pushRoutes from "./routes/push.js";
+import taskRoutes from "./routes/tasks.js";
 import { supportTenantRoutes, supportPlatformRoutes } from "./routes/support.js";
 import { privacyAuthRoutes, privacyPlatformRoutes, privacyTenantRoutes } from "./routes/privacy.js";
 import { HttpRazorpay, type RazorpayClient } from "./billing/razorpay.js";
@@ -188,6 +190,8 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(tenantReportRoutes, { prefix: "/api/tenant/reports" });
   await app.register(platformReportRoutes, { prefix: "/api/platform/reports" });
   await app.register(hygieneRoutes, { prefix: "/api/tenant/hygiene" });
+  await app.register(taskRoutes, { prefix: "/api/tenant/tasks" });
+  await app.register(pushRoutes, { prefix: "/api/tenant/push" });
   await app.register(trainingRoutes, { prefix: "/api/tenant/training" });
   await app.register(supportTenantRoutes, { prefix: "/api/tenant/support" });
   await app.register(supportPlatformRoutes, { prefix: "/api/platform/support" });

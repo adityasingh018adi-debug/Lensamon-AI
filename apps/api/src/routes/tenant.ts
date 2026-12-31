@@ -7,6 +7,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
 import { dbContext, requireAuth, requireTenantPermission, POSITIONS, VIEWER_GRANTABLE, type Auth, type Position } from "../auth/context.js";
+import { forgetDevices } from "../push/service.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { inviteLink, issueUserToken } from "../lib/users.js";
@@ -363,6 +364,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
       // Permissions are read fresh on every request, so only a changed account type needs a new sign-in.
       if (body.status === "disabled" || newRole !== u.role) {
         await c.query("UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [id]);
+      await forgetDevices(c, id);
       }
       await audit(c, { ...meta(req, a), action: "tenant.user_updated", targetType: "user", targetId: id, metadata: body });
       return r.rows[0];
@@ -381,6 +383,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
       await c.query("UPDATE tenant_users SET deleted_at = now(), status = 'disabled' WHERE id = $1", [id]);
       await c.query("UPDATE alerts SET assigned_to = NULL, assigned_at = NULL WHERE assigned_to = $1 AND status NOT IN ('resolved', 'dismissed')", [id]);
       await c.query("UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [id]);
+      await forgetDevices(c, id);
       await audit(c, { ...meta(req, a), action: "tenant.user_removed", targetType: "user", targetId: id });
       return { ok: true };
     });

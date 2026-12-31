@@ -10,11 +10,12 @@ import { runHealthChecks } from "../observability/health.js";
 export const WORKER_HEARTBEAT_KEY = "lensmon:worker:last-success";
 export const QUEUES = [
   { name: "camera-health", label: "Camera health checks", everySec: 60 },
-  { name: "notifications", label: "Alert emails and AI retention", everySec: 15 },
+  { name: "notifications", label: "Alert emails, late tasks and AI retention", everySec: 15 },
   { name: "billing", label: "Billing (renewals, reminders, reconciliation)", everySec: 60 },
   { name: "reports", label: "Report rollups", everySec: 600 },
   { name: "privacy", label: "Privacy retention", everySec: 3600 },
   { name: "hygiene", label: "Kitchen hygiene photos and reminders", everySec: 15 },
+  { name: "push", label: "Phone alerts", everySec: 5 },
   { name: "training", label: "Training photos (hairnet AI)", everySec: 60 },
 ] as const;
 const startedAt = new Date();

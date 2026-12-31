@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
 import { dateTime, humanize } from "@/lib/format";
 import { Alert, Badge, Button, ButtonLink, Card, CardHeader, PageHeader, Select, Spinner, Table, Td, Textarea, Th } from "@/components/ui";
+import { TaskForm, TaskStatus, type Task } from "@/components/tasks";
 import { AlertStatusBadge, PriorityBadge, TYPE_LABEL, VerificationBadge, alertRef } from "@/components/ai";
 
 type Detail = {
@@ -32,6 +33,8 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
   const { id } = use(params);
   const { me } = useSession();
   const { data, error, reload } = useApi<Detail>(`/tenant/alerts/${id}`);
+  const tasks = useApi<{ tasks: Task[] }>(`/tenant/tasks?show=all&alertId=${id}`);
+  const [adding, setAdding] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "good" | "critical"; text: string } | null>(null);
@@ -89,6 +92,17 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
               {a.resolution_note && <><dt className="text-ink-400">Note</dt><dd className="text-ink-100">{a.resolution_note}</dd></>}
             </dl>
           </Card>
+
+          {(canManage || !!tasks.data?.tasks.length) && (
+            <Card>
+              <CardHeader title="Fix-it task" description="Give the repair to someone, with a time and a photo." />
+              <div className="space-y-3 p-5">
+                {tasks.data?.tasks.map((t) => <Link key={t.id} href={`/app/tasks/${t.id}`} className="flex items-center justify-between gap-3 text-sm text-ink-100 hover:text-white"><span className="min-w-0"><span className="block truncate">{t.title}</span><span className="text-xs text-ink-400">{t.assigned_name ?? "Nobody has it yet"}</span></span><TaskStatus task={t} /></Link>)}
+                {canManage && tasks.data && !tasks.data.tasks.some((t) => t.status === "open" || t.status === "done") && <Button variant="secondary" onClick={() => setAdding(true)}>Create task</Button>}
+              </div>
+            </Card>
+          )}
+          {adding && <TaskForm draft={{ source: "alert", sourceId: id, title: a.title, details: a.description ?? "", priority: a.priority }} onClose={() => setAdding(false)} onSaved={tasks.reload} />}
 
           {canManage && (
             <Card>

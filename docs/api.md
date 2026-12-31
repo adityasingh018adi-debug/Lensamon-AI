@@ -243,6 +243,24 @@ Rules for these fields:
 | POST | `/notifications/read` | `{ids?}`: marks those, or all, as read |
 | GET / PUT | `/notification-preferences` | `{alertEmailMinPriority: critical\|high\|medium\|low\|none}` (the user's own) |
 
+### Fix-it tasks (`/tenant/tasks`)
+Everyone sees tasks of the cameras and locations they may see. `alerts.manage` or `hygiene.record` is needed to give, take, comment on and finish tasks; `hygiene.manage`, or having given the task, to change, check and cancel. Nobody without `hygiene.manage` can approve their own work.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/` | `show` (open\|overdue\|done\|closed\|all), `mine`, `branchId`, `alertId`; up to 200, with counts |
+| GET | `/people` | Who may do a task at a place: `branchId`, or `source` and `sourceId` |
+| POST | `/` | `{source, sourceId?, branchId?, title, details?, priority, assigneeId?, dueAt?, photoRequired}`. One running task per problem (409 `task_exists`) |
+| GET / PATCH | `/:id` | Detail with history; changing needs an open task |
+| POST | `/:id/done` | `{note?, photoJpeg?}` (base64, 1.5 MB) |
+| POST | `/:id/review` | `{result: approve\|send_back, note?, dueAt?}`; sending back needs a note |
+| POST | `/:id/cancel`, `/:id/comments` | |
+| GET | `/:id/photo/before`, `/:id/photo/after` | Kept as long as hygiene photos |
+
+### Phone alerts (`/tenant/push`, the signed-in person's own)
+`GET /` (server key, devices, lowest priority), `POST /devices`, `DELETE /devices/:id`, `PUT /preferences`, `POST /test`.
+Every in-app notification is also sent to the person's devices within about 5 seconds (worker queue `push`). The server key is made on first use and stored encrypted; the worker needs outbound HTTPS to the browser makers' push services.
+
 ## Edge agent (`/edge/v1`, `Authorization: Bearer lmedge_…`)
 | Method | Path | Notes |
 |---|---|---|

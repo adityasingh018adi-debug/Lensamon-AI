@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { ANON_CONTEXT, SYSTEM_CONTEXT, type DbContext } from "../db.js";
+import { forgetDevices } from "../push/service.js";
 import { audit } from "../lib/audit.js";
 import { HttpError, badRequest, unauthorized } from "../lib/errors.js";
 import { issueUserToken, resetLink } from "../lib/users.js";
@@ -183,6 +184,7 @@ export default async function authRoutes(app: FastifyInstance) {
       const a = req.auth;
       await db.tx(dbContext(a), async (c) => {
         await c.query("UPDATE user_sessions SET revoked_at = now() WHERE id = $1", [a.sessionId]);
+        await c.query("DELETE FROM push_subscriptions WHERE session_id = $1", [a.sessionId]);
         await audit(c, { tenantId: a.tenantId, actorUserId: a.userId, actorRole: a.role, action: "auth.logout", ...reqMeta(req) });
       });
     }
@@ -258,6 +260,7 @@ export default async function authRoutes(app: FastifyInstance) {
            status = CASE WHEN status = 'invited' THEN 'active' ELSE status END
          WHERE id = $1`, [t.user_id, hashed]);
       await c.query("UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [t.user_id]);
+      await forgetDevices(c, t.user_id);
       await audit(c, { tenantId: t.tenant_id, actorUserId: t.user_id, actorRole: user.role,
         action: expected === "invite" ? "auth.invite_accepted" : "auth.password_reset", ...reqMeta(req) });
     });
@@ -283,6 +286,7 @@ export default async function authRoutes(app: FastifyInstance) {
       await c.query("UPDATE tenant_users SET password_hash = $2, password_changed_at = now() WHERE id = $1", [a.userId, hashed]);
       // Sign out every other session.
       await c.query("UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL", [a.userId, a.sessionId]);
+      await forgetDevices(c, a.userId, a.sessionId);
       await audit(c, { tenantId: a.tenantId, actorUserId: a.userId, actorRole: a.role, action: "auth.password_changed", ...reqMeta(req) });
     });
     return { ok: true };

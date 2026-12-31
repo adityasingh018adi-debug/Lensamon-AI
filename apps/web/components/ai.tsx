@@ -116,7 +116,7 @@ export function CameraFrame({ resolution, children, className }: { resolution?: 
   return <div className={cx("relative w-full overflow-hidden bg-black", className)} style={{ aspectRatio: ratio }}>{children}</div>;
 }
 
-type Notification = { id: string; alert_id: string | null; template?: string; subject: string; body: string; created_at: string; read_at: string | null; priority: string | null; alert_status: string | null };
+type Notification = { id: string; alert_id: string | null; template?: string; subject: string; body: string; created_at: string; read_at: string | null; priority: string | null; alert_status: string | null; href: string };
 
 /** Header bell: unread in-app alert notifications for the signed-in user. Polls every 30 s while the tab is visible. */
 export function NotificationBell() {
@@ -146,7 +146,7 @@ export function NotificationBell() {
         {unread > 0 && <span className="absolute right-1 top-1 min-w-4 rounded-full bg-critical-strong px-1 text-center text-[10px] font-semibold leading-4 text-white">{unread > 99 ? "99+" : unread}</span>}
       </button>
       {open && (
-        <div className="absolute right-0 top-11 z-40 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50">
+        <div className="fixed inset-x-3 top-16 z-40 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[22rem] overflow-hidden rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50">
           <div className="flex items-center justify-between border-b border-ink-700 px-4 py-2.5">
             <span className="text-sm font-semibold text-white">Notifications</span>
             {unread > 0 && <button className="flex items-center gap-1 text-xs text-accent-300 hover:text-white"
@@ -157,7 +157,7 @@ export function NotificationBell() {
               <ul className="max-h-96 divide-y divide-ink-700/60 overflow-y-auto">
                 {data.notifications.map((n) => (
                   <li key={n.id}>
-                    <Link href={n.alert_id ? `/app/alerts/${n.alert_id}` : n.template?.startsWith("hygiene.") ? "/app/hygiene" : "/app/alerts"} onClick={() => setOpen(false)}
+                    <Link href={n.href} onClick={() => setOpen(false)}
                       className={cx("block px-4 py-2.5 hover:bg-ink-800", !n.read_at && "bg-accent-500/5")}>
                       <div className="flex items-start gap-2">
                         {!n.read_at && <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent-400" aria-label="Unread" />}
@@ -173,7 +173,8 @@ export function NotificationBell() {
                 ))}
               </ul>
             )}
-          <Link href="/app/alerts" onClick={() => setOpen(false)} className="block border-t border-ink-700 px-4 py-2.5 text-center text-xs text-accent-300 hover:text-white">Open the alerts centre</Link>
+          <div className="flex justify-between border-t border-ink-700 px-4 py-2.5 text-xs text-accent-300"><Link href="/app/alerts" onClick={() => setOpen(false)} className="hover:text-white">All alerts</Link>
+            <Link href="/app/settings#phone-alerts" onClick={() => setOpen(false)} className="hover:text-white">Get alerts on your phone</Link></div>
         </div>
       )}
     </div>

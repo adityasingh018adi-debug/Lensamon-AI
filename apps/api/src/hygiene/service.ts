@@ -52,7 +52,7 @@ export async function hygieneDay(c: pg.PoolClient, s: Scope, now = new Date()) {
     ORDER BY b.name, i.due_time, i.title`, [...p, now])).rows;
 
   const temperatures = (await c.query(`
-    SELECT t.id AS point_id, t.name, t.kind, b.name AS branch, t.branch_id, to_char(sl.slot, 'HH24:MI') AS slot,
+    SELECT t.id AS point_id, l.id AS log_id, t.name, t.kind, b.name AS branch, t.branch_id, to_char(sl.slot, 'HH24:MI') AS slot,
            coalesce(l.min_c, t.min_c) AS min_c, coalesce(l.max_c, t.max_c) AS max_c,
            l.value_c, l.is_breach, l.note, l.recorded_at, u.full_name AS recorded_by, l.recorded_at > d.due_at + ${late} AS late,
            CASE WHEN l.id IS NOT NULL THEN CASE WHEN l.is_breach THEN 'breach' ELSE 'ok' END
@@ -66,12 +66,12 @@ export async function hygieneDay(c: pg.PoolClient, s: Scope, now = new Date()) {
     WHERE (l.id IS NOT NULL OR (t.created_at <= d.due_at AND (t.deleted_at IS NULL OR t.deleted_at >= d.due_at)))
       ${branchFilter("t.branch_id")}
     UNION ALL
-    SELECT t.id, t.name, t.kind, b.name, t.branch_id, NULL, l.min_c, l.max_c, l.value_c, l.is_breach, l.note, l.recorded_at, u.full_name, false,
+    SELECT t.id, l.id, t.name, t.kind, b.name, t.branch_id, NULL, l.min_c, l.max_c, l.value_c, l.is_breach, l.note, l.recorded_at, u.full_name, false,
            CASE WHEN l.is_breach THEN 'breach' ELSE 'ok' END
     FROM hygiene_temperature_logs l JOIN hygiene_temperature_points t ON t.id = l.point_id JOIN branches b ON b.id = t.branch_id
     LEFT JOIN tenant_users u ON u.id = l.recorded_by
     WHERE l.day = $1::date AND l.slot IS NULL ${branchFilter("t.branch_id")}
-    ORDER BY 4, 2, 6 NULLS LAST, 12`, [...p, now])).rows;
+    ORDER BY 5, 3, 7 NULLS LAST, 13`, [...p, now])).rows;
 
   const n = (rows: { status: string }[], st: string) => rows.filter((r) => r.status === st).length;
   return {

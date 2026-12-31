@@ -5,13 +5,14 @@ import { Camera, Check, ClipboardCheck, FileDown, GraduationCap, ImageOff, Setti
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Alert, Badge, Button, ButtonLink, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, Stat, Table, Td, Textarea, Th, cx } from "@/components/ui";
+import { TaskForm, type TaskDraft } from "@/components/tasks";
 import { limitText, photoToJpeg } from "@/components/hygiene";
 
 type Photo = { id: string; camera: string; branch: string; source: "scheduled" | "manual"; due_at: string; status: "pending" | "captured" | "failed"; error: string | null;
   captured_at: string | null; stream: string | null; review: "ok" | "problem" | null; problems: string[]; note: string | null; reviewed_by: string | null; has_image: boolean };
 type Task = { id: string; branch: string; category: string; title: string; due: string; photo_required: boolean; entry_id: string | null; note: string | null;
   done_at: string | null; done_by: string | null; has_photo: boolean; late: boolean | null; status: "done" | "problem" | "missed" | "pending" };
-type Temp = { point_id: string; name: string; branch: string; slot: string | null; min_c: number | null; max_c: number | null; value_c: number | null; note: string | null;
+type Temp = { point_id: string; log_id: string | null; name: string; branch: string; slot: string | null; min_c: number | null; max_c: number | null; value_c: number | null; note: string | null;
   recorded_at: string | null; recorded_by: string | null; late: boolean | null; status: "ok" | "breach" | "missed" | "pending" };
 type Point = { id: string; name: string; branch_id: string; min_c: number | null; max_c: number | null };
 type Day = {
@@ -38,6 +39,7 @@ export default function HygienePage() {
   const [reading, setReading] = useState<{ pointId: string } | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [asking, setAsking] = useState(false);
+  const [fix, setFix] = useState<TaskDraft | null>(null);
   const [batch, setBatch] = useState<{ ids: string[]; error?: string; busy?: boolean } | null>(null);
   const q = new URLSearchParams({ ...(day && { day }), ...(branch && { branchId: branch }) }).toString();
   const { data: d, error, reload } = useApi<Day>(`/tenant/hygiene/day${q ? `?${q}` : ""}`);
@@ -118,6 +120,7 @@ export default function HygienePage() {
                   </div>
                   {x.has_photo && x.entry_id && <a className="text-xs text-accent-300 hover:underline" target="_blank" href={`/api/tenant/hygiene/checklist-entries/${x.entry_id}/image`}>View photo</a>}
                   <Status s={x.status} />
+                  {d.canRecord && x.status === "problem" && x.entry_id && <Button variant="secondary" onClick={() => setFix({ source: "checklist", sourceId: x.entry_id!, title: x.title, details: x.note ?? "" })}>Fix it</Button>}
                   {d.canRecord && isToday && <Button variant={x.entry_id ? "ghost" : "secondary"} onClick={() => setTask(x)}>{x.entry_id ? "Change" : "Fill in"}</Button>}
                 </li>
               ))}
@@ -142,7 +145,8 @@ export default function HygienePage() {
                     <Td className="whitespace-nowrap text-ink-300">{limitText(x.min_c, x.max_c)}</Td>
                     <Td><Status s={x.status} /></Td>
                     <Td className="text-xs text-ink-300">{x.recorded_at && <>{clock(x.recorded_at)}{x.late ? " (late)" : ""} · {x.recorded_by ?? "Former user"}</>}{x.note && <div className="text-ink-200">{x.note}</div>}</Td>
-                    <Td>{d.canRecord && isToday && x.status !== "ok" && x.status !== "breach" && d.points.some((p) => p.id === x.point_id) &&
+                    <Td>{d.canRecord && x.status === "breach" && x.log_id && <Button variant="secondary" onClick={() => setFix({ source: "temperature", sourceId: x.log_id!, title: `${x.name}: ${x.value_c} °C`, details: x.note ?? "", priority: "high", photoRequired: false })}>Fix it</Button>}
+                      {d.canRecord && isToday && x.status !== "ok" && x.status !== "breach" && d.points.some((p) => p.id === x.point_id) &&
                       <Button variant="secondary" onClick={() => setReading({ pointId: x.point_id })}>Record</Button>}</Td>
                   </tr>
                 ))}
@@ -182,7 +186,8 @@ export default function HygienePage() {
       {task && <TaskDialog task={task} day={d.day} onClose={() => setTask(null)} onSaved={reload} />}
       {reading && <ReadingDialog points={d.points} initial={reading.pointId} onClose={() => setReading(null)} onSaved={reload} />}
       {asking && <AskPhoto cameras={d.cameras} onClose={() => setAsking(false)} onSaved={reload} />}
-      {photo && <ReviewDialog photo={photo} problems={d.problems} canRecord={d.canRecord} onClose={() => setPhoto(null)} onSaved={reload} />}
+      {photo && <ReviewDialog photo={photo} problems={d.problems} canRecord={d.canRecord} onClose={() => setPhoto(null)} onSaved={reload} onFix={(f) => { setPhoto(null); setFix(f); }} />}
+      {fix && <TaskForm draft={fix} onClose={() => setFix(null)} />}
     </>
   );
 }
@@ -263,7 +268,7 @@ function AskPhoto({ cameras, onClose, onSaved }: DialogProps & { cameras: Day["c
   );
 }
 
-function ReviewDialog({ photo: p, problems, canRecord, onClose, onSaved }: DialogProps & { photo: Photo; problems: Record<string, string>; canRecord: boolean }) {
+function ReviewDialog({ photo: p, problems, canRecord, onClose, onSaved, onFix }: DialogProps & { onFix: (d: TaskDraft) => void; photo: Photo; problems: Record<string, string>; canRecord: boolean }) {
   const [picked, setPicked] = useState<string[]>(p.problems);
   const [note, setNote] = useState(p.note ?? "");
   const { busy, err, save } = useSave(onSaved, onClose);
@@ -276,6 +281,7 @@ function ReviewDialog({ photo: p, problems, canRecord, onClose, onSaved }: Dialo
           : <Alert>The photo was deleted after the storage period. The result is kept.</Alert>}
         {p.stream === "sub" && <p className="text-xs text-ink-400">Taken from the camera&apos;s smaller stream, so details may be hard to see.</p>}
         {p.review && <p className="text-sm text-ink-300">Marked {p.review === "ok" ? "OK" : "Problem"} by {p.reviewed_by ?? "a former user"}.</p>}
+        {canRecord && p.review === "problem" && <Button variant="secondary" onClick={() => onFix({ source: "photo", sourceId: p.id, title: `${p.camera}: ${p.problems.map((x) => problems[x]).join(", ")}`.slice(0, 200), details: p.note ?? "" })}>Create a task to fix this</Button>}
         {canRecord && p.has_image && <>
           <div className="flex flex-wrap gap-2" role="group" aria-label="What is wrong?">
             {Object.entries(problems).map(([k, label]) => {

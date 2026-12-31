@@ -53,7 +53,8 @@ We do **not**:
 We share data only with service providers (sub-processors) that need it to run the service, under contracts that bind them to protect it:
 - `[[cloud hosting provider, region]]`;
 - `[[email delivery provider]]`;
-- Razorpay (payments).
+- Razorpay (payments);
+- the browser maker's push service (Google, Apple, Mozilla or Microsoft), only for people who turn on phone alerts. Messages are encrypted for the person's device.
 
 We disclose data to authorities only where Indian law requires it. The current list of sub-processors is kept at `[[URL]]`.
 

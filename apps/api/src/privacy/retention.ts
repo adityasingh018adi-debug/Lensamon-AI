@@ -16,6 +16,7 @@
 import type pg from "pg";
 import type { Db } from "../db.js";
 import { SYSTEM_CONTEXT } from "../db.js";
+import { forgetDevices } from "../push/service.js";
 import type { PlatformSettings } from "../lib/settings.js";
 
 /** Operational tables deleted when a company is purged, children first. */
@@ -23,7 +24,7 @@ const PURGE_TABLES = [
   "training_samples", "training_cameras", "training_settings",
   "hygiene_temperature_logs", "hygiene_temperature_points", "hygiene_checklist_entries", "hygiene_checklist_items",
   "hygiene_photos", "hygiene_photo_schedules", "hygiene_settings", "hygiene_events", "camera_placements",
-  "ai_events", "alert_actions", "notifications", "media_objects", "recordings_metadata", "alerts",
+  "ai_events", "alert_actions", "notifications", "push_subscriptions", "task_events", "tasks", "media_objects", "recordings_metadata", "alerts",
   "zone_references", "ai_rules", "detection_zones", "notification_rules", "camera_daily_stats", "camera_health", "camera_streams",
   "camera_credentials", "user_camera_grants", "user_branch_grants", "user_camera_favourites", "cameras", "edge_devices", "branches",
   "support_ticket_messages", "support_tickets", "usage_records",
@@ -77,6 +78,7 @@ export async function runRetention(db: Db, s: PlatformSettings) {
       [s["privacy.deleted_user_anonymise_days"]]);
     for (const u of users.rows) {
       await c.query("DELETE FROM mfa_recovery_codes WHERE user_id = $1", [u.id]);
+      await forgetDevices(c, u.id);
       await c.query(
         "INSERT INTO audit_logs (tenant_id, actor_role, action, target_type, target_id) VALUES ($1, 'system', 'privacy.user_anonymised', 'user', $2)",
         [u.tenant_id, u.id]);

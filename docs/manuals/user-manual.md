@@ -193,6 +193,22 @@ The **bell** at the top shows new alerts for cameras you can see. Opening an ale
 - the rule to have email turned on;
 - your company's plan to include email alerts.
 
+### Phone alerts
+Settings → **Phone alerts** → **Turn on for this device**, allow notifications, then **Send a test**. Do this once on each phone.
+- **Android:** use Chrome. **Install the app** puts Lensmon on the home screen (optional).
+- **iPhone (iOS 16.4 or newer):** in Safari tap Share → **Add to Home Screen**, open Lensmon from the new icon, then turn alerts on.
+- Choose the lowest camera alert priority to send. Tasks, late reminders and alerts given to you are always sent.
+- Signing out, or changing your password on another device, turns alerts off on that phone.
+
+## Fix-it tasks
+A problem becomes a job with a person, a finish time and a photo of the finished work.
+1. Create it with **New task**, from a camera alert (**Create task**), or from a failed checklist item, temperature (**Fix it**) or photo check.
+2. The person gets a message, does the work and taps **Finished**, with a photo when it is needed.
+3. A manager, or whoever gave the task, taps **Fixed, close it** or **Send back** with a reason. Only managers can approve their own work.
+4. When the time passes, the person and whoever gave the task get one reminder. Managers get it when nobody has the task.
+
+Viewers can only look. Everyone sees only tasks of their own locations and cameras. Photos follow the food safety photo storage period (24 hours unless changed); the task and its history stay.
+
 ## Subscription & billing (Client Admin, or viewers given "View billing")
 - **Pay or renew.** Pick a plan and billing cycle (monthly, quarterly or yearly). Add extra cameras
   if your plan offers them, and enter a coupon if you have one. Check the quote, which shows the GST,

@@ -5,6 +5,7 @@
  */
 import { SYSTEM_CONTEXT, type Db } from "../db.js";
 import type { CredentialVault } from "./credentials.js";
+import { resealPushKey } from "../push/service.js";
 import { openTotpSecret, sealTotpSecret } from "./totp.js";
 
 /** `tenantId` limits the run to one client (a staged rotation; also used by the tests). */
@@ -17,6 +18,7 @@ export async function rotateEncryptionKey(db: Db, vault: CredentialVault, opts: 
     const users = (await c.query(
       `SELECT id, totp_secret_enc FROM tenant_users WHERE totp_secret_enc IS NOT NULL AND get_byte(totp_secret_enc, 0) <> $1
        AND ($2::uuid IS NULL OR tenant_id = $2) FOR UPDATE`, [v, t])).rows;
+    const pushKey = t ? 0 : await resealPushKey(c, vault, !!opts.dryRun);
     if (!opts.dryRun) {
       for (const r of creds) {
         const aad = `camera:${r.tenant_id}:${r.camera_id}`;
@@ -28,12 +30,12 @@ export async function rotateEncryptionKey(db: Db, vault: CredentialVault, opts: 
       for (const u of users) {
         await c.query("UPDATE tenant_users SET totp_secret_enc = $2 WHERE id = $1", [u.id, sealTotpSecret(vault, u.id, openTotpSecret(vault, u.id, u.totp_secret_enc))]);
       }
-      if (creds.length + users.length > 0) {
+      if (creds.length + users.length + pushKey > 0) {
         await c.query(
           "INSERT INTO audit_logs (tenant_id, actor_role, action, target_type, target_id, metadata) VALUES (NULL, 'cli', 'platform.encryption_key_rotated', 'system', $1, $2)",
-          [String(v), JSON.stringify({ cameraCredentials: creds.length, twoFactorSecrets: users.length })]);
+          [String(v), JSON.stringify({ cameraCredentials: creds.length, twoFactorSecrets: users.length, ...(pushKey && { pushKey }) })]);
       }
     }
-    return { keyVersion: v, cameraCredentials: creds.length, twoFactorSecrets: users.length, dryRun: !!opts.dryRun };
+    return { keyVersion: v, cameraCredentials: creds.length, twoFactorSecrets: users.length, ...(pushKey && { pushKey }), dryRun: !!opts.dryRun };
   });
 }

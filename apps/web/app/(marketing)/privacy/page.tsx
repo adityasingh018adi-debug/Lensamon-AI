@@ -36,6 +36,7 @@ export default function Privacy() {
           <li><b>Security data:</b> sign-in history, IP addresses, browser, and an audit trail of administrative actions.</li>
           <li><b>Camera data (as Processor):</b> camera metadata, encrypted camera passwords, health checks, and video frames sampled for AI analysis.</li>
           <li><b>Event data (as Processor):</b> AI detections (object type, confidence, position, time), snapshots attached to alerts, and alert actions.</li>
+          <li><b>Phone alerts (only if you turn them on):</b> your browser&apos;s alert address. Messages are encrypted for your device and carried by your browser&apos;s maker (Google, Apple, Mozilla or Microsoft), who cannot read them.</li>
           <li><b>Payments:</b> handled by Razorpay. We do not receive or store card numbers.</li>
         </ul>
         <h2>What we do not do</h2>

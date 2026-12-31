@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { turnOffHere } from "./push";
 import { api, ApiError, setCsrfToken } from "./api";
 import { MfaSetupGate } from "@/components/security";
 
@@ -43,6 +44,7 @@ export function SessionProvider({ area, children }: { area: "admin" | "app"; chi
   useEffect(() => { void load(); }, [load]);
 
   const logout = useCallback(async () => {
+    await turnOffHere();
     await api("/auth/logout", { method: "POST" }).catch(() => {});
     setCsrfToken(null);
     router.replace("/login");

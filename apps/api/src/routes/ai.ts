@@ -19,6 +19,7 @@ import { RULE_DEFAULTS, ruleSchema, TYPE_LABEL, zoneSchema, type RuleInput } fro
 import { seenText, verdict } from "../ai/check.js";
 import { streamPath } from "../media/gateway.js";
 import { isModuleType, moduleStatuses, MODULE_TYPES, parseResolution, PLACEMENT_ROLES, suitability } from "../ai/modules.js";
+import { notificationHref } from "../push/service.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, forbidden, HttpError, notFound } from "../lib/errors.js";
 
@@ -694,9 +695,9 @@ export default async function aiRoutes(app: FastifyInstance) {
     const q = z.object({ limit: z.coerce.number().int().min(1).max(50).default(20) }).parse(req.query);
     return db.tx(dbContext(a), async (c) => {
       const notifications = (await c.query(`
-        SELECT n.id, n.alert_id, n.template, n.subject, n.body, n.created_at, n.read_at, al.priority, al.status AS alert_status
+        SELECT n.id, n.alert_id, n.task_id, n.template, n.subject, n.body, n.created_at, n.read_at, al.priority, al.status AS alert_status
         FROM notifications n LEFT JOIN alerts al ON al.id = n.alert_id
-        WHERE n.user_id = $1 AND n.channel = 'in_app' ORDER BY n.created_at DESC LIMIT $2`, [a.userId, q.limit])).rows;
+        WHERE n.user_id = $1 AND n.channel = 'in_app' ORDER BY n.created_at DESC LIMIT $2`, [a.userId, q.limit])).rows.map(({ task_id, ...n }) => ({ ...n, href: notificationHref({ ...n, task_id }) }));
       const unread = (await c.query("SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND channel = 'in_app' AND read_at IS NULL", [a.userId])).rows[0].n;
       return { notifications, unread };
     });
