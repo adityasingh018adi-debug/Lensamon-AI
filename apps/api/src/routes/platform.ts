@@ -9,6 +9,7 @@ import { requireSuperAdmin, dbContext, type Auth } from "../auth/context.js";
 import { audit } from "../lib/audit.js";
 import { sendSecurityEmail } from "../lib/security-email.js";
 import { resetUserMfa } from "./mfa.js";
+import { handOver } from "./tenant.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { MODULE_MODEL_TASKS, MODULE_TYPES } from "../ai/modules.js";
 import { assignSubscription, subscriptionInput } from "../lib/subscriptions.js";
@@ -199,7 +200,7 @@ export default async function platformRoutes(app: FastifyInstance) {
       const exists = await c.query("SELECT 1 FROM tenant_users WHERE email = $1 AND deleted_at IS NULL", [body.admin.email]);
       if (exists.rowCount) throw conflict("A user with this admin email already exists.", "email_taken");
       const u = (await c.query(
-        `INSERT INTO tenant_users (tenant_id, role, email, full_name, status) VALUES ($1, 'client_admin', $2, $3, 'invited') RETURNING id`,
+        `INSERT INTO tenant_users (tenant_id, role, email, full_name, status, is_owner) VALUES ($1, 'client_admin', $2, $3, 'invited', true) RETURNING id`,
         [t.id, body.admin.email, body.admin.fullName])).rows[0];
       const sub = await assignSubscription(c, t.id, body.subscription, a.userId, s["billing.default_trial_days"], s["billing.grace_period_days"]);
       const token = await issueUserToken(c, { id: u.id, tenantId: t.id }, "invite");
@@ -226,7 +227,7 @@ export default async function platformRoutes(app: FastifyInstance) {
         `SELECT s.id, p.name AS plan_name, s.status, s.billing_cycle, s.price_paise, s.current_period_start, s.current_period_end, s.created_at
          FROM subscriptions s JOIN subscription_plans p ON p.id = s.plan_id WHERE s.tenant_id = $1 ORDER BY s.created_at DESC LIMIT 20`, [id])).rows;
       const users = (await c.query(
-        `SELECT id, email, full_name, role, status, last_login_at, created_at, totp_enabled FROM tenant_users
+        `SELECT id, email, full_name, role, status, last_login_at, created_at, totp_enabled, is_owner, position FROM tenant_users
          WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at`, [id])).rows;
       const [usage] = (await c.query(`
         SELECT (SELECT count(*)::int FROM branches WHERE tenant_id = $1) AS branches,
@@ -336,6 +337,17 @@ export default async function platformRoutes(app: FastifyInstance) {
       await audit(c, { ...meta(req, a), tenantId: id, action: "platform.tenant_restored", targetType: "tenant", targetId: id });
       return { ok: true, status: "suspended" };
     });
+  });
+
+  /** For a company whose owner has left: support checks who is asking, then names another active Client Admin. */
+  app.post("/tenants/:id/users/:userId/make-owner", async (req) => {
+    const a = requireSuperAdmin(req);
+    const { id, userId } = z.object({ id: uuid, userId: uuid }).parse(req.params);
+    await db.tx(dbContext(a), async (c) => {
+      await handOver(c, id, userId);
+      await audit(c, { ...meta(req, a), tenantId: id, action: "platform.owner_changed", targetType: "user", targetId: userId });
+    });
+    return { ok: true };
   });
 
   /** Re-send an invitation to an invited user, or invite an additional Client Admin. */

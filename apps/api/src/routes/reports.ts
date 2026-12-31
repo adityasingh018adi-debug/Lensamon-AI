@@ -70,14 +70,14 @@ export async function tenantReportRoutes(app: FastifyInstance) {
         const b = (await c.query("SELECT name FROM branches WHERE id = $1", [f.branchId])).rows[0];
         if (!b) throw notFound("Branch not found");
         if (f.viewerUserId) {
-          const ok = (await c.query("SELECT 1 FROM cameras c JOIN user_camera_grants g ON g.camera_id = c.id AND g.user_id = $2 WHERE c.branch_id = $1 LIMIT 1", [f.branchId, f.viewerUserId])).rowCount;
+          const ok = (await c.query("SELECT 1 FROM user_visible_branches WHERE branch_id = $1 AND user_id = $2", [f.branchId, f.viewerUserId])).rowCount;
           if (!ok) throw notFound("Branch not found");
         }
         labels.push(`Branch: ${b.name}`);
       }
       if (f.cameraId) {
         const cam = (await c.query(
-          `SELECT c.name FROM cameras c WHERE c.id = $1 AND ($2::uuid IS NULL OR c.id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $2))`,
+          `SELECT c.name FROM cameras c WHERE c.id = $1 AND ($2::uuid IS NULL OR c.id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $2))`,
           [f.cameraId, f.viewerUserId])).rows[0];
         if (!cam) throw notFound("Camera not found");
         labels.push(`Camera: ${cam.name}`);
@@ -93,7 +93,7 @@ export async function tenantReportRoutes(app: FastifyInstance) {
     return db.tx(dbContext(a), async (c) => {
       const cameras = (await c.query(`
         SELECT c.id, c.name, c.branch_id FROM cameras c
-        WHERE c.deleted_at IS NULL AND ($1::uuid IS NULL OR c.id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $1))
+        WHERE c.deleted_at IS NULL AND ($1::uuid IS NULL OR c.id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $1))
         ORDER BY c.name`, [viewer])).rows;
       const branchIds = new Set(cameras.map((x) => x.branch_id));
       const branches = (await c.query("SELECT id, name FROM branches ORDER BY name")).rows

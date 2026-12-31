@@ -1,4 +1,5 @@
 "use client";
+import { bestPlan } from "@/lib/plan-math";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CreditCard, FileText } from "lucide-react";
@@ -50,6 +51,7 @@ export default function SubscriptionPage() {
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [planCode, setPlanCode] = useState<string | null>(null);
   const [extra, setExtra] = useState(0);
+  const [wanted, setWanted] = useState<number | null>(null);
   const [coupon, setCoupon] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -78,6 +80,8 @@ export default function SubscriptionPage() {
 
   if (error) return <Alert tone="critical">{error}</Alert>;
   if (!data) return <Spinner />;
+  const need = wanted ?? Math.max(1, data.camerasInUse);
+  const fit = bestPlan(data.plans, need, cycle);
   const c = data.current;
   const paidLive = !!c && c.stored_status !== "trialing" && ["active", "past_due"].includes(c.status);
 
@@ -184,6 +188,16 @@ export default function SubscriptionPage() {
           action={<div className="flex rounded-lg border border-ink-600 p-0.5" role="group" aria-label="Billing cycle">{CYCLES.map(([v, l]) => (
             <button key={v} onClick={() => setCycle(v)} className={cx("rounded-md px-3 py-1 text-xs font-medium", cycle === v ? "bg-accent-500 text-white" : "text-ink-300 hover:text-white")}>{l}</button>
           ))}</div>} />
+        <div className="flex flex-wrap items-end gap-x-5 gap-y-3 border-b border-ink-700 p-5">
+          <Field label="Cameras you need" hint={`You use ${data.camerasInUse} now`}>
+            <Input type="number" min={1} max={2000} className="w-32" value={need} onChange={(e) => setWanted(Math.max(1, Math.min(2000, Number(e.target.value) || 1)))} />
+          </Field>
+          <div className="min-w-0 flex-1 basis-56 pb-1 text-sm text-ink-200" aria-live="polite">
+            {fit ? <><b className="text-white">{fit.plan.name}</b>{fit.extra ? ` with ${fit.extra} extra camera${fit.extra > 1 ? "s" : ""}` : ""}: {rupees(fit.total)} / {cycle.replace("ly", "")} + GST<span className="block text-xs text-ink-400">Lowest price for {need} camera{need > 1 ? "s" : ""}</span></>
+              : `No plan with a fixed price covers ${need} cameras. Contact us for a quote.`}
+          </div>
+          {fit && <Button variant="secondary" type="button" onClick={() => { setPlanCode(fit.plan.code); setExtra(fit.extra); }}>Choose this</Button>}
+        </div>
         <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
           {data.plans.map((p) => {
             const price = priceFor(p, cycle);

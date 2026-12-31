@@ -19,7 +19,7 @@ export default function Features() {
           { icon: HeartPulse, title: "Camera health", body: "Green, yellow, red and grey status from real reachability, authentication and stream checks, never from guesswork." },
           { icon: ChefHat, title: "Kitchen hygiene", body: "Scheduled photos from your cameras, opening and closing checklists, temperature logs and a daily hygiene report." },
           { icon: Building2, title: "Outlets & sites", body: "Group cameras by branch, assign schedules per site, and compare branch-wise health." },
-          { icon: Users, title: "Users & permissions", body: "Client Admins manage the company account. Viewers get read-only access to authorised cameras only." },
+          { icon: Users, title: "Users & permissions", body: "The owner and admins run the account. Location Managers and Supervisors work only at their own locations. Viewers see only the cameras you choose." },
           { icon: ChartColumn, title: "Reports & exports", body: "Activity, uptime, offline duration, detections and alert history, with PDF, Excel and CSV export." },
           { icon: Receipt, title: "Subscription & billing", body: "Transparent plans, GST invoices, and online payment through Razorpay." },
           { icon: ShieldCheck, title: "Audit trail", body: "Sign-ins, configuration changes and alert actions are recorded in a tamper-resistant audit log." },

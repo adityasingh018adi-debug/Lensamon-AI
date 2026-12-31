@@ -205,7 +205,7 @@ export function TrustSection() {
     ["Secure customer accounts", "Two-factor sign-in and automatic lockout after repeated wrong passwords."],
     ["Customer data isolation", "Each company's data is separated inside the database itself."],
     ["Camera access permissions", "Choose exactly which cameras each person can see."],
-    ["Role-based access", "Admins manage. Viewers only see what you allow."],
+    ["Role-based access", "Owner, admins, location managers, supervisors and viewers. Each person sees only what you allow."],
     ["Video privacy controls", "No facial recognition and no audio recording."],
     ["Data retention you set", "Recordings stay on your recorder. Snapshots are deleted on your schedule."],
     ["Cloud and on-premise", "Cloud by default, with a small app on site. On-premise by arrangement."],

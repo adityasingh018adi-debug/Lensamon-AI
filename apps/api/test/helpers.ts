@@ -106,7 +106,7 @@ export async function createTenant(db: Db, label: string) {
   return db.tx(SYSTEM_CONTEXT, async (c) => {
     const t = (await c.query("INSERT INTO tenants (name, slug) VALUES ($1, $2) RETURNING id, slug", [`${label} Co`, tag])).rows[0];
     const admin = (await c.query(
-      "INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status) VALUES ($1, 'client_admin', $2, $3, $4, 'active') RETURNING id, email",
+      "INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status, is_owner) VALUES ($1, 'client_admin', $2, $3, $4, 'active', true) RETURNING id, email",
       [t.id, `admin@${tag}.test`, `${label} Admin`, hash])).rows[0];
     const viewer = (await c.query(
       "INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status) VALUES ($1, 'client_viewer', $2, $3, $4, 'active') RETURNING id, email",

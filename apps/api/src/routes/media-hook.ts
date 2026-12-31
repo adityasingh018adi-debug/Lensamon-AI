@@ -66,7 +66,7 @@ export default async function mediaHookRoutes(app: FastifyInstance) {
         JOIN tenant_users u ON u.id = $3 AND u.tenant_id = cam.tenant_id AND u.status = 'active' AND u.deleted_at IS NULL
         WHERE cam.id = $1 AND cam.tenant_id = $2 AND cam.deleted_at IS NULL
           AND (u.role = 'client_admin' OR u.extra_permissions ? 'cameras.manage'
-               OR EXISTS (SELECT 1 FROM user_camera_grants g WHERE g.user_id = u.id AND g.camera_id = cam.id))`,
+               OR EXISTS (SELECT 1 FROM user_visible_cameras g WHERE g.user_id = u.id AND g.camera_id = cam.id))`,
         [target.cameraId, claims.t, claims.u])).rowCount);
       if (!ok) return deny("access revoked");
       return reply.status(200).send({ expireAt: new Date(claims.sx * 1000).toISOString() });

@@ -5,7 +5,7 @@ import { api, ApiError, setCsrfToken } from "./api";
 import { MfaSetupGate } from "@/components/security";
 
 export type Me = {
-  user: { id: string; email: string; fullName: string; role: "super_admin" | "client_admin" | "client_viewer"; tenantId: string | null; permissions: string[] };
+  user: { id: string; email: string; fullName: string; role: "super_admin" | "client_admin" | "client_viewer"; tenantId: string | null; permissions: string[]; isOwner: boolean; position: string | null };
   tenant: { id: string; name: string; slug: string; status: string } | null;
   subscription: { status: string; plan_name: string; plan_code: string; camera_limit: number; current_period_end: string; trial_ends_at: string | null } | null;
   csrfToken: string;

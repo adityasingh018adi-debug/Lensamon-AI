@@ -16,7 +16,7 @@ const IST = "Asia/Kolkata";
 const params = (f: Filter) => [f.from, f.to, f.branchId, f.cameraId, f.viewerUserId];
 /** Cameras in scope (alias c). Deleted cameras stay in scope so past alerts still count. */
 const CAM = `($3::uuid IS NULL OR c.branch_id = $3::uuid) AND ($4::uuid IS NULL OR c.id = $4::uuid)
-  AND ($5::uuid IS NULL OR c.id IN (SELECT g.camera_id FROM user_camera_grants g WHERE g.user_id = $5::uuid))`;
+  AND ($5::uuid IS NULL OR c.id IN (SELECT g.camera_id FROM user_visible_cameras g WHERE g.user_id = $5::uuid))`;
 const START = `(($1::date)::timestamp AT TIME ZONE '${IST}')`;
 const END = `((($2::date) + 1)::timestamp AT TIME ZONE '${IST}')`;
 

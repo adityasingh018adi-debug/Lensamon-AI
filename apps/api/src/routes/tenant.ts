@@ -4,13 +4,15 @@
  */
 import { parsePatch } from "../lib/patch.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import type pg from "pg";
 import { z } from "zod";
-import { dbContext, requireAuth, requireTenantPermission, VIEWER_GRANTABLE, type Auth } from "../auth/context.js";
+import { dbContext, requireAuth, requireTenantPermission, POSITIONS, VIEWER_GRANTABLE, type Auth, type Position } from "../auth/context.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { inviteLink, issueUserToken } from "../lib/users.js";
 import { sendSecurityEmail } from "../lib/security-email.js";
 import { resetUserMfa } from "./mfa.js";
+import { verifyPassword } from "../security/passwords.js";
 
 const uuid = z.string().uuid();
 const idParam = z.object({ id: uuid });
@@ -30,8 +32,10 @@ export default async function tenantRoutes(app: FastifyInstance) {
 
   /** SQL predicate restricting cameras for viewers to the cameras explicitly granted to them. */
   const cameraScope = (a: Auth, alias = "c") =>
-    a.role === "client_viewer" ? `AND ${alias}.id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = '${a.userId}'::uuid)` : "";
+    a.role === "client_viewer" ? `AND ${alias}.id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = '${a.userId}'::uuid)` : "";
   // a.userId comes from the server-side session (a uuid from our DB), never from input.
+  const branchScope = (a: Auth) =>
+    a.permissions.has("cameras.manage") || a.permissions.has("branches.manage") ? "" : `AND b.id IN (SELECT branch_id FROM user_visible_branches WHERE user_id = '${a.userId}'::uuid)`;
 
   // ------------------------------------------------------------------ dashboard
   app.get("/overview", async (req) => {
@@ -77,7 +81,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
                count(c.id) FILTER (WHERE c.status = 'unstable')::int AS unstable,
                (SELECT count(*)::int FROM alerts al WHERE al.branch_id = b.id AND al.status IN ('open','notified','acknowledged','under_review') ${scope.replaceAll("c.id", "al.camera_id")}) AS open_alerts
         FROM branches b LEFT JOIN cameras c ON c.branch_id = b.id AND c.deleted_at IS NULL ${scope}
-        ${branchId ? `WHERE b.id = '${branchId}'::uuid` : ""}
+        WHERE true ${branchScope(a)} ${branchId ? `AND b.id = '${branchId}'::uuid` : ""}
         GROUP BY b.id ORDER BY b.name`)).rows;
       const uptime = (await c.query(`
         SELECT to_char(date_trunc('day', h.checked_at), 'YYYY-MM-DD') AS day,
@@ -89,7 +93,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
         SELECT c.id, c.name, b.name AS branch, c.status, c.ai_enabled, c.ai_status
         FROM cameras c JOIN branches b ON b.id = c.branch_id WHERE c.deleted_at IS NULL ${scope} ORDER BY b.name, c.name LIMIT 48`)).rows;
       const locations = (await c.query(`
-        SELECT b.id, b.name FROM branches b ${a.role === "client_viewer" ? `WHERE EXISTS (SELECT 1 FROM cameras c WHERE c.branch_id = b.id AND c.deleted_at IS NULL ${cameraScope(a)})` : ""} ORDER BY b.name`)).rows;
+        SELECT b.id, b.name FROM branches b WHERE true ${branchScope(a)} ORDER BY b.name`)).rows;
       let subscription = null;
       if (a.permissions.has("billing.manage")) {
         subscription = (await c.query(`
@@ -207,7 +211,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
     return db.tx(dbContext(a), async (c) => ({
       branches: (await c.query(`
         SELECT b.*, (SELECT count(*)::int FROM cameras c WHERE c.branch_id = b.id AND c.deleted_at IS NULL ${cameraScope(a)}) AS camera_count
-        FROM branches b ORDER BY b.name`)).rows,
+        FROM branches b WHERE true ${branchScope(a)} ORDER BY b.name`)).rows,
     }));
   });
 
@@ -260,14 +264,31 @@ export default async function tenantRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------------ users
   const role = z.enum(["client_admin", "client_viewer"]);
+  const position = z.enum(Object.keys(POSITIONS) as [Position, ...Position[]]).nullable();
+  const branchIds = z.array(z.string().uuid()).max(500).transform((l) => [...new Set(l)]);
+  /** Replaces the locations a person has. Unknown or other companies' locations are refused (RLS hides them). */
+  async function setLocations(c: pg.PoolClient, tenantId: string, userId: string, ids: string[]) {
+    const found = (await c.query("SELECT count(*)::int AS n FROM branches WHERE id = ANY($1::uuid[])", [ids])).rows[0].n;
+    if (found !== ids.length) throw badRequest("One or more locations were not found.", "invalid_branch");
+    await c.query("DELETE FROM user_branch_grants WHERE user_id = $1 AND NOT (branch_id = ANY($2::uuid[]))", [userId, ids]);
+    await c.query("INSERT INTO user_branch_grants (tenant_id, user_id, branch_id) SELECT $1, $2, unnest($3::uuid[]) ON CONFLICT DO NOTHING", [tenantId, userId, ids]);
+  }
+  const needLocation = () => badRequest("Choose at least one location for this role.", "location_required");
+  /** Other people never change the owner's account; the owner hands over first. */
+  const notOwner = (u: { is_owner: boolean }) => {
+    if (u.is_owner) throw forbidden("This person owns the account. Only the owner can hand it over to someone else.", "is_owner");
+  };
   const extraPermissions = z.array(z.enum(VIEWER_GRANTABLE as unknown as [string, ...string[]])).max(10);
 
   app.get("/users", async (req) => {
     const a = requireTenantPermission(req, "users.manage");
     return db.tx(dbContext(a), async (c) => ({
       users: (await c.query(
-        `SELECT id, email, full_name, phone, role, status, extra_permissions, last_login_at, created_at, totp_enabled
-         FROM tenant_users WHERE deleted_at IS NULL ORDER BY created_at`)).rows,
+        `SELECT id, email, full_name, phone, role, status, extra_permissions, last_login_at, created_at, totp_enabled, is_owner, position,
+           coalesce((SELECT array_agg(g.branch_id) FROM user_branch_grants g WHERE g.user_id = tenant_users.id), '{}') AS branch_ids
+         FROM tenant_users WHERE deleted_at IS NULL ORDER BY is_owner DESC, created_at`)).rows,
+      branches: (await c.query("SELECT id, name FROM branches ORDER BY name")).rows,
+      positions: POSITIONS,
       grantablePermissions: VIEWER_GRANTABLE,
     }));
   });
@@ -280,16 +301,21 @@ export default async function tenantRoutes(app: FastifyInstance) {
       phone: optionalText(30),
       role,
       extraPermissions: extraPermissions.default([]),
+      position: position.default(null),
+      branchIds: branchIds.default([]),
     }).parse(req.body);
+    const viewer = body.role === "client_viewer", pos = viewer ? body.position : null;
+    if (pos && !body.branchIds.length) throw needLocation();
     const out = await db.tx(dbContext(a), async (c) => {
       const company = (await c.query("SELECT name FROM tenants WHERE id = $1", [a.tenantId])).rows[0].name;
       const u = (await c.query(
-        `INSERT INTO tenant_users (tenant_id, role, email, full_name, phone, status, extra_permissions)
-         VALUES ($1, $2, $3, $4, $5, 'invited', $6) RETURNING id, email, full_name, role, status`,
+        `INSERT INTO tenant_users (tenant_id, role, email, full_name, phone, status, extra_permissions, position)
+         VALUES ($1, $2, $3, $4, $5, 'invited', $6, $7) RETURNING id, email, full_name, role, status`,
         [a.tenantId, body.role, body.email, body.fullName, body.phone,
-         JSON.stringify(body.role === "client_viewer" ? body.extraPermissions : [])])).rows[0];
+         JSON.stringify(pos ? POSITIONS[pos] : viewer ? body.extraPermissions : []), pos])).rows[0];
+      if (viewer) await setLocations(c, a.tenantId, u.id, body.branchIds);
       const token = await issueUserToken(c, { id: u.id, tenantId: a.tenantId }, "invite");
-      await audit(c, { ...meta(req, a), action: "tenant.user_invited", targetType: "user", targetId: u.id, metadata: { role: body.role } });
+      await audit(c, { ...meta(req, a), action: "tenant.user_invited", targetType: "user", targetId: u.id, metadata: { role: body.role, position: pos, locations: body.branchIds.length } });
       return { user: u, token, company };
     });
     const link = inviteLink(config.APP_ORIGIN, out.token);
@@ -311,21 +337,31 @@ export default async function tenantRoutes(app: FastifyInstance) {
       role: role.optional(),
       status: z.enum(["active", "disabled"]).optional(),
       extraPermissions: extraPermissions.optional(),
+      position: position.optional(),
+      branchIds: branchIds.optional(),
     }).parse(req.body);
     if (id === a.userId && (body.role || body.status)) throw badRequest("You cannot change your own role or status.", "self_change");
     return db.tx(dbContext(a), async (c) => {
-      const u = (await c.query("SELECT id, role, status FROM tenant_users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [id])).rows[0];
+      const u = (await c.query("SELECT id, role, status, is_owner, position, extra_permissions FROM tenant_users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [id])).rows[0];
       if (!u) throw notFound("User not found");
+      if (id !== a.userId) notOwner(u);
       if (body.status === "active" && u.status === "invited") throw badRequest("This user must accept their invitation first.", "invite_pending");
-      const newRole = body.role ?? u.role;
+      const newRole = body.role ?? u.role, viewer = newRole === "client_viewer";
+      const pos: Position | null = viewer ? (body.position !== undefined ? body.position : u.position) : null;
+      // Without a new list, a plain Viewer keeps what they have; a position always has its own fixed set.
+      const extra = pos ? POSITIONS[pos] : viewer ? body.extraPermissions ?? (u.position ? [] : u.extra_permissions) : [];
+      if (!viewer) await setLocations(c, a.tenantId, id, []);
+      else if (body.branchIds) await setLocations(c, a.tenantId, id, body.branchIds);
+      if (pos && !(await c.query("SELECT 1 FROM user_branch_grants WHERE user_id = $1 LIMIT 1", [id])).rowCount) throw needLocation();
       await assertAdminRemains(c, id, newRole, body.status ?? u.status);
       const r = await c.query(
         `UPDATE tenant_users SET full_name = coalesce($2, full_name), phone = coalesce($3, phone), role = $4,
-           status = coalesce($5, status), extra_permissions = $6
-         WHERE id = $1 RETURNING id, email, full_name, role, status, extra_permissions`,
+           status = coalesce($5, status), extra_permissions = $6, position = $7
+         WHERE id = $1 RETURNING id, email, full_name, role, status, extra_permissions, position`,
         [id, body.fullName ?? null, body.phone ?? null, newRole, body.status ?? null,
-         JSON.stringify(newRole === "client_viewer" ? body.extraPermissions ?? [] : [])]);
-      if (body.status === "disabled" || body.role) {
+         JSON.stringify(extra), pos]);
+      // Permissions are read fresh on every request, so only a changed account type needs a new sign-in.
+      if (body.status === "disabled" || newRole !== u.role) {
         await c.query("UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [id]);
       }
       await audit(c, { ...meta(req, a), action: "tenant.user_updated", targetType: "user", targetId: id, metadata: body });
@@ -338,8 +374,9 @@ export default async function tenantRoutes(app: FastifyInstance) {
     const { id } = idParam.parse(req.params);
     if (id === a.userId) throw badRequest("You cannot remove your own account.", "self_change");
     return db.tx(dbContext(a), async (c) => {
-      const u = (await c.query("SELECT id FROM tenant_users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [id])).rows[0];
+      const u = (await c.query("SELECT id, is_owner FROM tenant_users WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [id])).rows[0];
       if (!u) throw notFound("User not found");
+      notOwner(u);
       await assertAdminRemains(c, id, "client_viewer", "disabled");
       await c.query("UPDATE tenant_users SET deleted_at = now(), status = 'disabled' WHERE id = $1", [id]);
       await c.query("UPDATE alerts SET assigned_to = NULL, assigned_at = NULL WHERE assigned_to = $1 AND status NOT IN ('resolved', 'dismissed')", [id]);
@@ -354,6 +391,8 @@ export default async function tenantRoutes(app: FastifyInstance) {
     const { id } = idParam.parse(req.params);
     if (id === a.userId) throw badRequest("Use Account → Security to change your own two-factor sign-in.", "self_change");
     const u = await db.tx(dbContext(a), async (c) => {
+      const t = (await c.query("SELECT is_owner FROM tenant_users WHERE id = $1 AND deleted_at IS NULL", [id])).rows[0];
+      if (t) notOwner(t);
       const u = await resetUserMfa(c, id); // RLS: only users of this company are visible
       if (!u) throw notFound("User not found");
       await audit(c, { ...meta(req, a), action: "tenant.user_2fa_reset", targetType: "user", targetId: id });
@@ -361,6 +400,23 @@ export default async function tenantRoutes(app: FastifyInstance) {
     });
     await sendSecurityEmail(mailer, u.email, u.full_name, "two-factor sign-in reset",
       `${a.fullName} reset two-factor sign-in on your Lensmon AI account, and you were signed out everywhere. Set it up again the next time you sign in.\n\nIf you did not ask for this, contact your administrator.`);
+    return { ok: true };
+  });
+
+  /** The owner hands the account over. Asks for the password again: afterwards they cannot take it back themselves. */
+  app.post("/users/:id/make-owner", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async (req) => {
+    const a = requireTenantPermission(req, "users.manage");
+    const { id } = idParam.parse(req.params);
+    const { password } = z.object({ password: z.string().min(1).max(200) }).parse(req.body);
+    const me = await db.tx(dbContext(a), async (c) => (await c.query("SELECT is_owner, password_hash FROM tenant_users WHERE id = $1", [a.userId])).rows[0]);
+    if (!me?.is_owner) throw forbidden("Only the owner can do this.");
+    if (id === a.userId) throw badRequest("You are the owner already.", "self_change");
+    if (!(await verifyPassword(me.password_hash, password))) throw badRequest("Password is incorrect.", "invalid_credentials");
+    await db.tx(dbContext(a), async (c) => {
+      const u = await handOver(c, a.tenantId, id);
+      await audit(c, { ...meta(req, a), action: "tenant.owner_changed", targetType: "user", targetId: id });
+      return u;
+    });
     return { ok: true };
   });
 
@@ -407,6 +463,15 @@ export default async function tenantRoutes(app: FastifyInstance) {
         ORDER BY l.created_at DESC LIMIT 100`)).rows,
     }));
   });
+}
+
+/** Makes an active Client Admin the only owner. The previous owner stays a Client Admin. */
+export async function handOver(c: pg.PoolClient, tenantId: string, userId: string) {
+  const u = (await c.query("SELECT role, status FROM tenant_users WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL FOR UPDATE", [userId, tenantId])).rows[0];
+  if (!u) throw notFound("User not found");
+  if (u.role !== "client_admin" || u.status !== "active") throw badRequest("The new owner must be an active Client Admin.", "not_an_admin");
+  await c.query("UPDATE tenant_users SET is_owner = false WHERE tenant_id = $1 AND is_owner", [tenantId]);
+  await c.query("UPDATE tenant_users SET is_owner = true WHERE id = $1", [userId]);
 }
 
 /** Ensures the tenant keeps at least one active Client Admin after a change to `userId`. */

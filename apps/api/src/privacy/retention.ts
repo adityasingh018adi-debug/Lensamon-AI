@@ -25,7 +25,7 @@ const PURGE_TABLES = [
   "hygiene_photos", "hygiene_photo_schedules", "hygiene_settings", "hygiene_events", "camera_placements",
   "ai_events", "alert_actions", "notifications", "media_objects", "recordings_metadata", "alerts",
   "zone_references", "ai_rules", "detection_zones", "notification_rules", "camera_daily_stats", "camera_health", "camera_streams",
-  "camera_credentials", "user_camera_grants", "user_camera_favourites", "cameras", "edge_devices", "branches",
+  "camera_credentials", "user_camera_grants", "user_branch_grants", "user_camera_favourites", "cameras", "edge_devices", "branches",
   "support_ticket_messages", "support_tickets", "usage_records",
   "user_sessions", "password_reset_tokens", "mfa_recovery_codes",
 ] as const;
@@ -39,7 +39,7 @@ const ANONYMISE_USER = `
   UPDATE tenant_users SET
     email = 'deleted-' || id || '@anonymised.invalid', full_name = 'Deleted user', phone = NULL,
     password_hash = NULL, totp_enabled = false, totp_secret_enc = NULL, totp_pending_enc = NULL, totp_last_step = NULL,
-    totp_enabled_at = NULL, extra_permissions = '[]', status = 'disabled',
+    totp_enabled_at = NULL, extra_permissions = '[]', is_owner = false, position = NULL, status = 'disabled',
     deleted_at = coalesce(deleted_at, now()), anonymised_at = now()`;
 
 export async function purgeTenant(c: pg.PoolClient, tenantId: string) {

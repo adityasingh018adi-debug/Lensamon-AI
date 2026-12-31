@@ -193,10 +193,11 @@ export default async function authRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- me
   app.get("/me", async (req) => {
     const a = requireAuth(req);
-    let tenant = null;
+    let tenant = null, person: { is_owner: boolean; position: string | null } | null = null;
     let subscription = null;
     if (a.tenantId) {
-      ({ tenant, subscription } = await db.tx(dbContext(a), async (c) => ({
+      ({ tenant, subscription, person } = await db.tx(dbContext(a), async (c) => ({
+        person: (await c.query("SELECT is_owner, position FROM tenant_users WHERE id = $1", [a.userId])).rows[0] ?? null,
         tenant: (await c.query("SELECT id, name, slug, status FROM tenants WHERE id = $1", [a.tenantId])).rows[0] ?? null,
         subscription: (await c.query(
           `SELECT s.status, s.billing_cycle, s.camera_limit + s.extra_cameras AS camera_limit, s.current_period_end,
@@ -207,7 +208,7 @@ export default async function authRoutes(app: FastifyInstance) {
     }
     return {
       user: { id: a.userId, email: a.email, fullName: a.fullName, role: a.role, tenantId: a.tenantId,
-        permissions: [...a.permissions] },
+        permissions: [...a.permissions], isOwner: !!person?.is_owner, position: person?.position ?? null },
       tenant,
       subscription,
       csrfToken: a.csrfToken,

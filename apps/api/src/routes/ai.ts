@@ -46,7 +46,7 @@ export default async function aiRoutes(app: FastifyInstance) {
   // Same rule as cameras: camera managers see every camera, everyone else only cameras granted to them.
   // a.userId comes from the server-side session, never from input.
   const visible = (a: Auth, col: string) =>
-    !a.permissions.has("cameras.manage") ? `AND ${col} IN (SELECT camera_id FROM user_camera_grants WHERE user_id = '${a.userId}'::uuid)` : "";
+    !a.permissions.has("cameras.manage") ? `AND ${col} IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = '${a.userId}'::uuid)` : "";
   const snapUrl = (key: string | null) => (key ? `/api/tenant/media/${key}` : null);
 
   async function camera(c: pg.PoolClient, id: string) {

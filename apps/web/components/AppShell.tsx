@@ -1,4 +1,5 @@
 "use client";
+import { roleName } from "@/lib/roles";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -116,6 +117,7 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
               {account && (
                 <div className="lm-pop absolute right-0 top-11 z-40 w-64 overflow-hidden rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50">
                   <div className="border-b border-ink-700 px-4 py-3"><div className="truncate text-sm font-medium text-white">{me.user.fullName}</div><div className="truncate text-xs text-ink-400">{me.user.email}</div>
+                    <div className="mt-1 text-xs text-accent-300">{roleName({ role: me.user.role, is_owner: me.user.isOwner, position: me.user.position })}</div>
                     <div className="mt-1 truncate text-xs text-ink-300">{me.tenant?.name ?? "Lensmon AI Platform"}</div></div>
                   <div className="p-1.5">
                     {settingsHref && <Link href={settingsHref} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-200 hover:bg-ink-750 hover:text-white"><Settings className="size-4" aria-hidden /> Settings and password</Link>}

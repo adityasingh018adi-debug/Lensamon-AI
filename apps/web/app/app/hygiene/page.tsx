@@ -19,7 +19,7 @@ type Day = {
   summary: { photos: { taken: number; failed: number; pending: number; ok: number; problem: number; unreviewed: number };
     checklist: { total: number; done: number; problem: number; missed: number; pending: number }; temperatures: { readings: number; breach: number; missed: number; pending: number } };
   cameras: { id: string; name: string; branch_id: string; status: string }[]; branches: { id: string; name: string }[];
-  isSetUp: boolean; photoCameras: number; photoRetentionDays: number; photosAvailable: boolean; canRecord: boolean; canManage: boolean;
+  isSetUp: boolean; photoCameras: number; photoRetentionDays: number; photosAvailable: boolean; canRecord: boolean; canManage: boolean; canTeach: boolean;
 };
 const CATEGORY: Record<string, string> = { opening: "Opening", cleaning: "Cleaning", closing: "Closing", pest_control: "Pest control", waste: "Waste", receiving: "Receiving and storage", food_safety: "Food safety", guest_areas: "Guest areas", rooms: "Rooms", safety: "Safety" };
 const clock = (d: string | null) => (d ? new Date(d).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }) : "");
@@ -67,7 +67,7 @@ export default function HygienePage() {
         actions={<div className="flex flex-wrap gap-2">
           {d.canRecord && isToday && d.photosAvailable && d.photoCameras > 0 && <Button className="whitespace-nowrap" disabled={batch?.busy || left > 0} onClick={() => void takeAll()}><Camera className="size-4" /> {left > 0 ? `Taking photos, ${left} left` : `Photos from all ${d.photoCameras} cameras`}</Button>}
           <a href={report("pdf")} download className="inline-flex h-10 items-center whitespace-nowrap gap-2 rounded-lg border border-ink-600 bg-ink-800 px-4 text-sm font-medium text-ink-100 hover:border-ink-400"><FileDown className="size-4" /> Daily report (PDF)</a>
-          {d.canManage && <ButtonLink className="whitespace-nowrap" variant="secondary" href="/app/hygiene/teach"><GraduationCap className="size-4" /> Teach AI</ButtonLink>}
+          {d.canTeach && <ButtonLink className="whitespace-nowrap" variant="secondary" href="/app/hygiene/teach"><GraduationCap className="size-4" /> Teach AI</ButtonLink>}
           {d.canManage && <ButtonLink className="whitespace-nowrap" variant="secondary" href="/app/hygiene/setup"><Settings2 className="size-4" /> Set up</ButtonLink>}
         </div>} />
       {error && <div className="mb-4"><Alert tone="critical">{error}</Alert></div>}
@@ -177,7 +177,7 @@ export default function HygienePage() {
           )}
         </Card>
       )}
-      <p className="mt-4 text-xs text-ink-400">Times are India time. Tell staff that cameras take these photos. {d.canManage && <Link className="text-accent-300 hover:underline" href="/app/users">Choose who may fill this in</Link>}</p>
+      <p className="mt-4 text-xs text-ink-400">Times are India time. Tell staff that cameras take these photos. {d.canTeach && <Link className="text-accent-300 hover:underline" href="/app/users">Choose who may fill this in</Link>}</p>
 
       {task && <TaskDialog task={task} day={d.day} onClose={() => setTask(null)} onSaved={reload} />}
       {reading && <ReadingDialog points={d.points} initial={reading.pointId} onClose={() => setReading(null)} onSaved={reload} />}

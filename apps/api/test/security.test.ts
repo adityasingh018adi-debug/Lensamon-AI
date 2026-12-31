@@ -137,7 +137,7 @@ describe("turning on two-factor sign-in", () => {
     expect((await agent.post("/api/auth/login/2fa", { challenge: c1, code: totpCode(secret) })).json().error.code).toBe("mfa_challenge_expired");
 
     const c2 = (await agent.post("/api/auth/login", { email: T.adminEmail, password: PASSWORD })).json().challenge;
-    await sql("UPDATE tenant_users SET status = 'disabled' WHERE id = $1", [T.adminId]);
+    await sql("UPDATE tenant_users SET status = 'disabled', is_owner = false WHERE id = $1", [T.adminId]);
     expect((await agent.post("/api/auth/login/2fa", { challenge: c2, code: totpCode(secret) })).statusCode).toBe(401);
   });
 

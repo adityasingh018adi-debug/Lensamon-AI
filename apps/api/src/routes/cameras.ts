@@ -94,7 +94,7 @@ export default async function cameraRoutes(app: FastifyInstance) {
   // Users who can manage cameras see them all; everyone else sees only cameras granted to them.
   const viewerScope = (a: Auth, alias = "c") =>
     !a.permissions.has("cameras.manage")
-      ? `AND ${alias}.id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = '${a.userId}'::uuid)` : "";
+      ? `AND ${alias}.id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = '${a.userId}'::uuid)` : "";
   // a.userId comes from the server-side session, never from input.
 
   const runProbe = (input: ProbeInput) => cameraNet.probe(input, { resolve: cameraNet.resolve });

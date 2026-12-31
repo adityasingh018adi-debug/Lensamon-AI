@@ -1,4 +1,5 @@
 "use client";
+import { roleName } from "@/lib/roles";
 import Link from "next/link";
 import { use, useState } from "react";
 import { ArrowLeft, CalendarPlus, Pencil, RotateCcw, ShieldOff, ShieldCheck, Trash2, UserPlus } from "lucide-react";
@@ -13,7 +14,7 @@ type Detail = {
   tenant: Record<string, string | null> & { id: string; name: string; slug: string; status: string; deleted_at: string | null; purge_after: string | null; suspended_reason: string | null };
   subscription: null | { plan_name: string; plan_code: string; effective_status: string; billing_cycle: string; camera_limit: number; extra_cameras: number; total_camera_limit: number; price_paise: number; current_period_start: string; current_period_end: string; trial_ends_at: string | null; notes: string | null };
   history: { id: string; plan_name: string; status: string; billing_cycle: string; price_paise: number; current_period_start: string; current_period_end: string; created_at: string }[];
-  users: { id: string; email: string; full_name: string; role: string; status: string; last_login_at: string | null; totp_enabled: boolean }[];
+  users: { id: string; email: string; full_name: string; role: string; status: string; last_login_at: string | null; totp_enabled: boolean; is_owner: boolean; position: string | null }[];
   usage: { branches: number; cameras: number; cameras_online: number; cameras_ai: number; ai_events_30d: number; storage_bytes: number };
   payments: { id: string; amount_paise: number; status: string; method: string | null; captured_at: string | null; created_at: string }[];
 };
@@ -114,7 +115,7 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
               {data.users.map((u) => (
                 <tr key={u.id}>
                   <Td><div className="text-ink-100">{u.full_name}</div><div className="text-xs text-ink-400">{u.email}</div></Td>
-                  <Td>{u.role === "client_admin" ? "Client Admin" : "Viewer"}</Td>
+                  <Td>{u.is_owner ? <Badge tone="accent">Owner</Badge> : roleName(u)}</Td>
                   <Td><Badge tone={u.status === "active" ? "good" : u.status === "invited" ? "accent" : "neutral"}>{humanize(u.status)}</Badge></Td>
                   <Td>{u.totp_enabled ? <Badge tone="good">On</Badge> : <span className="text-xs text-ink-400">Off</span>}</Td>
                   <Td>{relative(u.last_login_at)}</Td>
@@ -126,6 +127,12 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
                     }}>Reset 2FA</Button>
                   )}{u.status === "invited" && !deleted && (
                     <Button variant="ghost" onClick={() => { setInvite(null); setDialog("invite"); void run(async () => setInvite((await api<{ invitation: { emailed: boolean; link: string | null } }>(`/platform/tenants/${id}/invitations`, { method: "POST", body: { userId: u.id } })).invitation), true); }}>Resend invite</Button>
+                  )}{u.role === "client_admin" && u.status === "active" && !u.is_owner && !deleted && (
+                    <Button variant="ghost" title="Use when the owner has left the company" onClick={() => {
+                      if (window.confirm(`Make ${u.full_name} the owner of ${t.name}? Check first that the company asked for this. The current owner stays a Client Admin.`)) {
+                        void run(() => api(`/platform/tenants/${id}/users/${u.id}/make-owner`, { method: "POST" }));
+                      }
+                    }}>Make owner</Button>
                   )}</Td>
                 </tr>
               ))}

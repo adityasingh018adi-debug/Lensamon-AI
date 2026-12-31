@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SYSTEM_CONTEXT } from "../src/db.js";
-import { Agent, createSuperAdmin, createTenant, makeApp, type TestCtx } from "./helpers.js";
+import { Agent, createSuperAdmin, createTenant, PASSWORD, makeApp, type TestCtx } from "./helpers.js";
 
 let t: TestCtx;
 let owner: Agent;
@@ -95,10 +95,10 @@ describe("client lifecycle", () => {
 describe("plans, settings and overview", () => {
   it("edits plan prices; the public pricing endpoint reflects it", async () => {
     const plans = (await owner.get("/api/platform/plans")).json().plans;
-    const growth = plans.find((p: { code: string }) => p.code === "growth");
-    expect((await owner.patch(`/api/platform/plans/${growth.id}`, { priceQuarterlyPaise: 499900 })).statusCode).toBe(200);
+    const business = plans.find((p: { code: string }) => p.code === "business");
+    expect((await owner.patch(`/api/platform/plans/${business.id}`, { priceQuarterlyPaise: 499900 })).statusCode).toBe(200);
     const pub = (await new Agent(t.app).get("/api/public/plans")).json().plans;
-    expect(pub.find((p: { code: string }) => p.code === "growth").price_quarterly_paise).toBe(499900);
+    expect(pub.find((p: { code: string }) => p.code === "business").price_quarterly_paise).toBe(499900);
   });
 
   it("refuses retention and grouping values that would delete evidence or break grouping", async () => {
@@ -145,9 +145,12 @@ describe("client admin user management", () => {
     const c = await createTenant(t.db, "LastAdmin");
     const admin = await new Agent(t.app).login(c.adminEmail);
     expect((await admin.patch(`/api/tenant/users/${c.adminId}`, { role: "client_viewer" })).json().error.code).toBe("self_change");
-    // Promote the viewer, then the original admin can be demoted by the new one.
+    // Promote the viewer, then the original admin can be demoted once they are no longer the owner.
     expect((await admin.patch(`/api/tenant/users/${c.viewerId}`, { role: "client_admin" })).statusCode).toBe(200);
     const second = await new Agent(t.app).login(c.viewerEmail);
+    // The owner is protected until they hand the account over.
+    expect((await second.patch(`/api/tenant/users/${c.adminId}`, { role: "client_viewer" })).json().error.code).toBe("is_owner");
+    expect((await admin.post(`/api/tenant/users/${c.viewerId}/make-owner`, { password: PASSWORD })).statusCode).toBe(200);
     expect((await second.patch(`/api/tenant/users/${c.adminId}`, { role: "client_viewer" })).statusCode).toBe(200);
     // Now `second` is the only admin: it cannot be removed by itself.
     expect((await second.del(`/api/tenant/users/${c.viewerId}`)).json().error.code).toBe("self_change");

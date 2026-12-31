@@ -13,7 +13,7 @@ type Item = { id: string; branch_id: string; branch: string; category: string; t
 type Point = { id: string; branch_id: string; branch: string; name: string; kind: string; min_c: number | null; max_c: number | null; times: string[] };
 type Place = { id: string; name: string; industry: string | null };
 type Template = { id: string; label: string; description: string; items: string[]; points: string[]; cameraChecks: string[] };
-type Setup = { branches: Place[]; templates: Template[]; shifts: Shift[]; cameras: Cam[]; items: Item[]; points: Point[]; categories: Record<string, string>; pointKinds: Record<string, string>; photoRetentionDays: number; photosAvailable: boolean; starter: { items: number; points: number; photoTimes: string[] }; packs?: { id: string; label: string; description: string; items: string[]; points: string[] }[] };
+type Setup = { branches: Place[]; templates: Template[]; shifts: Shift[]; canManageCompany: boolean; cameras: Cam[]; items: Item[]; points: Point[]; categories: Record<string, string>; pointKinds: Record<string, string>; photoRetentionDays: number; photosAvailable: boolean; starter: { items: number; points: number; photoTimes: string[] }; packs?: { id: string; label: string; description: string; items: string[]; points: string[] }[] };
 type Dialog = { kind: "cameras" } | { kind: "camera"; row: Cam } | { kind: "item"; row: Item | null } | { kind: "point"; row: Point | null };
 
 export default function HygieneSetupPage() {
@@ -105,17 +105,17 @@ export default function HygieneSetupPage() {
               </Row>))}</ul>)}
         </Card>
 
-        <ShiftCard shifts={d.shifts} reload={reload} />
+        {d.canManageCompany && <ShiftCard shifts={d.shifts} reload={reload} />}
 
         <Card>
           <CardHeader title="Camera photos" description={`Lensmon saves one photo from the camera at each time.`}
             action={d.cameras.length ? <Button className="shrink-0 whitespace-nowrap" onClick={() => setDialog({ kind: "cameras" })}>Set many cameras</Button> : undefined} />
-          <div className="flex flex-wrap items-center gap-3 border-b border-ink-700 px-5 py-3 text-sm text-ink-200">
+          {d.canManageCompany && <div className="flex flex-wrap items-center gap-3 border-b border-ink-700 px-5 py-3 text-sm text-ink-200">
             <label htmlFor="keep">Delete photos after</label>
             <Select id="keep" className="w-auto" disabled={busy} value={d.photoRetentionDays} onChange={(e) => void run(() => api("/tenant/hygiene/settings", { method: "PUT", body: { photoDays: Number(e.target.value) } }))}>
               {[...new Set([1, 3, 7, 30, 90, d.photoRetentionDays])].sort((x, y) => x - y).map((n) => <option key={n} value={n}>{n === 1 ? "24 hours" : `${n} days`}</option>)}</Select>
             <span className="text-xs text-ink-400">Results, names and notes stay. Download the daily report first if you need the photos.</span>
-          </div>
+          </div>}
           {!d.photosAvailable && <div className="p-5 pb-0"><Alert tone="warning">Live video is not enabled on this server, so photos cannot be taken.</Alert></div>}
           {!d.cameras.length ? <EmptyState title="No cameras yet" /> : (
             <ul className="divide-y divide-ink-700">{d.cameras.map((c) => (

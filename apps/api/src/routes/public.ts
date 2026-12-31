@@ -17,7 +17,7 @@ export default async function publicRoutes(app: FastifyInstance) {
   app.get("/api/public/plans", async () => {
     const r = await db.tx(ANON_CONTEXT, (c) =>
       c.query(`SELECT code, name, description, camera_limit, price_monthly_paise, price_quarterly_paise, price_yearly_paise,
-                      currency, features, trial_days, is_custom
+                      extra_camera_monthly_paise, currency, features, trial_days, is_custom
                FROM subscription_plans WHERE is_active AND is_public ORDER BY sort_order`));
     return { plans: r.rows };
   });

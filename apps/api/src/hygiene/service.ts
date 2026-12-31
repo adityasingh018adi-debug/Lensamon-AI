@@ -21,7 +21,7 @@ const moment = (day: string, time: string) => `((${day} + ${time}) AT TIME ZONE 
 /** viewerUserId set: only branches (and photos of cameras) granted to that Viewer. */
 export type Scope = { day: string; branchId: string | null; viewerUserId: string | null };
 const branchFilter = (col: string) => `AND ($2::uuid IS NULL OR ${col} = $2)
-  AND ($3::uuid IS NULL OR ${col} IN (SELECT vc.branch_id FROM cameras vc JOIN user_camera_grants vg ON vg.camera_id = vc.id AND vg.user_id = $3 WHERE vc.deleted_at IS NULL))`;
+  AND ($3::uuid IS NULL OR ${col} IN (SELECT branch_id FROM user_visible_branches WHERE user_id = $3))`;
 
 export async function hygieneDay(c: pg.PoolClient, s: Scope, now = new Date()) {
   const p = [s.day, s.branchId, s.viewerUserId];
@@ -34,7 +34,7 @@ export async function hygieneDay(c: pg.PoolClient, s: Scope, now = new Date()) {
     LEFT JOIN tenant_users u ON u.id = p.reviewed_by
     WHERE p.due_at >= ${moment("$1::date", "time '00:00'")} AND p.due_at < ${moment("($1::date + 1)", "time '00:00'")}
       AND ($2::uuid IS NULL OR cam.branch_id = $2)
-      AND ($3::uuid IS NULL OR p.camera_id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $3))
+      AND ($3::uuid IS NULL OR p.camera_id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $3))
     ORDER BY p.due_at DESC, cam.name`, p)).rows;
 
   const checklist = (await c.query(`
@@ -234,7 +234,7 @@ export async function hygieneRecipients(c: pg.PoolClient, tenantId: string, bran
     SELECT u.id, u.email, u.role, u.alert_email_min_priority FROM tenant_users u
     WHERE u.tenant_id = $1 AND u.status = 'active' AND u.deleted_at IS NULL
       AND (u.role = 'client_admin' OR (u.extra_permissions ? 'hygiene.record' AND EXISTS (
-        SELECT 1 FROM user_camera_grants g JOIN cameras cam ON cam.id = g.camera_id WHERE g.user_id = u.id AND cam.branch_id = $2 AND cam.deleted_at IS NULL)))`,
+        SELECT 1 FROM user_visible_branches g WHERE g.user_id = u.id AND g.branch_id = $2)))`,
     [tenantId, branchId])).rows as { id: string; email: string; role: string; alert_email_min_priority: string }[];
 }
 

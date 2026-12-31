@@ -48,7 +48,7 @@ export const SOLUTIONS: Solution[] = [
       { icon: Building2, title: "Every branch in one place", body: "Organise cameras by site. Live grids of 1, 4, 9 or 16 cameras with branch filters and favourites." },
       { icon: Bell, title: "Alerts your team can act on", body: "Each alert carries a snapshot and a confidence score. Staff verify or dismiss it, and every action is logged." },
       { icon: Clock, title: "No alert storms", body: "Cooldowns and event grouping turn one continuous event into one alert." },
-      { icon: User, title: "Roles and permissions", body: "Admins manage everything. Viewers see only the cameras and alerts you allow." },
+      { icon: User, title: "Roles and permissions", body: "Admins manage everything. Location Managers, Supervisors and Viewers see only the locations and cameras you allow." },
     ],
   },
 ];

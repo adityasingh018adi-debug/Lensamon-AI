@@ -3,10 +3,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { PlanFeature } from "@/components/PlanFeature";
 import { rupees } from "@/lib/format";
+import { bestPlan } from "@/lib/plan-math";
 
 export type PublicPlan = {
   code: string; name: string; description: string | null; camera_limit: number | null;
-  price_monthly_paise: number | null; price_quarterly_paise: number | null; price_yearly_paise: number | null;
+  price_monthly_paise: number | null; price_quarterly_paise: number | null; price_yearly_paise: number | null; extra_camera_monthly_paise: number | null;
   features: string[]; trial_days: number; is_custom: boolean;
 };
 
@@ -26,12 +27,14 @@ function details(p: PublicPlan): [string, string][] {
     ["Storage", "Video stays on your recorder. Alert snapshots included"],
     ["Locations", has("multi_branch") ? "Multiple locations" : "Best for one location"],
     ["Support", p.features.includes("dedicated_support") ? "Dedicated support" : has("priority_support") ? "Priority support" : "Standard support"],
-    ["More cameras", p.is_custom ? "Priced in your quote" : "Move to a larger plan"],
+    ["More cameras", p.is_custom ? "Priced in your quote" : p.extra_camera_monthly_paise ? `${rupees(p.extra_camera_monthly_paise)} each per month, or a larger plan` : "Move to a larger plan"],
   ];
 }
 
 export function PricingTable({ plans, full = false }: { plans: PublicPlan[]; full?: boolean }) {
   const [cycle, setCycle] = useState<"monthly" | "yearly">("monthly");
+  const [cameras, setCameras] = useState(8);
+  const fit = bestPlan(plans, cameras, cycle);
   const main = MAIN.map((c) => plans.find((p) => p.code === c)).filter((p): p is PublicPlan => !!p);
   const other = plans.filter((p) => !main.includes(p));
   const price = (p: PublicPlan) => (cycle === "monthly" ? p.price_monthly_paise : p.price_yearly_paise);
@@ -47,6 +50,26 @@ export function PricingTable({ plans, full = false }: { plans: PublicPlan[]; ful
               {cap(c)}
             </button>
           ))}
+        </div>
+      </div>
+      <div className="mb-8 grid gap-5 rounded-2xl border border-slate-200 bg-white p-6 md:grid-cols-[1fr_auto] md:items-center">
+        <div>
+          <label htmlFor="cams" className="font-semibold text-navy-900">How many cameras do you have?</label>
+          <div className="mt-3 flex items-center gap-4">
+            <input id="cams" type="range" min={1} max={64} value={Math.min(cameras, 64)} onChange={(e) => setCameras(Number(e.target.value))} className="h-10 w-full max-w-md accent-brand-600" />
+            <input type="number" min={1} max={1000} value={cameras} aria-label="Number of cameras" onChange={(e) => setCameras(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))}
+              className="h-10 w-20 rounded-lg border border-slate-300 px-3 text-center font-semibold tabular-nums text-navy-900" />
+          </div>
+        </div>
+        <div className="md:min-w-72 md:text-right" aria-live="polite">
+          {fit ? <>
+            <p className="text-sm text-slate-600">{fit.plan.name} plan{fit.extra ? ` + ${fit.extra} extra camera${fit.extra > 1 ? "s" : ""}` : `, up to ${fit.plan.camera_limit} cameras`}</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-navy-900">{rupees(fit.total)}<span className="text-sm font-normal text-slate-600"> /{per}, plus GST</span></p>
+            <p className="text-sm tabular-nums text-slate-600">About {rupees(Math.round(fit.total / cameras / (cycle === "yearly" ? 12 : 1)))} per camera each month</p>
+          </> : <>
+            <p className="font-semibold text-navy-900">This size gets its own price</p>
+            <Link href="/contact" className="text-sm font-semibold text-brand-600 hover:text-brand-700">Ask us for a quote</Link>
+          </>}
         </div>
       </div>
       <ul className="grid gap-6 lg:grid-cols-3">

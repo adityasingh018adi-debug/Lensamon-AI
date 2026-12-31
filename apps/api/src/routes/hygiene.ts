@@ -3,7 +3,8 @@
  *
  *  - reports.view     see the day and download the report (Viewers: only branches and cameras granted to them)
  *  - hygiene.record   take a photo, mark photos, fill in the checklist and temperatures (a Viewer may be granted this)
- *  - hygiene.manage   set up photo times, checklist items and temperature points (Client Admins)
+ *  - hygiene.manage   set up photo times, checklist items and temperature points (Client Admins; Location Managers for their locations)
+ *  - company.manage   shifts and how long photos are kept, for the whole company
  *
  * People make every judgement; nothing here is presented as AI detection.
  */
@@ -46,14 +47,13 @@ export default async function hygieneRoutes(app: FastifyInstance) {
 
   /** 404 for a branch or camera outside the caller's scope. */
   async function branch(c: pg.PoolClient, a: Auth, id: string) {
-    const b = (await c.query(`SELECT id, name FROM branches WHERE id = $1 AND ($2::uuid IS NULL OR id IN (
-      SELECT cam.branch_id FROM cameras cam JOIN user_camera_grants g ON g.camera_id = cam.id AND g.user_id = $2 WHERE cam.deleted_at IS NULL))`, [id, viewer(a)])).rows[0];
+    const b = (await c.query(`SELECT id, name FROM branches WHERE id = $1 AND ($2::uuid IS NULL OR id IN (SELECT branch_id FROM user_visible_branches WHERE user_id = $2))`, [id, viewer(a)])).rows[0];
     if (!b) throw notFound("Branch not found");
     return b as { id: string; name: string };
   }
   async function camera(c: pg.PoolClient, a: Auth, id: string) {
     const cam = (await c.query(`SELECT id, name FROM cameras WHERE id = $1 AND deleted_at IS NULL
-      AND ($2::uuid IS NULL OR id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $2))`, [id, viewer(a)])).rows[0];
+      AND ($2::uuid IS NULL OR id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $2))`, [id, viewer(a)])).rows[0];
     if (!cam) throw notFound("Camera not found");
     return cam as { id: string; name: string };
   }
@@ -74,17 +74,17 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       const data = await hygieneDay(c, s);
       const v = [viewer(a)];
       const cameras = (await c.query(`SELECT id, name, branch_id, status FROM cameras WHERE deleted_at IS NULL
-        AND ($1::uuid IS NULL OR id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $1)) ORDER BY name`, v)).rows;
-      const mine = new Set(cameras.map((x) => x.branch_id));
+        AND ($1::uuid IS NULL OR id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $1)) ORDER BY name`, v)).rows;
+      const mine = new Set(viewer(a) ? (await c.query("SELECT branch_id FROM user_visible_branches WHERE user_id = $1", v)).rows.map((x) => x.branch_id) : []);
       const branches = (await c.query("SELECT id, name FROM branches ORDER BY name")).rows.filter((b) => !viewer(a) || mine.has(b.id));
       const points = (await c.query("SELECT id, name, kind, branch_id, min_c, max_c FROM hygiene_temperature_points WHERE deleted_at IS NULL ORDER BY name")).rows
         .filter((x) => (!viewer(a) || mine.has(x.branch_id)) && (!s.branchId || x.branch_id === s.branchId));
       const photoCameras = (await c.query(`SELECT count(*)::int AS n FROM hygiene_photo_schedules s JOIN cameras cam ON cam.id = s.camera_id AND cam.deleted_at IS NULL
-        WHERE ($1::uuid IS NULL OR cam.branch_id = $1) AND ($2::uuid IS NULL OR cam.id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $2))`, [s.branchId, viewer(a)])).rows[0].n;
+        WHERE ($1::uuid IS NULL OR cam.branch_id = $1) AND ($2::uuid IS NULL OR cam.id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $2))`, [s.branchId, viewer(a)])).rows[0].n;
       const used = (await c.query(`SELECT EXISTS (SELECT 1 FROM hygiene_photo_schedules) OR EXISTS (SELECT 1 FROM hygiene_checklist_items WHERE deleted_at IS NULL)
         OR EXISTS (SELECT 1 FROM hygiene_temperature_points WHERE deleted_at IS NULL) AS yes`)).rows[0].yes;
       return { day: s.day, today: istDay(new Date()), ...data, cameras, branches, points, isSetUp: used, photoCameras, photoRetentionDays: await photoDays(c, a.tenantId), problems: PROBLEMS,
-        photosAvailable: config.MEDIA_GATEWAY_ENABLED, canRecord: a.permissions.has("hygiene.record"), canManage: a.permissions.has("hygiene.manage") };
+        photosAvailable: config.MEDIA_GATEWAY_ENABLED, canRecord: a.permissions.has("hygiene.record"), canManage: a.permissions.has("hygiene.manage"), canTeach: a.permissions.has("company.manage") };
     });
   });
 
@@ -166,7 +166,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
     const a = requireTenantPermission(req, "reports.view");
     const { id } = idParam.parse(req.params);
     return jpegReply(reply, await db.tx(dbContext(a), async (c) => sendPhoto((await c.query(`SELECT media_key FROM hygiene_photos WHERE id = $1
-      AND ($2::uuid IS NULL OR camera_id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $2))`, [id, viewer(a)])).rows[0]?.media_key ?? null, c)));
+      AND ($2::uuid IS NULL OR camera_id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $2))`, [id, viewer(a)])).rows[0]?.media_key ?? null, c)));
   });
 
   app.post("/photos", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
@@ -197,7 +197,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       await c.query("SELECT pg_advisory_xact_lock(hashtextextended('hygiene-all:' || $1, 0))", [a.tenantId]);
       const cams = (await c.query(`SELECT cam.id, EXISTS (SELECT 1 FROM hygiene_photos p WHERE p.camera_id = cam.id AND p.status = 'pending' AND p.source = 'manual') AS busy
         FROM hygiene_photo_schedules s JOIN cameras cam ON cam.id = s.camera_id AND cam.deleted_at IS NULL
-        WHERE ($1::uuid IS NULL OR cam.branch_id = $1) AND ($2::uuid IS NULL OR cam.id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $2))`, [branchId ?? null, viewer(a)])).rows;
+        WHERE ($1::uuid IS NULL OR cam.branch_id = $1) AND ($2::uuid IS NULL OR cam.id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $2))`, [branchId ?? null, viewer(a)])).rows;
       if (!cams.length) throw badRequest("No cameras are chosen for photos. Choose them in Set up.", "no_photo_cameras");
       const free = cams.filter((x) => !x.busy).map((x) => x.id);
       if (!free.length) throw conflict("Photos are already being taken.", "photo_pending");
@@ -214,7 +214,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       .refine((x) => x.review === "ok" || x.problems.length > 0, { message: "Choose what is wrong", path: ["problems"] }).parse(req.body);
     return db.tx(dbContext(a), async (c) => {
       const p = (await c.query(`SELECT id, status, review FROM hygiene_photos WHERE id = $1
-        AND ($2::uuid IS NULL OR camera_id IN (SELECT camera_id FROM user_camera_grants WHERE user_id = $2)) FOR UPDATE`, [id, viewer(a)])).rows[0];
+        AND ($2::uuid IS NULL OR camera_id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $2)) FOR UPDATE`, [id, viewer(a)])).rows[0];
       if (!p) throw notFound("Photo not found");
       if (p.status !== "captured") throw conflict("There is no photo to check yet.", "no_photo");
       const problems = b.review === "ok" ? [] : [...new Set(b.problems)];
@@ -312,19 +312,20 @@ export default async function hygieneRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------------ set-up (Client Admins)
   app.get("/setup", async (req) => {
     const a = requireTenantPermission(req, "hygiene.manage");
+    const v = [viewer(a)], mine = (col: string) => `AND ($1::uuid IS NULL OR ${col} IN (SELECT branch_id FROM user_visible_branches WHERE user_id = $1))`;
     return db.tx(dbContext(a), async (c) => ({
-      branches: (await c.query("SELECT id, name, industry FROM branches ORDER BY name")).rows,
-      shifts: await loadShifts(c, a.tenantId),
+      branches: (await c.query(`SELECT id, name, industry FROM branches WHERE true ${mine("id")} ORDER BY name`, v)).rows,
+      shifts: await loadShifts(c, a.tenantId), canManageCompany: a.permissions.has("company.manage"),
       templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: t.label, description: t.description, items: t.items.map((i) => i.title), points: t.points.map((i) => i.name), cameraChecks: t.cameraChecks })),
       cameras: (await c.query(`SELECT cam.id, cam.name, b.name AS branch, cam.status, s.days, s.is_active,
           (SELECT array_agg(to_char(x, 'HH24:MI') ORDER BY x) FROM unnest(s.times) x) AS times
         FROM cameras cam JOIN branches b ON b.id = cam.branch_id LEFT JOIN hygiene_photo_schedules s ON s.camera_id = cam.id
-        WHERE cam.deleted_at IS NULL ORDER BY b.name, cam.name`)).rows,
+        WHERE cam.deleted_at IS NULL AND ($1::uuid IS NULL OR cam.id IN (SELECT camera_id FROM user_visible_cameras WHERE user_id = $1)) ORDER BY b.name, cam.name`, v)).rows,
       items: (await c.query(`SELECT i.id, i.branch_id, b.name AS branch, i.category, i.title, to_char(i.due_time, 'HH24:MI') AS due_time, i.days, i.photo_required
-        FROM hygiene_checklist_items i JOIN branches b ON b.id = i.branch_id WHERE i.deleted_at IS NULL ORDER BY b.name, i.due_time, i.title`)).rows,
+        FROM hygiene_checklist_items i JOIN branches b ON b.id = i.branch_id WHERE i.deleted_at IS NULL ${mine("i.branch_id")} ORDER BY b.name, i.due_time, i.title`, v)).rows,
       points: (await c.query(`SELECT t.id, t.branch_id, b.name AS branch, t.name, t.kind, t.min_c, t.max_c,
           coalesce((SELECT array_agg(to_char(x, 'HH24:MI') ORDER BY x) FROM unnest(t.times) x), '{}') AS times
-        FROM hygiene_temperature_points t JOIN branches b ON b.id = t.branch_id WHERE t.deleted_at IS NULL ORDER BY b.name, t.name`)).rows,
+        FROM hygiene_temperature_points t JOIN branches b ON b.id = t.branch_id WHERE t.deleted_at IS NULL ${mine("t.branch_id")} ORDER BY b.name, t.name`, v)).rows,
       starter: { items: STARTER_ITEMS.length, points: STARTER_POINTS.length, photoTimes: STARTER_PHOTO_TIMES },
       packs: Object.entries(PACKS).map(([id, p]) => ({ id, label: p.label, description: p.description, items: p.items.map((i) => i.title), points: p.points.map((i) => i.name) })), categories: CATEGORIES, pointKinds: POINT_KINDS, photoRetentionDays: await photoDays(c, a.tenantId),
       photosAvailable: config.MEDIA_GATEWAY_ENABLED,
@@ -363,6 +364,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
     const a = requireTenantPermission(req, "hygiene.manage");
     const { id } = idParam.parse(req.params);
     return db.tx(dbContext(a), async (c) => {
+      await camera(c, a, id);
       if (!(await c.query("DELETE FROM hygiene_photo_schedules WHERE camera_id = $1", [id])).rowCount) throw notFound("No photo times are set for this camera");
       await audit(c, { ...meta(req, a), action: "hygiene.photo_schedule_removed", targetType: "camera", targetId: id });
       return { ok: true };
@@ -370,7 +372,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
   });
 
   app.put("/settings", async (req) => {
-    const a = requireTenantPermission(req, "hygiene.manage");
+    const a = requireTenantPermission(req, "company.manage");
     const b = z.object({ photoDays: z.number().int().min(1).max(90) }).parse(req.body);
     return db.tx(dbContext(a), async (c) => {
       await c.query(`INSERT INTO hygiene_settings (tenant_id, photo_days, updated_by) VALUES ($1, $2, $3)
@@ -385,7 +387,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
 
   /** Company-wide. Scores are worked out when they are shown, so this also regroups past days. */
   app.put("/shifts", async (req) => {
-    const a = requireTenantPermission(req, "hygiene.manage");
+    const a = requireTenantPermission(req, "company.manage");
     const b = z.object({ shifts: z.array(z.object({ name: z.string().trim().min(1).max(30), start: time })).min(1).max(4) }).parse(req.body);
     const shifts = [...b.shifts].sort((x, y) => (x.start < y.start ? -1 : 1));
     if (new Set(shifts.map((s) => s.name.toLowerCase())).size < shifts.length) throw badRequest("Give each shift a different name.");
@@ -432,7 +434,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       const { id } = idParam.parse(req.params);
       const b = r.body.parse(req.body);
       return db.tx(dbContext(a), async (c) => {
-        if (!(await c.query(`UPDATE ${r.table} SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL`, [id])).rowCount) throw notFound();
+        if (!(await c.query(`UPDATE ${r.table} SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR branch_id IN (SELECT branch_id FROM user_visible_branches WHERE user_id = $2))`, [id, viewer(a)])).rowCount) throw notFound();
         await branch(c, a, b.branchId);
         const next = await r.add(c, a, b as never);
         await audit(c, { ...meta(req, a), action: `hygiene.${r.what}_changed`, targetType: r.table, targetId: next, metadata: { replaces: id, ...b } });
@@ -443,7 +445,7 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       const a = requireTenantPermission(req, "hygiene.manage");
       const { id } = idParam.parse(req.params);
       return db.tx(dbContext(a), async (c) => {
-        if (!(await c.query(`UPDATE ${r.table} SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL`, [id])).rowCount) throw notFound();
+        if (!(await c.query(`UPDATE ${r.table} SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL AND ($2::uuid IS NULL OR branch_id IN (SELECT branch_id FROM user_visible_branches WHERE user_id = $2))`, [id, viewer(a)])).rowCount) throw notFound();
         await audit(c, { ...meta(req, a), action: `hygiene.${r.what}_removed`, targetType: r.table, targetId: id });
         return { ok: true };
       });

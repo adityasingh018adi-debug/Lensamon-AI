@@ -1,6 +1,6 @@
 /**
  * Training photos for the hairnet, mask and gloves module (/api/tenant/training). Client Admins only
- * (hygiene.manage): turn collecting on or off, mark photos, delete them. Nothing here detects PPE.
+ * (company.manage): turn collecting on or off, mark photos, delete them. Nothing here detects PPE.
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -20,7 +20,7 @@ export async function trainingRoutes(app: FastifyInstance) {
   const meta = (req: FastifyRequest, a: Auth) => ({ tenantId: a.tenantId, actorUserId: a.userId, actorRole: a.role, ip: req.ip, userAgent: req.headers["user-agent"] ?? null });
 
   app.get("/", async (req) => {
-    const a = requireTenantPermission(req, "hygiene.manage");
+    const a = requireTenantPermission(req, "company.manage");
     return db.tx(dbContext(a), async (c) => {
       const s = (await c.query(`SELECT s.is_active, to_char(s.start_time, 'HH24:MI') AS start, to_char(s.end_time, 'HH24:MI') AS end, s.every_min, s.consent_at, u.full_name AS consent_by
         FROM training_settings s LEFT JOIN tenant_users u ON u.id = s.consent_by`)).rows[0] ?? null;
@@ -37,7 +37,7 @@ export async function trainingRoutes(app: FastifyInstance) {
   });
 
   app.put("/settings", async (req) => {
-    const a = requireTenantPermission(req, "hygiene.manage");
+    const a = requireTenantPermission(req, "company.manage");
     const b = z.object({ isActive: z.boolean(), cameraIds: z.array(uuid).max(200).transform((x) => [...new Set(x)]), start: time, end: time,
       everyMin: z.union([z.literal(5), z.literal(10), z.literal(20), z.literal(30), z.literal(60)]), staffInformed: z.boolean().default(false) })
       .refine((x) => x.start < x.end, { message: "The end must be later than the start", path: ["end"] }).parse(req.body);
@@ -65,13 +65,13 @@ export async function trainingRoutes(app: FastifyInstance) {
   });
 
   app.get("/samples", async (req) => {
-    const a = requireTenantPermission(req, "hygiene.manage");
+    const a = requireTenantPermission(req, "company.manage");
     return db.tx(dbContext(a), async (c) => ({ samples: (await c.query(`SELECT p.id, p.taken_at, cam.name AS camera FROM training_samples p JOIN cameras cam ON cam.id = p.camera_id
       WHERE p.labelled_at IS NULL ORDER BY p.taken_at, p.id LIMIT 30`)).rows }));
   });
 
   app.get("/samples/:id/image", async (req, reply) => {
-    const a = requireTenantPermission(req, "hygiene.manage");
+    const a = requireTenantPermission(req, "company.manage");
     const { id } = idParam.parse(req.params);
     const jpeg = await db.tx(dbContext(a), async (c) => readPhoto(c, (await c.query("SELECT media_key FROM training_samples WHERE id = $1", [id])).rows[0]?.media_key ?? null, app.deps.objects));
     if (!jpeg) throw notFound("Photo not found or deleted");
@@ -79,7 +79,7 @@ export async function trainingRoutes(app: FastifyInstance) {
   });
 
   app.post("/samples/:id/label", async (req) => {
-    const a = requireTenantPermission(req, "hygiene.manage");
+    const a = requireTenantPermission(req, "company.manage");
     const { id } = idParam.parse(req.params);
     const b = z.object({ hairnet: label, mask: label, gloves: label }).parse(req.body);
     return db.tx(dbContext(a), async (c) => {
@@ -91,7 +91,7 @@ export async function trainingRoutes(app: FastifyInstance) {
 
   /** A photo that is not a person, or that someone wants removed. Its marks go with it. */
   app.delete("/samples/:id", async (req) => {
-    const a = requireTenantPermission(req, "hygiene.manage");
+    const a = requireTenantPermission(req, "company.manage");
     const { id } = idParam.parse(req.params);
     return db.tx(dbContext(a), async (c) => {
       const r = await c.query("DELETE FROM media_objects WHERE key = (SELECT media_key FROM training_samples WHERE id = $1)", [id]);
@@ -103,7 +103,7 @@ export async function trainingRoutes(app: FastifyInstance) {
 
   /** Stops collecting and deletes every training photo and mark. */
   app.delete("/", async (req) => {
-    const a = requireTenantPermission(req, "hygiene.manage");
+    const a = requireTenantPermission(req, "company.manage");
     return db.tx(dbContext(a), async (c) => {
       await c.query("UPDATE training_settings SET is_active = false, updated_at = now()");
       const deleted = (await c.query("DELETE FROM media_objects WHERE key IN (SELECT media_key FROM training_samples)")).rowCount ?? 0;

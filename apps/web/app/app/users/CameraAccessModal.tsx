@@ -5,8 +5,8 @@ import { Alert, Button, Input, Modal, Spinner } from "@/components/ui";
 
 type Cam = { id: string; name: string; branch_name: string; location: string | null };
 
-/** Chooses which cameras a viewer may see. Admins always see every camera. */
-export function CameraAccessModal({ user, onClose }: { user: { id: string; full_name: string }; onClose: () => void }) {
+/** Chooses single cameras a viewer may see, on top of whole locations. Admins always see every camera. */
+export function CameraAccessModal({ user, locations, onClose }: { user: { id: string; full_name: string }; locations: string[]; onClose: () => void }) {
   const [cams, setCams] = useState<Cam[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("");
@@ -40,7 +40,7 @@ export function CameraAccessModal({ user, onClose }: { user: { id: string; full_
     <Modal open title={`Camera access: ${user.full_name}`} onClose={onClose}>
       <div className="space-y-4">
         {error && <Alert tone="critical">{error}</Alert>}
-        <p className="text-sm text-ink-300">This viewer can watch only the cameras ticked here, and sees only their alerts and health.</p>
+        <p className="text-sm text-ink-300">{locations.length ? `This person already has every camera at ${locations.join(", ")}. Tick single cameras to add more.` : "This person can watch only the cameras ticked here, and sees only their alerts and health."}</p>
         {!cams ? <Spinner /> : cams.length === 0 ? <p className="text-sm text-ink-400">There are no cameras yet.</p> : <>
           <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter cameras" aria-label="Filter cameras" />
           <div className="max-h-80 space-y-4 overflow-y-auto pr-1">

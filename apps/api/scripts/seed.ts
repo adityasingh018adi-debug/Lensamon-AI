@@ -39,8 +39,8 @@ await db.tx(SYSTEM_CONTEXT, async (c) => {
       [d.name, d.slug, d.city, d.users[0]![0]])).rows[0];
     for (const b of d.branches) await c.query("INSERT INTO branches (tenant_id, name, city) VALUES ($1, $2, $3)", [t.id, b, d.city]);
     for (const [email, name, role] of d.users) {
-      await c.query("INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status) VALUES ($1, $2, $3, $4, $5, 'active')",
-        [t.id, role, email, name, hash]);
+      await c.query("INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status, is_owner) VALUES ($1, $2, $3, $4, $5, 'active', $6)",
+        [t.id, role, email, name, hash, email === d.users.find((u) => u[2] === "client_admin")?.[0]]);
     }
     await assignSubscription(c, t.id, { planCode: d.plan, billingCycle: "monthly", mode: d.mode, notes: "demo" }, null, 14);
     console.log(`created: ${d.name}`);

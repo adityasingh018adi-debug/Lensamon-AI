@@ -127,7 +127,7 @@ async function notify(c: pg.PoolClient, cam: CameraRow, rule: RuleRow, alertId: 
     `SELECT u.id, u.email, u.full_name, u.alert_email_min_priority FROM tenant_users u
      WHERE u.tenant_id = $1 AND u.status = 'active' AND u.deleted_at IS NULL
        AND (u.role = 'client_admin' OR u.extra_permissions ? 'cameras.manage'
-            OR EXISTS (SELECT 1 FROM user_camera_grants g WHERE g.user_id = u.id AND g.camera_id = $2))`,
+            OR EXISTS (SELECT 1 FROM user_visible_cameras g WHERE g.user_id = u.id AND g.camera_id = $2))`,
     [cam.tenant_id, cam.id])).rows as { id: string; email: string; full_name: string; alert_email_min_priority: string }[];
 
   const when = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, dateStyle: "medium", timeStyle: "medium" }).format(ev.frameTs);
@@ -187,7 +187,7 @@ export async function assignablePeople(c: pg.PoolClient, cameraId: string): Prom
     `SELECT u.id, u.full_name, u.email, u.alert_email_min_priority FROM tenant_users u
      WHERE u.status = 'active' AND u.deleted_at IS NULL
        AND (u.role = 'client_admin' OR (u.role = 'client_viewer' AND u.extra_permissions ? 'alerts.manage'
-            AND (u.extra_permissions ? 'cameras.manage' OR EXISTS (SELECT 1 FROM user_camera_grants g WHERE g.user_id = u.id AND g.camera_id = $1))))
+            AND (u.extra_permissions ? 'cameras.manage' OR EXISTS (SELECT 1 FROM user_visible_cameras g WHERE g.user_id = u.id AND g.camera_id = $1))))
      ORDER BY u.full_name`, [cameraId])).rows;
 }
 

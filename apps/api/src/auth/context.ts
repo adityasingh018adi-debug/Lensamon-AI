@@ -19,7 +19,14 @@ export const ROLE_PERMISSIONS: Record<Exclude<Role, "super_admin">, readonly Per
 };
 
 /** Extra permissions a Client Admin may explicitly grant to a Viewer. */
-export const VIEWER_GRANTABLE: readonly Permission[] = ["alerts.manage", "cameras.manage", "billing.manage", "support.manage", "hygiene.record"];
+export const VIEWER_GRANTABLE: readonly Permission[] = ["alerts.manage", "cameras.manage", "billing.manage", "support.manage", "hygiene.record", "hygiene.manage"];
+
+/** Fixed permission sets for people who work at given locations. Stored in extra_permissions, so every check stays the same. */
+export const POSITIONS = {
+  location_manager: ["alerts.manage", "support.manage", "hygiene.record", "hygiene.manage"],
+  supervisor: ["alerts.manage", "hygiene.record"],
+} as const satisfies Record<string, readonly Permission[]>;
+export type Position = keyof typeof POSITIONS;
 
 export type Auth = {
   sessionId: string;
