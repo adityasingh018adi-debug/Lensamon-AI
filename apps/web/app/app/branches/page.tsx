@@ -30,7 +30,7 @@ export default function BranchesPage() {
 
   return (
     <>
-      <PageHeader title="Branches" description="Your sites and locations. Cameras are assigned to a branch."
+      <PageHeader title="Locations" description="Your sites. Every camera belongs to a location (branch)."
         actions={manage && <Button onClick={() => { setFormError(null); setEditing("new"); }}><Plus className="size-4" /> Add branch</Button>} />
       <Card>
         {data.branches.length === 0 ? (

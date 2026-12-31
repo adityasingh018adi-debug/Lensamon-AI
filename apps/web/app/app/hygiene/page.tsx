@@ -63,7 +63,7 @@ export default function HygienePage() {
   const report = (f: string) => `/api/tenant/hygiene/report?format=${f}&day=${d.day}${branch ? `&branchId=${branch}` : ""}`;
   return (
     <>
-      <PageHeader title="Kitchen hygiene" description="Daily checklist, temperatures and camera photos. Your team marks every result; this section does not use AI."
+      <PageHeader title="Food safety" description="Daily checklist, temperatures and camera photos. Your team marks every result; this section does not use AI."
         actions={<div className="flex flex-wrap gap-2">
           {d.canRecord && isToday && d.photosAvailable && d.photoCameras > 0 && <Button className="whitespace-nowrap" disabled={batch?.busy || left > 0} onClick={() => void takeAll()}><Camera className="size-4" /> {left > 0 ? `Taking photos, ${left} left` : `Photos from all ${d.photoCameras} cameras`}</Button>}
           <a href={report("pdf")} download className="inline-flex h-10 items-center whitespace-nowrap gap-2 rounded-lg border border-ink-600 bg-ink-800 px-4 text-sm font-medium text-ink-100 hover:border-ink-400"><FileDown className="size-4" /> Daily report (PDF)</a>

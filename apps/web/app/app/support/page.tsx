@@ -18,7 +18,7 @@ export default function SupportPage() {
   const { data, error } = useApi<{ tickets: Ticket[]; counts: { active: number; awaiting_you: number; total: number } }>(`/tenant/support/tickets?status=${tab}`);
   return (
     <>
-      <PageHeader title="Support" description="Ask Lensmon AI for help. We reply by email and here."
+      <PageHeader title="Help and support" description="Ask Lensmon AI for help. We reply by email and here."
         actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" /> New ticket</Button>} />
       {data && data.counts.awaiting_you > 0 && <div className="mb-4"><Alert tone="warning">{data.counts.awaiting_you} ticket{data.counts.awaiting_you === 1 ? " is" : "s are"} waiting for your reply.</Alert></div>}
       <div className="mb-4 flex gap-1" role="tablist">

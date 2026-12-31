@@ -9,7 +9,7 @@ const btn: Record<BtnVariant, string> = {
   primary: "bg-accent-600 text-white hover:bg-accent-700 disabled:bg-accent-700/60",
   secondary: "border border-ink-600 bg-ink-800 text-ink-100 hover:bg-ink-750 hover:border-ink-400",
   ghost: "text-ink-200 hover:bg-ink-750 hover:text-white",
-  danger: "bg-critical/90 text-white hover:bg-critical",
+  danger: "bg-critical-strong text-white hover:brightness-110",
 };
 const btnBase = "inline-flex items-center justify-center gap-2 rounded-lg px-3.5 h-9 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60";
 
@@ -21,7 +21,7 @@ export function ButtonLink({ variant = "primary", className, ...p }: ComponentPr
 }
 
 export function Card({ className, ...p }: ComponentProps<"div">) {
-  return <div className={cx("rounded-xl border border-ink-700 bg-ink-800/70", className)} {...p} />;
+  return <div className={cx("lm-card rounded-xl border border-ink-700", className)} {...p} />;
 }
 export function CardHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
@@ -72,7 +72,7 @@ type Tone = "neutral" | "accent" | "good" | "warning" | "serious" | "critical";
 const tones: Record<Tone, string> = {
   neutral: "bg-ink-700/70 text-ink-200 ring-ink-600",
   accent: "bg-accent-500/12 text-accent-300 ring-accent-500/30",
-  good: "bg-good/12 text-[#4ade80] ring-good/30",
+  good: "bg-good/12 text-good ring-good/30",
   warning: "bg-warning/12 text-warning ring-warning/30",
   serious: "bg-serious/12 text-serious ring-serious/30",
   critical: "bg-critical/12 text-[#f87171] ring-critical/30",
@@ -96,7 +96,7 @@ export function SubscriptionBadge({ status }: { status: string | null | undefine
 /** KPI tile. `value` must come from real data; pass null to show an em dash. */
 export function Stat({ label, value, sub, icon, tone }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; tone?: "good" | "critical" | "warning" }) {
   return (
-    <Card className="px-4 py-4">
+    <Card className="lm-lift px-4 py-4">
       <div className="flex items-center justify-between text-xs font-medium text-ink-300">
         <span>{label}</span>
         <span className={cx("text-ink-400", tone === "good" && "text-good", tone === "critical" && "text-critical", tone === "warning" && "text-warning")}>{icon}</span>
@@ -135,7 +135,7 @@ export function Modal({ open, title, onClose, children, width = "max-w-lg" }: { 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink-950/80 p-4 pt-[8vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cx("w-full rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50", width)}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx("lm-pop w-full rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50", width)}>
         <div className="flex items-center justify-between border-b border-ink-700 px-5 py-3.5">
           <h2 className="text-sm font-semibold text-white">{title}</h2>
           <button onClick={onClose} className="rounded-md px-2 text-lg leading-none text-ink-300 hover:text-white" aria-label="Close">×</button>
@@ -144,6 +144,11 @@ export function Modal({ open, title, onClose, children, width = "max-w-lg" }: { 
       </div>
     </div>
   );
+}
+
+/** Grey blocks in the shape of the page while its data loads. */
+export function Skeleton({ className }: { className?: string }) {
+  return <div className={cx("lm-skeleton", className)} aria-hidden />;
 }
 
 export function Spinner() {

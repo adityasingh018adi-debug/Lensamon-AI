@@ -76,7 +76,7 @@ export default function AlertsPage() {
 
   return (
     <>
-      <PageHeader title="AI alerts" description="Alerts raised by AI rules on cameras you can see. Repeat detections are grouped into one alert."
+      <PageHeader title="Violations and alerts" description="Alerts raised by AI rules on cameras you can see. Repeat detections are grouped into one alert."
         actions={can("cameras.manage") ? <ButtonLink variant="secondary" href="/app/ai">AI set-up</ButtonLink> : undefined} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Need attention" value={c.needs_action} sub={`${c.acknowledged} acknowledged`} tone={c.needs_action ? "warning" : undefined} />

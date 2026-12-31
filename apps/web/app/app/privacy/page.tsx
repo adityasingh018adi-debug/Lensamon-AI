@@ -43,7 +43,7 @@ export default function PrivacyPage() {
 
   return (
     <>
-      <PageHeader title="Privacy & data" description="Security policy, how long your data is kept, data export and account deletion." />
+      <PageHeader title="Privacy and data" description="Security policy, how long your data is kept, data export and account deletion." />
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

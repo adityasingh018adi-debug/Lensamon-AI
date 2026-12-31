@@ -38,7 +38,7 @@ export default function UsersPage() {
 
   return (
     <>
-      <PageHeader title="Users & access" description="Client Admins manage the company account. Viewers have read-only access to authorised cameras, alerts and reports."
+      <PageHeader title="Team and access" description="Client Admins manage the company account. Viewers have read-only access to authorised cameras, alerts and reports."
         actions={<Button onClick={() => openDialog("invite")}><UserPlus className="size-4" /> Invite user</Button>} />
       <Card>
         <Table>

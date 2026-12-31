@@ -56,6 +56,9 @@ describe("API isolation", () => {
 
   it("dashboard counts only the caller's cameras", async () => {
     expect((await adminA.get("/api/tenant/overview")).json().cameras.total).toBe(0);
+    // Another company's location shows nothing: no cameras, names or counts.
+    expect((await adminA.get(`/api/tenant/overview?branchId=${B.branchId}`)).json()).toMatchObject({ cameras: { total: 0 }, network: [], charts: { branchHealth: [] } });
+    expect((await adminA.get("/api/tenant/overview?branchId=x' OR 1=1")).statusCode).toBe(400);
     expect((await adminB.get("/api/tenant/overview")).json().cameras.total).toBe(1);
   });
 

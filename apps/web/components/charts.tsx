@@ -133,7 +133,7 @@ export function StatusStack({ rows, empty }: { rows: { name: string; cameras: nu
 }
 
 /** Single-series line on a 0–100 scale (e.g. uptime %). A null value is a day with no data: the line breaks there. */
-export function PercentLine({ data, empty, label = "Uptime percentage line chart" }: { data: { label: string; value: number | null; hint?: string }[]; empty: ReactNode; label?: string }) {
+export function PercentLine({ data, empty, label = "Uptime percentage line chart", noData = "no health checks" }: { data: { label: string; value: number | null; hint?: string }[]; empty: ReactNode; label?: string; noData?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   if (data.filter((d) => d.value !== null).length < 1 || data.length < 2) return <ChartEmpty>{empty}</ChartEmpty>;
   const W = 600, H = 176, padL = 32, padB = 22, padT = 8;
@@ -174,7 +174,7 @@ export function PercentLine({ data, empty, label = "Uptime percentage line chart
       </svg>
       {h && (
         <Tooltip x={`${(x(hover!) / W) * 100}%`} y={h.value === null ? padT + 20 : y(h.value) * 0.85}>
-          {h.value === null ? <span className="text-ink-300">{h.hint ?? h.label} · no health checks</span>
+          {h.value === null ? <span className="text-ink-300">{h.hint ?? h.label} · {noData}</span>
             : <><b className="tabular-nums">{h.value}%</b> <span className="text-ink-300">· {h.hint ?? h.label}</span></>}
         </Tooltip>
       )}

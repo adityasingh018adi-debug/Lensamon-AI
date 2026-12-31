@@ -13,7 +13,7 @@ export default function ReportsPage() {
   const viewer = me.user.role === "client_viewer";
   return (
     <>
-      <PageHeader title="Reports" description={viewer ? "Alerts, uptime and AI activity for the cameras shared with you." : "Alerts, camera uptime and AI activity across your company."} />
+      <PageHeader title="Analytics and reports" description={viewer ? "Alerts, uptime and AI activity for the cameras shared with you." : "Alerts, camera uptime and AI activity across your company."} />
       {filters.error && <Alert tone="critical">{filters.error}</Alert>}
       {filters.data && <FilterBar state={state} filters={filters.data} />}
       {error && <div className="mb-4"><Alert tone="critical">{error}</Alert></div>}

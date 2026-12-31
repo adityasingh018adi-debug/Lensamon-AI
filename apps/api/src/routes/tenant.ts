@@ -36,47 +36,60 @@ export default async function tenantRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------------ dashboard
   app.get("/overview", async (req) => {
     const a = requireTenantPermission(req, "cameras.view");
+    const { branchId } = z.object({ branchId: z.uuid().optional() }).parse(req.query);
     return db.tx(dbContext(a), async (c) => {
-      const scope = cameraScope(a);
+      // branchId is a checked uuid, and RLS still limits it to this company's cameras.
+      const scope = `${cameraScope(a)} ${branchId ? `AND c.id IN (SELECT id FROM cameras WHERE branch_id = '${branchId}'::uuid)` : ""}`;
       const [cams] = (await c.query(`
         SELECT count(*)::int AS total,
                count(*) FILTER (WHERE status = 'online')::int AS online,
                count(*) FILTER (WHERE status IN ('offline','auth_failed','error'))::int AS offline,
                count(*) FILTER (WHERE status = 'unstable')::int AS unstable,
                count(*) FILTER (WHERE status = 'not_configured')::int AS not_configured,
-               count(*) FILTER (WHERE ai_enabled)::int AS ai_enabled
+               count(*) FILTER (WHERE ai_enabled)::int AS ai_enabled,
+               count(*) FILTER (WHERE ai_enabled AND ai_status = 'active' AND ai_last_seen_at > now() - interval '5 minutes')::int AS ai_active,
+               count(*) FILTER (WHERE ai_enabled AND ai_status = 'error')::int AS ai_error
         FROM cameras c WHERE deleted_at IS NULL ${scope}`)).rows;
       const [alerts] = (await c.query(`
         SELECT count(*) FILTER (WHERE first_seen_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today,
+               count(*) FILTER (WHERE first_seen_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') - interval '1 day') AT TIME ZONE 'Asia/Kolkata'
+                                  AND first_seen_at < now() - interval '1 day')::int AS yesterday_by_now,
                count(*) FILTER (WHERE priority = 'critical' AND status IN ('open','notified','acknowledged'))::int AS critical_open,
                count(*) FILTER (WHERE status IN ('open','notified'))::int AS pending
-        FROM alerts al WHERE true ${scope.replace("c.id", "al.camera_id")}`)).rows;
+        FROM alerts al WHERE true ${scope.replaceAll("c.id", "al.camera_id")}`)).rows;
       const [events] = (await c.query(`
         SELECT count(*) FILTER (WHERE frame_ts >= date_trunc('day', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata')::int AS today
-        FROM ai_events e WHERE true ${scope.replace("c.id", "e.camera_id")}`)).rows;
+        FROM ai_events e WHERE true ${scope.replaceAll("c.id", "e.camera_id")}`)).rows;
       const daily = (await c.query(`
         SELECT to_char(d, 'YYYY-MM-DD') AS day, count(e.id)::int AS events
         FROM generate_series((now() AT TIME ZONE 'Asia/Kolkata')::date - 13, (now() AT TIME ZONE 'Asia/Kolkata')::date, interval '1 day') d
-        LEFT JOIN ai_events e ON (e.frame_ts AT TIME ZONE 'Asia/Kolkata')::date = d::date ${scope.replace("c.id", "e.camera_id")}
+        LEFT JOIN ai_events e ON (e.frame_ts AT TIME ZONE 'Asia/Kolkata')::date = d::date ${scope.replaceAll("c.id", "e.camera_id")}
         GROUP BY d ORDER BY d`)).rows;
       const categories = (await c.query(`
         SELECT detection_type, count(*)::int AS events FROM ai_events e
-        WHERE frame_ts > now() - interval '30 days' ${scope.replace("c.id", "e.camera_id")}
+        WHERE frame_ts > now() - interval '30 days' ${scope.replaceAll("c.id", "e.camera_id")}
         GROUP BY detection_type ORDER BY events DESC`)).rows;
       const branchHealth = (await c.query(`
         SELECT b.id, b.name,
                count(c.id)::int AS cameras,
                count(c.id) FILTER (WHERE c.status = 'online')::int AS online,
                count(c.id) FILTER (WHERE c.status IN ('offline','auth_failed','error'))::int AS offline,
-               count(c.id) FILTER (WHERE c.status = 'unstable')::int AS unstable
+               count(c.id) FILTER (WHERE c.status = 'unstable')::int AS unstable,
+               (SELECT count(*)::int FROM alerts al WHERE al.branch_id = b.id AND al.status IN ('open','notified','acknowledged') ${scope.replaceAll("c.id", "al.camera_id")}) AS open_alerts
         FROM branches b LEFT JOIN cameras c ON c.branch_id = b.id AND c.deleted_at IS NULL ${scope}
+        ${branchId ? `WHERE b.id = '${branchId}'::uuid` : ""}
         GROUP BY b.id ORDER BY b.name`)).rows;
       const uptime = (await c.query(`
         SELECT to_char(date_trunc('day', h.checked_at), 'YYYY-MM-DD') AS day,
                round(100.0 * count(*) FILTER (WHERE h.status = 'online') / nullif(count(*), 0), 1)::float AS uptime_pct,
                count(*)::int AS checks
-        FROM camera_health h WHERE h.checked_at > now() - interval '7 days' ${scope.replace("c.id", "h.camera_id")}
+        FROM camera_health h WHERE h.checked_at > now() - interval '7 days' ${scope.replaceAll("c.id", "h.camera_id")}
         GROUP BY 1 ORDER BY 1`)).rows;
+      const network = (await c.query(`
+        SELECT c.id, c.name, b.name AS branch, c.status, c.ai_enabled, c.ai_status
+        FROM cameras c JOIN branches b ON b.id = c.branch_id WHERE c.deleted_at IS NULL ${scope} ORDER BY b.name, c.name LIMIT 48`)).rows;
+      const locations = (await c.query(`
+        SELECT b.id, b.name FROM branches b ${a.role === "client_viewer" ? `WHERE EXISTS (SELECT 1 FROM cameras c WHERE c.branch_id = b.id AND c.deleted_at IS NULL ${cameraScope(a)})` : ""} ORDER BY b.name`)).rows;
       let subscription = null;
       if (a.permissions.has("billing.manage")) {
         subscription = (await c.query(`
@@ -89,7 +102,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
       return {
         cameras: cams, alerts: { ...alerts, ...{ ai_events_today: events.today } }, subscription,
         usage: { ai_frames_30d: Number(usage.ai_frames_30d) },
-        charts: { daily, categories, branchHealth, uptime },
+        charts: { daily, categories, branchHealth, uptime }, network, locations,
       };
     });
   });

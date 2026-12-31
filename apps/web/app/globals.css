@@ -1,27 +1,27 @@
 @import "tailwindcss";
 
-/* Lensmon AI design tokens: dark navy/charcoal app, electric-blue accent. */
+/* Lensmon AI design tokens: dark enterprise app, blue primary, cyan for live and AI. */
 @theme {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --color-ink-950: #060b16;
-  --color-ink-900: #0a1222;
-  --color-ink-850: #0d172a;
-  --color-ink-800: #111c30;
-  --color-ink-750: #16233b;
-  --color-ink-700: #1d2b45;
-  --color-ink-600: #2a3a58;
-  --color-ink-400: #6b7b98;
-  --color-ink-300: #8d9cb6;
-  --color-ink-200: #b9c4d6;
-  --color-ink-100: #e3e9f2;
+  --color-ink-950: #080d18;
+  --color-ink-900: #0c1322;
+  --color-ink-850: #101827;
+  --color-ink-800: #151f30;
+  --color-ink-750: #1b273b;
+  --color-ink-700: #243248;
+  --color-ink-600: #34445f;
+  --color-ink-400: #8290a8;
+  --color-ink-300: #a1acbf;
+  --color-ink-200: #c5cedc;
+  --color-ink-100: #f5f7fc;
 
-  --color-accent-300: #7fb2ff;
-  --color-accent-400: #4d93ff;
-  --color-accent-500: #2f7dff;
-  --color-accent-600: #1f66e0;
-  --color-accent-700: #1a52b4;
+  --color-accent-300: #9cc0ff;
+  --color-accent-400: #6ba0ff;
+  --color-accent-500: #4285ff;
+  --color-accent-600: #2b68e8;
+  --color-accent-700: #2257c9;
 
   /* Marketing site: blue, white and navy */
   --color-brand-50: #eef5ff;
@@ -33,16 +33,18 @@
   --color-navy-800: #0c2657;
   --color-navy-text: #17233d;
 
-  /* Chart series (validated for the dark surface #111c30) */
+  /* Chart series (validated for the dark surface #151f30) */
   --color-series-1: #338ced;
   --color-series-2: #e76624;
   --color-series-3: #00a888;
 
   /* Status (always paired with icon + label) */
-  --color-good: #0aac23;
-  --color-warning: #fbb315;
+  --color-good: #22c98b;
+  --color-warning: #f5b942;
   --color-serious: #f18a59;
-  --color-critical: #dc3c3d;
+  --color-critical: #f05252;
+  --color-critical-strong: #cf3636; /* behind white text */
+  --color-cyan: #26d9ff;
 }
 
 html { color-scheme: dark; }
@@ -64,6 +66,23 @@ body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-fo
 .lm-scan { animation: lm-scan 3.6s ease-in-out infinite; }
 @keyframes lm-fade { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 .lm-fade { animation: lm-fade .6s ease-out both; }
+
+/* App surfaces: a fine light edge on top gives cards depth without glow. */
+.lm-card { background: linear-gradient(180deg, color-mix(in srgb, var(--color-ink-800) 92%, #fff 3%), var(--color-ink-800) 72px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .045), 0 1px 2px rgb(0 0 0 / .25), 0 8px 24px -16px rgb(0 0 0 / .6); }
+.lm-lift { transition: border-color .18s, transform .18s; }
+.lm-lift:hover { border-color: var(--color-ink-600); transform: translateY(-1px); }
+.lm-glass { background: color-mix(in srgb, var(--color-ink-850) 82%, transparent); backdrop-filter: blur(14px) saturate(140%); }
+/* Opacity only: a transform here would trap fixed dialogs inside the page. */
+@keyframes lm-page { from { opacity: 0 } }
+.lm-page { animation: lm-page .22s ease-out; }
+@keyframes lm-pop { from { opacity: 0; transform: translateY(-6px) scale(.985) } }
+.lm-pop { animation: lm-pop .16s ease-out; }
+@keyframes lm-shimmer { to { background-position: -200% 0 } }
+.lm-skeleton { border-radius: .5rem; background: linear-gradient(90deg, var(--color-ink-800) 25%, var(--color-ink-750) 50%, var(--color-ink-800) 75%) 0 0 / 200% 100%; animation: lm-shimmer 1.6s linear infinite; }
+@keyframes lm-flow { to { stroke-dashoffset: -24 } }
+.lm-flow { stroke-dasharray: 3 9; animation: lm-flow 1.4s linear infinite; }
+@keyframes lm-ring { from { transform: scale(.6); opacity: .7 } to { transform: scale(1.9); opacity: 0 } }
+.lm-ring { transform-box: fill-box; transform-origin: center; animation: lm-ring 2.6s ease-out infinite; }
 
 /* Public site motion. The reduced-motion rule above switches all of it off. */
 @keyframes lm-rise { from { opacity: 0; transform: translateY(18px) } to { opacity: 1; transform: none } }

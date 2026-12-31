@@ -1,62 +1,80 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import { LogOut, Menu, X, type LucideIcon } from "lucide-react";
-import { Logo } from "./Logo";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, CircleHelp, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, X, type LucideIcon } from "lucide-react";
+import { Logo, LogoMark } from "./Logo";
+import { CommandSearch } from "./CommandSearch";
 import { cx } from "./ui";
 import { useSession } from "@/lib/session";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon; soon?: string; show?: boolean };
+export type NavItem = { href: string; label: string; icon: LucideIcon; group?: string; show?: boolean };
+
+const initials = (name: string) => name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
 /** Sidebar layout shared by the Super Admin console and the client app. */
-export function AppShell({ nav, children, areaLabel, headerExtra }: { nav: NavItem[]; children: ReactNode; areaLabel: string; headerExtra?: ReactNode }) {
+export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, settingsHref }: {
+  nav: NavItem[]; children: ReactNode; areaLabel: string; headerExtra?: ReactNode; helpHref?: string; settingsHref?: string;
+}) {
   const { me, logout } = useSession();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [slim, setSlim] = useState(false);
+  const [search, setSearch] = useState(false);
+  const [account, setAccount] = useState(false);
+  const accountBox = useRef<HTMLDivElement>(null);
   const items = nav.filter((n) => n.show !== false);
-  const isActive = (href: string) => pathname === href || (href !== "/app" && href !== "/admin" && pathname.startsWith(href));
+  // The most specific entry wins, so /app/ai does not also light up its parent.
+  const active = items.filter((n) => pathname === n.href || (n.href !== "/app" && n.href !== "/admin" && pathname.startsWith(`${n.href}/`))).sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
-  const sidebar = (
-    <nav className="flex h-full flex-col">
-      <div className="flex h-16 items-center px-5"><Link href={items[0]?.href ?? "/"}><Logo size={30} /></Link></div>
-      <div className="px-5 pb-2 text-[10.5px] font-medium uppercase tracking-[0.16em] text-ink-400">{areaLabel}</div>
-      <ul className="flex-1 space-y-0.5 overflow-y-auto px-3">
-        {items.map((n) => {
-          const Icon = n.icon;
-          if (n.soon) {
-            return (
-              <li key={n.href}>
-                <span className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-ink-400" title={`Planned for ${n.soon}. Not available yet.`}>
-                  <Icon className="size-4" aria-hidden /> <span className="flex-1">{n.label}</span>
-                  <span className="rounded bg-ink-750 px-1.5 py-0.5 text-[10px] text-ink-300">{n.soon}</span>
-                </span>
-              </li>
-            );
-          }
+  useEffect(() => { setSlim(localStorage.getItem("lm.sidebar") === "slim"); }, []);
+  useEffect(() => { setOpen(false); setAccount(false); }, [pathname]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearch(true); }
+      if (e.key === "Escape") { setOpen(false); setAccount(false); }
+    };
+    const click = (e: MouseEvent) => { if (!accountBox.current?.contains(e.target as Node)) setAccount(false); };
+    document.addEventListener("keydown", key); document.addEventListener("mousedown", click);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", click); };
+  }, []);
+  const toggle = () => { const s = !slim; setSlim(s); localStorage.setItem("lm.sidebar", s ? "slim" : "wide"); };
+
+  const sidebar = (small: boolean) => (
+    <nav className="flex h-full flex-col" aria-label="Main">
+      <div className={cx("flex h-16 shrink-0 items-center", small ? "justify-center" : "px-5")}>
+        <Link href={items[0]?.href ?? "/"} aria-label="Lensmon AI, overview">{small ? <LogoMark size={32} /> : <Logo size={30} />}</Link>
+      </div>
+      {me.tenant && !small && (
+        <div className="mx-3 mb-2 rounded-lg border border-ink-700 bg-ink-850 px-3 py-2">
+          <div className="text-[11px] text-ink-400">{areaLabel}</div>
+          <div className="truncate text-sm font-medium text-ink-100">{me.tenant.name}</div>
+        </div>
+      )}
+      <ul className={cx("flex-1 space-y-0.5 overflow-y-auto pb-3", small ? "px-2" : "px-3")}>
+        {items.map((n, i) => {
+          const Icon = n.icon, on = n.href === active, first = n.group && n.group !== items[i - 1]?.group;
           return (
             <li key={n.href}>
-              <Link href={n.href} onClick={() => setOpen(false)}
-                className={cx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-                  isActive(n.href) ? "bg-accent-500/12 text-white ring-1 ring-inset ring-accent-500/25" : "text-ink-200 hover:bg-ink-800 hover:text-white")}>
-                <Icon className={cx("size-4", isActive(n.href) ? "text-accent-400" : "text-ink-400")} aria-hidden /> {n.label}
+              {first && (small ? <div className="mx-2 my-2 border-t border-ink-700" /> : <div className="px-3 pb-1.5 pt-4 text-[11px] font-medium text-ink-400">{n.group}</div>)}
+              <Link href={n.href} aria-current={on ? "page" : undefined} title={small ? n.label : undefined} aria-label={small ? n.label : undefined} onClick={() => setOpen(false)}
+                className={cx("group relative flex items-center rounded-lg text-sm transition-colors", small ? "h-10 justify-center" : "gap-3 px-3 py-2",
+                  on ? "bg-accent-500/14 font-medium text-white" : "text-ink-200 hover:bg-ink-800 hover:text-white")}>
+                {on && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-accent-400" aria-hidden />}
+                <Icon className={cx("size-[18px] shrink-0 transition-colors", on ? "text-accent-400" : "text-ink-400 group-hover:text-ink-200")} aria-hidden /> {!small && <span className="truncate">{n.label}</span>}
               </Link>
             </li>
           );
         })}
       </ul>
-      <div className="border-t border-ink-700 p-3">
-        <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <div className="flex size-8 items-center justify-center rounded-full bg-ink-700 text-xs font-semibold text-ink-100">
-            {me.user.fullName.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}
-          </div>
-          <div className="min-w-0 flex-1">
+      <div className={cx("border-t border-ink-700", small ? "p-2" : "p-3")}>
+        <div className={cx("flex items-center gap-3", small ? "flex-col" : "px-1")}>
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-500/18 text-xs font-semibold text-accent-300" title={me.user.fullName}>{initials(me.user.fullName)}</div>
+          {!small && <div className="min-w-0 flex-1">
             <div className="truncate text-sm text-ink-100">{me.user.fullName}</div>
             <div className="truncate text-xs text-ink-400">{me.user.email}</div>
-          </div>
-          <button onClick={logout} className="rounded-md p-1.5 text-ink-300 hover:bg-ink-750 hover:text-white" aria-label="Sign out" title="Sign out">
-            <LogOut className="size-4" />
-          </button>
+          </div>}
+          <button onClick={logout} className="rounded-md p-2 text-ink-300 hover:bg-ink-750 hover:text-white" aria-label="Sign out" title="Sign out"><LogOut className="size-4" /></button>
         </div>
       </div>
     </nav>
@@ -64,31 +82,53 @@ export function AppShell({ nav, children, areaLabel, headerExtra }: { nav: NavIt
 
   return (
     <div className="min-h-screen bg-ink-950">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-ink-700 bg-ink-900 lg:block">{sidebar}</aside>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-accent-600 focus:px-3 focus:py-2 focus:text-sm focus:text-white">Skip to content</a>
+      <aside className={cx("fixed inset-y-0 left-0 z-30 hidden border-r border-ink-700 bg-ink-900 transition-[width] duration-200 lg:block", slim ? "w-[72px]" : "w-64")}>{sidebar(slim)}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-ink-950/80" onClick={() => setOpen(false)} />
+          <div className="lm-page absolute inset-0 bg-ink-950/80 backdrop-blur-sm" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-72 border-r border-ink-700 bg-ink-900">
-            <button className="absolute right-3 top-4 p-2 text-ink-300" onClick={() => setOpen(false)} aria-label="Close menu"><X className="size-5" /></button>
-            {sidebar}
+            <button className="absolute right-2 top-3 z-10 p-2.5 text-ink-300" onClick={() => setOpen(false)} aria-label="Close menu"><X className="size-5" /></button>
+            {sidebar(false)}
           </aside>
         </div>
       )}
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-ink-700 bg-ink-950/85 px-4 backdrop-blur sm:px-6">
+      <div className={cx("transition-[padding] duration-200", slim ? "lg:pl-[72px]" : "lg:pl-64")}>
+        <header className="lm-glass sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-ink-700 px-3 sm:px-6">
           <button className="rounded-md p-2 text-ink-200 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
-          <div className="min-w-0 flex-1 truncate text-sm text-ink-300">
-            {me.tenant ? <span className="font-medium text-ink-100">{me.tenant.name}</span> : <span className="font-medium text-ink-100">Lensmon AI Platform</span>}
+          <button className="hidden rounded-md p-2 text-ink-300 hover:bg-ink-800 hover:text-white lg:block" onClick={toggle} aria-label={slim ? "Expand sidebar" : "Collapse sidebar"} title={slim ? "Expand sidebar" : "Collapse sidebar"}>
+            {slim ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
+          </button>
+          <button onClick={() => setSearch(true)} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border border-ink-700 bg-ink-850 px-3 text-left text-sm text-ink-400 transition-colors hover:border-ink-600 hover:text-ink-200 sm:max-w-md">
+            <Search className="size-4 shrink-0" aria-hidden /><span className="flex-1 truncate">Search</span><kbd className="hidden rounded border border-ink-600 px-1.5 text-[11px] sm:block">Ctrl K</kbd>
+          </button>
+          <div className="ml-auto flex items-center gap-1">
+            {me.demoMode && (
+              <span className="mr-1 whitespace-nowrap rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-xs font-medium text-warning" title="Demo mode: data on this server is sample data, not a production environment.">Demo<span className="hidden sm:inline"> mode</span></span>
+            )}
+            {headerExtra}
+            {helpHref && <Link href={helpHref} className="hidden rounded-md p-2 text-ink-200 hover:bg-ink-800 hover:text-white sm:block" aria-label="Help" title="Help"><CircleHelp className="size-5" /></Link>}
+            <div className="relative" ref={accountBox}>
+              <button onClick={() => setAccount(!account)} aria-expanded={account} aria-label="Account menu" className="flex items-center gap-1 rounded-lg p-1 hover:bg-ink-800">
+                <span className="flex size-8 items-center justify-center rounded-full bg-accent-500/18 text-xs font-semibold text-accent-300">{initials(me.user.fullName)}</span>
+                <ChevronDown className="hidden size-4 text-ink-400 sm:block" aria-hidden />
+              </button>
+              {account && (
+                <div className="lm-pop absolute right-0 top-11 z-40 w-64 overflow-hidden rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50">
+                  <div className="border-b border-ink-700 px-4 py-3"><div className="truncate text-sm font-medium text-white">{me.user.fullName}</div><div className="truncate text-xs text-ink-400">{me.user.email}</div>
+                    <div className="mt-1 truncate text-xs text-ink-300">{me.tenant?.name ?? "Lensmon AI Platform"}</div></div>
+                  <div className="p-1.5">
+                    {settingsHref && <Link href={settingsHref} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-200 hover:bg-ink-750 hover:text-white"><Settings className="size-4" aria-hidden /> Settings and password</Link>}
+                    <button onClick={logout} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-200 hover:bg-ink-750 hover:text-white"><LogOut className="size-4" aria-hidden /> Sign out</button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-          {me.demoMode && (
-            <span className="rounded-md border border-warning/40 bg-warning/10 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-warning" title="Demo mode: data on this server is sample data, not a production environment.">
-              Demo mode
-            </span>
-          )}
-          {headerExtra}
         </header>
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main id="main" key={pathname} className="lm-page mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+      {search && <CommandSearch pages={items} cameras={!!me.tenant} onClose={() => setSearch(false)} />}
     </div>
   );
 }

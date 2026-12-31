@@ -141,7 +141,7 @@ export function NotificationBell() {
       <button onClick={() => { setOpen(!open); if (!open) void load(); }} className="relative rounded-md p-2 text-ink-200 hover:bg-ink-800 hover:text-white"
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-expanded={open}>
         <Bell className="size-5" />
-        {unread > 0 && <span className="absolute right-1 top-1 min-w-4 rounded-full bg-critical px-1 text-center text-[10px] font-semibold leading-4 text-white">{unread > 99 ? "99+" : unread}</span>}
+        {unread > 0 && <span className="absolute right-1 top-1 min-w-4 rounded-full bg-critical-strong px-1 text-center text-[10px] font-semibold leading-4 text-white">{unread > 99 ? "99+" : unread}</span>}
       </button>
       {open && (
         <div className="absolute right-0 top-11 z-40 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50">

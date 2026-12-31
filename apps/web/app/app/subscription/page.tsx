@@ -133,7 +133,7 @@ export default function SubscriptionPage() {
 
   return (
     <>
-      <PageHeader title="Subscription & billing" description="Plans are prepaid. Prices are shown before GST; GST is added at checkout."
+      <PageHeader title="Subscription and billing" description="Plans are prepaid. Prices are shown before GST; GST is added at checkout."
         actions={data.online.mode === "test" ? <Badge tone="warning">Razorpay test mode: no real money is charged</Badge> : undefined} />
       {!data.online.available && <div className="mb-4"><Alert tone="neutral">{data.online.reason} To renew, upgrade or add cameras now, contact Lensmon AI and we will record your payment and update your plan.</Alert></div>}
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}

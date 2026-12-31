@@ -25,7 +25,7 @@ export default function AiOverviewPage() {
   const { plan } = data;
   return (
     <>
-      <PageHeader title="AI set-up" description="Turn on AI analysis per camera, draw zones and choose what raises an alert."
+      <PageHeader title="AI detection" description="Turn on AI analysis per camera, draw zones and choose what raises an alert."
         actions={<ButtonLink href="/app/ai/site-survey" variant="secondary">PPE &amp; hygiene readiness</ButtonLink>} />
       <div className="mb-4 space-y-3">
         {!data.aiAvailable && <Alert tone="warning">AI analysis is not set up on this Lensmon AI installation yet. Your administrator needs to start the AI service. Rules can be prepared now.</Alert>}

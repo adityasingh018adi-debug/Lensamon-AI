@@ -104,8 +104,8 @@ export function AiChip({ ai, cameraId, manage, status, className }: { ai: LiveAi
     : ai.state === "no_rules" ? ["AI: no rule set", "bg-warning/90 text-black"]
     : ai.state === "starting" ? ["AI starting…", "bg-black/70 text-warning"]
     : ai.state === "problem" && status !== "online" ? ["AI waiting: no video", "bg-black/70 text-warning"]
-    : ai.state === "problem" ? ["AI not working", "bg-critical text-white"]
-    : alert ? [`${alert.name}: ${zoneText(alert)}`, "bg-critical text-white"]
+    : ai.state === "problem" ? ["AI not working", "bg-critical-strong text-white"]
+    : alert ? [`${alert.name}: ${zoneText(alert)}`, "bg-critical-strong text-white"]
     : [ai.looksForPeople ? `AI on · ${people} ${people === 1 ? "person" : "people"}${other ? ` · ${other} vehicle${other === 1 ? "" : "s"}` : ""}` : "AI on", "bg-black/70 text-good"];
   const cls = cx("max-w-full truncate rounded px-1.5 py-0.5 text-[10px] font-semibold", tone, className);
   return manage && ai.state !== "on" ? <Link href={`/app/cameras/${cameraId}/ai`} className={cx(cls, "pointer-events-auto underline-offset-2 hover:underline")}>{text}{ai.state === "off" || ai.state === "no_rules" ? " · set up" : ""}</Link>

@@ -17,7 +17,7 @@ import { audit } from "../lib/audit.js";
 import { badRequest, conflict, HttpError, notFound } from "../lib/errors.js";
 import { CONTENT_TYPES, render } from "../reports/export.js";
 import { istDay } from "../workers/rollup.js";
-import { CATEGORIES, hygieneDay, hygieneDoc, hygieneRecipients, limitText, notifyInApp, photoDays, POINT_KINDS, PROBLEMS, readPhoto, reportPhotos,
+import { CATEGORIES, complianceOf, hygieneDay, hygieneDoc, hygieneRecipients, limitText, notifyInApp, photoDays, POINT_KINDS, PROBLEMS, readPhoto, reportPhotos,
   PACKS, STARTER_ITEMS, STARTER_PHOTO_TIMES, STARTER_POINTS, type Scope } from "../hygiene/service.js";
 
 const uuid = z.string().uuid();
@@ -85,6 +85,22 @@ export default async function hygieneRoutes(app: FastifyInstance) {
         OR EXISTS (SELECT 1 FROM hygiene_temperature_points WHERE deleted_at IS NULL) AS yes`)).rows[0].yes;
       return { day: s.day, today: istDay(new Date()), ...data, cameras, branches, points, isSetUp: used, photoCameras, photoRetentionDays: await photoDays(c, a.tenantId), problems: PROBLEMS,
         photosAvailable: config.MEDIA_GATEWAY_ENABLED, canRecord: a.permissions.has("hygiene.record"), canManage: a.permissions.has("hygiene.manage") };
+    });
+  });
+
+  /** Compliance score for the last days, and for the same number of days before that. */
+  app.get("/compliance", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req) => {
+    const a = requireTenantPermission(req, "reports.view");
+    const q = z.object({ days: z.coerce.number().int().refine((n) => [7, 14, 30].includes(n)).default(7), branchId: uuid.optional() }).parse(req.query);
+    return db.tx(dbContext(a), async (c) => {
+      const s = await scopeFor(c, a, { branchId: q.branchId ?? null });
+      const days: { day: string; data: Awaited<ReturnType<typeof hygieneDay>> }[] = [];
+      for (let i = 2 * q.days - 1; i >= 0; i--) {
+        const day = istDay(new Date(Date.now() - i * 86_400_000));
+        days.push({ day, data: await hygieneDay(c, { ...s, day }) });
+      }
+      const now = complianceOf(days.slice(q.days)), before = complianceOf(days.slice(0, q.days));
+      return { days: q.days, ...now, previousScore: before.score };
     });
   });
 

@@ -89,6 +89,40 @@ export async function hygieneDay(c: pg.PoolClient, s: Scope, now = new Date()) {
 }
 export type HygieneDay = Awaited<ReturnType<typeof hygieneDay>>;
 
+export type Tally = { passed: number; failed: number };
+const tally = (): Tally => ({ passed: 0, failed: 0 });
+/** Share of passed checks, or null when there was nothing to check: never a made-up 100%. */
+export const score = (t: Tally): number | null => (t.passed + t.failed ? Math.round((1000 * t.passed) / (t.passed + t.failed)) / 10 : null);
+
+/**
+ * Compliance score. Only recorded or missed checks count, each with the same weight:
+ *   passed: task done (also when late), temperature inside its limit, photo reviewed as OK
+ *   failed: task marked as a problem or missed, temperature outside its limit or missed, photo reviewed as a problem
+ * Not counted: checks not due yet, photos nobody has reviewed or that could not be taken, and AI alerts.
+ */
+export function complianceOf(days: { day: string; data: Pick<HygieneDay, "photos" | "checklist" | "temperatures"> }[]) {
+  const total = tally(), kinds = { checklist: tally(), temperatures: tally(), photos: tally() };
+  const branches = new Map<string, Tally>(), failures = new Map<string, number>();
+  const trend = days.map(({ day, data }) => {
+    const t = tally();
+    const add = (kind: keyof typeof kinds, branch: string, ok: boolean, what: string) => {
+      if (!branches.has(branch)) branches.set(branch, tally());
+      for (const x of [t, total, kinds[kind], branches.get(branch)!]) ok ? x.passed++ : x.failed++;
+      if (!ok) failures.set(what, (failures.get(what) ?? 0) + 1);
+    };
+    for (const x of data.checklist) if (x.status !== "pending") add("checklist", x.branch, x.status === "done", x.title);
+    for (const x of data.temperatures) if (x.status !== "pending") add("temperatures", x.branch, x.status === "ok", `${x.name} temperature`);
+    for (const x of data.photos) if (x.review) add("photos", x.branch, x.review === "ok", `${x.camera} photo`);
+    return { day, score: score(t), ...t };
+  });
+  return {
+    ...total, score: score(total), trend,
+    kinds: Object.entries(kinds).map(([kind, t]) => ({ kind, ...t, score: score(t) })),
+    branches: [...branches].map(([name, t]) => ({ name, ...t, score: score(t) })).sort((x, y) => (x.score ?? 0) - (y.score ?? 0)),
+    topFailures: [...failures].map(([name, count]) => ({ name, count })).sort((x, y) => y.count - x.count).slice(0, 8),
+  };
+}
+
 /** Reads a stored photo. The caller has already checked access to the record that owns the key. */
 export async function readPhoto(c: pg.PoolClient, key: string | null, store: ObjectStore | null): Promise<Buffer | null> {
   if (!key) return null;

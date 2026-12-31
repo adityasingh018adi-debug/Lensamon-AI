@@ -5,6 +5,7 @@ import { SYSTEM_CONTEXT } from "../src/db.js";
 import { istDay } from "../src/workers/rollup.js";
 import { captureDue, planPhotos, remindMissedTemperatures, sendDailySummaries, type CaptureDeps } from "../src/workers/hygiene.js";
 import { pruneAiData } from "../src/workers/notifications.js";
+import { complianceOf } from "../src/hygiene/service.js";
 import { purgeTenant } from "../src/privacy/retention.js";
 import { Agent, createTenant, makeApp, type TestCtx } from "./helpers.js";
 
@@ -221,6 +222,26 @@ describe("checklist", () => {
     expect((await admin.put(`${H}/schedules`, { cameraIds: [cam, hidden], times, days: ALL })).json()).toEqual({ cameras: 2 });
     expect(await n()).toBe(2);
     await sys("DELETE FROM hygiene_photo_schedules WHERE tenant_id = $1", [A.id]);
+  });
+});
+
+describe("compliance score", () => {
+  it("counts only finished checks, and gives no score when there is nothing to score", () => {
+    const day = (checklist: string[], temps: string[], photos: (string | null)[]) => ({ day: "2026-12-01", data: {
+      checklist: checklist.map((status) => ({ status, branch: "A", title: "Floor" })), temperatures: temps.map((status) => ({ status, branch: "B", name: "Fridge" })),
+      photos: photos.map((review) => ({ review, branch: "A", camera: "Cam" })) } }) as unknown as Parameters<typeof complianceOf>[0][number];
+    expect(complianceOf([day(["pending"], ["pending"], [null])])).toMatchObject({ score: null, passed: 0, failed: 0, trend: [{ score: null }] });
+    const r = complianceOf([day(["done", "done", "missed", "pending"], ["ok", "breach"], ["ok", "problem", null])]);
+    expect(r).toMatchObject({ passed: 4, failed: 3, score: 57.1, topFailures: [{ name: "Floor", count: 1 }, { name: "Fridge temperature", count: 1 }, { name: "Cam photo", count: 1 }] });
+    expect(r.branches).toEqual([{ name: "B", passed: 1, failed: 1, score: 50 }, { name: "A", passed: 3, failed: 2, score: 60 }]);
+  });
+  it("stays inside the company", async () => {
+    const r = await admin.get(`${H}/compliance?days=7`);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json().trend).toHaveLength(7);
+    expect((await adminB.get(`${H}/compliance`)).json()).toMatchObject({ score: null, passed: 0, failed: 0 });
+    expect((await adminB.get(`${H}/compliance?branchId=${A.branchId}`)).statusCode).toBe(404);
+    expect((await admin.get(`${H}/compliance?days=365`)).statusCode).toBe(400);
   });
 });
 
