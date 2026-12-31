@@ -88,7 +88,8 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
             {([["Who", t.assigned_name ?? "Nobody yet"], ["Finish by", dueLabel(t.due_at)], ["Photo needed", t.photo_required ? "Yes" : "No"], ["Given by", t.created_name ?? "Former user"], ["Given", dateTime(t.created_at)],
               ...(t.done_at ? [["Finished", `${t.done_name ?? "Former user"}, ${dateTime(t.done_at)}`]] : []), ...(t.closed_at ? [["Closed", `${t.closed_name ?? "Former user"}, ${dateTime(t.closed_at)}`]] : [])] as [string, string][])
               .map(([k, v]) => <div key={k} className="contents"><dt className="text-ink-400">{k}</dt><dd className="text-ink-100">{v}</dd></div>)}
-            <dt className="text-ink-400">Came from</dt><dd>{t.source === "alert" ? <Link className="text-accent-300 hover:underline" href={`/app/alerts/${t.source_id}`}>{SOURCE_LABEL.alert}</Link> : <span className="text-ink-100">{SOURCE_LABEL[t.source]}</span>}</dd>
+            <dt className="text-ink-400">Came from</dt><dd>{t.source === "alert" ? <Link className="text-accent-300 hover:underline" href={`/app/alerts/${t.source_id}`}>{SOURCE_LABEL.alert}</Link>
+              : t.source === "camera" && t.camera_id ? <Link className="text-accent-300 hover:underline" href={`/app/live/check?camera=${t.camera_id}`}>{SOURCE_LABEL.camera}: look again</Link> : <span className="text-ink-100">{SOURCE_LABEL[t.source]}</span>}</dd>
           </dl>
         </Card>
       </div>

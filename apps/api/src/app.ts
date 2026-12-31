@@ -27,6 +27,7 @@ import hygieneRoutes from "./routes/hygiene.js";
 import pushRoutes from "./routes/push.js";
 import summaryRoutes from "./routes/summary.js";
 import taskRoutes from "./routes/tasks.js";
+import cameraRoundRoutes from "./routes/camera-round.js";
 import { supportTenantRoutes, supportPlatformRoutes } from "./routes/support.js";
 import { privacyAuthRoutes, privacyPlatformRoutes, privacyTenantRoutes } from "./routes/privacy.js";
 import { HttpRazorpay, type RazorpayClient } from "./billing/razorpay.js";
@@ -192,6 +193,7 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(platformReportRoutes, { prefix: "/api/platform/reports" });
   await app.register(hygieneRoutes, { prefix: "/api/tenant/hygiene" });
   await app.register(taskRoutes, { prefix: "/api/tenant/tasks" });
+  await app.register(cameraRoundRoutes, { prefix: "/api/tenant/camera-round" });
   await app.register(summaryRoutes, { prefix: "/api/tenant/summary" });
   await app.register(pushRoutes, { prefix: "/api/tenant/push" });
   await app.register(trainingRoutes, { prefix: "/api/tenant/training" });

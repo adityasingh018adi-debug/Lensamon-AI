@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { ArrowLeft, Brain, Camera as CameraIcon, Maximize2, Pencil } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Brain, Camera as CameraIcon, ClipboardCheck, Maximize2, Pencil } from "lucide-react";
 import { useApi } from "@/lib/useApi";
 import { saveSnapshot } from "@/lib/snapshot";
 import type { StreamStats } from "@/lib/stream-quality";
@@ -12,6 +13,7 @@ import { dateTime, relative } from "@/lib/format";
 import { Alert, Button, ButtonLink, Card, CardHeader, PageHeader, Spinner, Table, Td, Th } from "@/components/ui";
 import { CameraStatusBadge, LivePlayer, NoVideo, QUALITY, STATUS, type CameraStatus } from "@/components/camera";
 import { AiBoxes, AiChip, useLiveAi } from "@/components/live-ai";
+import { CameraArrows, type Round } from "@/components/camera-round";
 import { CameraWizard } from "../CameraWizard";
 import type { Camera, Meta } from "../types";
 
@@ -20,6 +22,8 @@ type Check = { checked_at: string; status: string; latency_ms: number | null; fr
 export default function CameraDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { can } = useSession();
+  const router = useRouter();
+  const round = useApi<Round>("/tenant/camera-round");
   const manage = can("cameras.manage");
   const detail = useApi<{ camera: Camera; health: { uptime_24h: number | null; checks_24h: number; avg_latency_ms: number | null } }>(`/tenant/cameras/${id}`);
   const checks = useApi<{ checks: Check[] }>(`/tenant/cameras/${id}/health?hours=24`);
@@ -53,6 +57,7 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
       <PageHeader title={c.name} description={[c.branch_name, c.location].filter(Boolean).join(" · ")}
         actions={<>
           <CameraStatusBadge status={c.status} />
+          {live && <ButtonLink href={`/app/live/check?camera=${c.id}`}><ClipboardCheck className="size-4" /> Check: OK or problem</ButtonLink>}
           {manage && <ButtonLink variant="secondary" href={`/app/cameras/${c.id}/ai`}><Brain className="size-4" /> AI analysis</ButtonLink>}
           {manage && meta.data && <Button variant="secondary" onClick={() => setEditing(true)}><Pencil className="size-4" /> Edit</Button>}
         </>} />
@@ -61,6 +66,7 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
           <div id="detail-player" className="relative aspect-video bg-black">
             {live ? <LivePlayer key={`${c.id}-${hd}`} cameraId={c.id} stream={hd ? "main" : "sub"} className="size-full" onStats={setStats} overlay={(size) => <AiBoxes ai={ai} size={size} />} />
               : <NoVideo>Live video is not enabled on this installation yet.</NoVideo>}
+            <CameraArrows cameras={round.data?.cameras ?? []} id={c.id} onGo={(next) => router.push(`/app/cameras/${next}`)} />
             <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex"><AiChip ai={ai} cameraId={c.id} manage={manage} status={c.status} /></div>
           </div>
           <div className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-300">

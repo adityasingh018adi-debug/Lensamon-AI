@@ -7,12 +7,12 @@ import { useSession } from "@/lib/session";
 import { Alert, Badge, Button, Field, Input, Modal, Select, Textarea } from "@/components/ui";
 
 export type Task = {
-  id: string; source: "manual" | "alert" | "checklist" | "temperature" | "photo"; source_id: string | null; title: string; details: string | null; priority: string; photo_required: boolean;
+  id: string; source: "manual" | "alert" | "checklist" | "temperature" | "photo" | "camera"; source_id: string | null; title: string; details: string | null; priority: string; photo_required: boolean;
   status: "open" | "done" | "approved" | "cancelled"; overdue: boolean; due_at: string | null; done_at: string | null; done_note: string | null; closed_at: string | null; created_at: string;
-  branch_id: string; branch: string; camera: string | null; assigned_to: string | null; assigned_name: string | null; created_by: string | null; created_name: string | null; done_name: string | null; closed_name: string | null;
+  branch_id: string; branch: string; camera: string | null; camera_id: string | null; assigned_to: string | null; assigned_name: string | null; created_by: string | null; created_name: string | null; done_name: string | null; closed_name: string | null;
   had_before: boolean; had_after: boolean;
 };
-export const SOURCE_LABEL = { manual: "Added by hand", alert: "Camera alert", checklist: "Checklist", temperature: "Temperature", photo: "Photo check" } as const;
+export const SOURCE_LABEL = { manual: "Added by hand", alert: "Camera alert", checklist: "Checklist", temperature: "Temperature", photo: "Photo check", camera: "Camera round" } as const;
 const PRIORITIES = [["critical", "Critical"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]] as const;
 
 export function TaskStatus({ task }: { task: Pick<Task, "status" | "overdue"> }) {

@@ -1,7 +1,10 @@
+/** The video the person is looking at, once it shows a picture. While full quality starts, two videos exist and one is hidden. */
+export const visibleVideo = (box: HTMLElement | null) => [...(box?.querySelectorAll("video") ?? [])]
+  .filter((v) => v.videoWidth > 0 && v.readyState >= 2 && getComputedStyle(v).visibility === "visible").sort((a, b) => b.videoWidth - a.videoWidth)[0];
+
 /** Saves the picture on screen as a JPEG, with the camera name and time written under it. Nothing is sent to a server. */
 export async function saveSnapshot(box: HTMLElement | null, camera: string): Promise<boolean> {
-  // While full quality starts, two videos exist; the hidden one has no picture for the viewer yet.
-  const video = [...(box?.querySelectorAll("video") ?? [])].filter((v) => v.videoWidth > 0 && v.readyState >= 2 && getComputedStyle(v).visibility === "visible").sort((a, b) => b.videoWidth - a.videoWidth)[0];
+  const video = visibleVideo(box);
   if (!video) return false;
   const w = video.videoWidth, h = video.videoHeight, bar = Math.max(22, Math.round(w / 34)), now = new Date();
   const canvas = document.createElement("canvas");

@@ -89,6 +89,10 @@ reconnects by itself if the connection drops.
 Full quality takes a few seconds to start: normal quality shows until then. If full quality cannot play, normal quality stays and the
 screen says why. Many browsers cannot play H.265: set the camera's main stream to H.264 in the recorder.
 
+**Camera round.** Press **Check all cameras**. Look at each camera and tap **All OK**, or **Problem**: tap the picture to circle it, write the reason and choose
+who fixes it. The next camera opens by itself; the arrows on the video (or the arrow keys) also move between cameras. **Today** lists what was checked. A problem becomes a fix-it task
+with the photo, and stays on the camera until the task is closed. Marking a camera OK later does not close its tasks. This is a check by a person, not by AI.
+
 **AI boxes on live video.** Green boxes are people (or vehicles, if you made a vehicle rule), blue areas are watched zones, and red means an alert.
 Boxes are about 1 to 2 seconds behind the video. Each camera also says if AI is on, off, starting or not working. Turn the boxes off with **Show AI boxes**.
 

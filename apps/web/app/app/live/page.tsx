@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Camera as CameraIcon, ChevronLeft, ChevronRight, Grid2x2, History, SlidersHorizontal, Grid3x3, LayoutGrid, Maximize, Maximize2, Square, Star } from "lucide-react";
+import { Camera as CameraIcon, ChevronLeft, ChevronRight, ClipboardCheck, Grid2x2, History, SlidersHorizontal, Grid3x3, LayoutGrid, Maximize, Maximize2, Square, Star } from "lucide-react";
 import { useApi } from "@/lib/useApi";
 import { saveSnapshot } from "@/lib/snapshot";
 import { useSession } from "@/lib/session";
-import { Alert, Button, Card, EmptyState, PageHeader, Select, Spinner, cx } from "@/components/ui";
+import { Alert, Button, Card, EmptyState, ButtonLink, PageHeader, Select, Spinner, cx } from "@/components/ui";
 import { CameraStatusBadge, LivePlayer, NoVideo } from "@/components/camera";
 import { AiBoxes, AiChip, useLiveAi } from "@/components/live-ai";
 import type { Camera, Meta } from "../cameras/types";
@@ -58,7 +58,8 @@ export default function LivePage() {
   return (
     <>
       <PageHeader title="Live monitoring" description="Grid tiles use each camera's lower-bandwidth stream; full screen switches to full quality."
-        actions={<Button variant="secondary" onClick={() => goFull("live-wall")} disabled={!shown.length}><Maximize className="size-4" /> Full-screen wall</Button>} />
+        actions={<><ButtonLink href="/app/live/check"><ClipboardCheck className="size-4" /> Check all cameras</ButtonLink>
+          <Button variant="secondary" onClick={() => goFull("live-wall")} disabled={!shown.length}><Maximize className="size-4" /> Full-screen wall</Button></>} />
 
       <Card className="mb-4 flex flex-wrap items-center gap-3 px-4 py-3">
         <div className="flex rounded-lg border border-ink-600 p-0.5" role="group" aria-label="Grid layout">
@@ -110,6 +111,7 @@ export default function LivePage() {
                 </div>
                 {note?.id === c.id && <div role="status" className="lm-pop absolute inset-x-0 top-1/2 mx-auto w-fit rounded bg-black/80 px-3 py-1.5 text-xs text-white">{note.text}</div>}
                 <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                  <Link href={`/app/live/check?camera=${c.id}`} className={TOOL} aria-label={`Check ${c.name}: OK or problem`} title="Check: OK or problem"><ClipboardCheck className="size-3.5" /></Link>
                   <button onClick={() => void snap(c.id, c.name)} className={TOOL} aria-label={`Save a photo from ${c.name}`} title="Save a photo"><CameraIcon className="size-3.5" /></button>
                   {can("alerts.view") && <Link href={`/app/alerts?camera=${c.id}`} className={TOOL} aria-label={`Alert history of ${c.name}`} title="Alert history"><History className="size-3.5" /></Link>}
                   <Link href={`/app/cameras/${c.id}`} className={TOOL} aria-label={`Details and diagnostics of ${c.name}`} title="Details and diagnostics"><SlidersHorizontal className="size-3.5" /></Link>
