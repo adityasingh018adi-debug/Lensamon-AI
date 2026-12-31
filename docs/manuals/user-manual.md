@@ -82,6 +82,8 @@ Choose a 1, 4, 9 or 16 camera grid (remembered on this browser), filter by branc
 cameras, and page through. Grid tiles use the camera's lower-quality stream; full screen on a tile, or
 the camera's own page, switches to full quality. **Full-screen wall** shows the whole grid. Video
 reconnects by itself if the connection drops.
+Full quality takes a few seconds to start: normal quality shows until then. If full quality cannot play, normal quality stays and the
+screen says why. Many browsers cannot play H.265: set the camera's main stream to H.264 in the recorder.
 
 **AI boxes on live video.** Green boxes are people (or vehicles, if you made a vehicle rule), blue areas are watched zones, and red means an alert.
 Boxes are about 1 to 2 seconds behind the video. Each camera also says if AI is on, off, starting or not working. Turn the boxes off with **Show AI boxes**.

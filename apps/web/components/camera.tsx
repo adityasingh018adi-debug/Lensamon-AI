@@ -33,15 +33,55 @@ const waitForIce = (pc: RTCPeerConnection, ms: number) => new Promise<void>((res
   pc.addEventListener("icegatheringstatechange", () => { if (pc.iceGatheringState === "complete") { clearTimeout(t); resolve(); } });
 });
 
-/**
- * Live player. Gets a short-lived token from the API, negotiates WebRTC with the gateway (WHEP),
- * and reconnects with backoff when the camera or network drops. Grid tiles use the sub-stream;
- * full screen uses the main stream.
- */
-export function LivePlayer({ cameraId, stream = "sub", className, muted = true, onState, overlay }: {
-  cameraId: string; stream?: "main" | "sub"; className?: string; muted?: boolean; onState?: (s: PlayerState["kind"]) => void;
+type PlayerProps = {
+  cameraId: string; stream?: "main" | "sub"; className?: string; muted?: boolean;
   /** Drawn over the video while it plays; gets the video's own size. */
   overlay?: (size: { w: number; h: number }) => React.ReactNode;
+};
+
+/** An Edge device needs a few seconds to start full quality; after this long without a picture, stop trying. */
+const HD_GIVE_UP_MS = 90_000;
+/** Connected but no picture: the browser cannot decode the format (often H.265). */
+const HD_NO_PICTURE_MS = 12_000;
+
+/**
+ * Live player. Grid tiles use the sub-stream. For full quality ("main") the normal picture shows at
+ * once, and full quality replaces it only when its own picture has arrived, so the screen is never
+ * black while it starts, and stays on the normal picture when full quality cannot be played.
+ */
+export function LivePlayer(props: PlayerProps) {
+  return props.stream === "main" ? <HdPlayer {...props} /> : <StreamPlayer {...props} />;
+}
+
+function HdPlayer({ className, ...props }: PlayerProps) {
+  const [normal, setNormal] = useState<"main" | "sub" | null>(null);
+  const [hdLive, setHdLive] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const giveUp = useCallback((reason: string) => { setHdLive(false); setFailed(reason); }, []);
+  return (
+    <div className={cx("relative overflow-hidden bg-black", className)}>
+      {!hdLive && <StreamPlayer {...props} stream="sub" className="absolute inset-0" onActual={setNormal} />}
+      {/* "main" here means the camera has no lower-quality stream: what plays already is full quality. */}
+      {normal === "sub" && !failed && <StreamPlayer {...props} stream="main" className={cx("absolute inset-0", !hdLive && "invisible")} onPicture={setHdLive} onGiveUp={giveUp} />}
+      {normal === "sub" && !hdLive && (
+        <div role="status" className="absolute left-2 top-8 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-x-2 gap-y-1 rounded bg-black/70 px-2 py-1 text-[11px] text-ink-100">
+          {failed ? <>{failed}<button className="underline hover:text-white" onClick={() => setFailed(null)}>Try full quality again</button></>
+            : <><Loader2 className="size-3 animate-spin" aria-hidden /> Normal quality. Full quality is starting…</>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One stream: gets a short-lived token from the API, negotiates WebRTC with the gateway (WHEP),
+ * and reconnects with backoff when the camera or network drops.
+ */
+function StreamPlayer({ cameraId, stream = "sub", className, muted = true, overlay, onActual, onPicture, onGiveUp }: PlayerProps & {
+  onActual?: (s: "main" | "sub") => void;
+  /** Full quality behind the normal picture: told when its picture arrives or is lost. */
+  onPicture?: (live: boolean) => void;
+  onGiveUp?: (reason: string) => void;
 }) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -52,22 +92,41 @@ export function LivePlayer({ cameraId, stream = "sub", className, muted = true, 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
 
-  const update = useCallback((s: PlayerState) => { if (alive.current) { setState(s); onState?.(s.kind); } }, [onState]);
+  const background = !!onGiveUp;
+  const pass = useRef<Playback | null>(null);
+  const triedSince = useRef(0);
+  const watchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const update = useCallback((s: PlayerState) => { if (alive.current) setState(s); }, []);
 
   const teardown = useCallback(() => {
     const s = session.current;
     session.current = null;
+    if (watchdog.current) clearTimeout(watchdog.current);
+    if (background && videoRef.current) videoRef.current.srcObject = null;
     if (!s) return;
     s.pc.close();
     if (s.resource) void fetch(s.resource, { method: "DELETE", headers: { Authorization: `Bearer ${s.token}` } }).catch(() => {});
-  }, []);
+  }, [background]);
 
   const connect = useCallback(async () => {
     if (!alive.current) return;
     if (timer.current) clearTimeout(timer.current);
     teardown();
     update({ kind: "connecting" });
+    if (background) onPicture?.(false);
+    const stop = (s: PlayerState & { reason: string }) => { update(s); onGiveUp?.(`Full quality is not available: ${s.reason}`); };
     const retry = (reason: string) => {
+      if (!alive.current) return;
+      if (background) {
+        teardown();
+        onPicture?.(false);
+        triedSince.current ||= Date.now();
+        if (Date.now() - triedSince.current > HD_GIVE_UP_MS) return onGiveUp?.("Normal quality. Full quality did not start: the camera or the site's internet did not send it.");
+        update({ kind: "waiting", reason, retryIn: 2 });
+        timer.current = setTimeout(() => void connect(), 2000);
+        return;
+      }
       const delay = Math.min(30, 2 ** Math.min(attempt.current, 5)) * 1000;
       attempt.current++;
       update({ kind: "waiting", reason, retryIn: Math.round(delay / 1000) });
@@ -75,14 +134,19 @@ export function LivePlayer({ cameraId, stream = "sub", className, muted = true, 
     };
     let pb: Playback;
     try {
-      pb = await api<Playback>(`/tenant/cameras/${cameraId}/playback`, { method: "POST", body: { stream } });
+      // A pass stays valid for new tries for about two minutes; the same one is used until shortly before that.
+      const left = pass.current ? new Date(pass.current.expiresAt).getTime() - Date.now() : 0;
+      pb = background && pass.current && left > 30_000 && left < 180_000 ? pass.current
+        : await api<Playback>(`/tenant/cameras/${cameraId}/playback`, { method: "POST", body: { stream } });
+      pass.current = pb;
     } catch (e) {
-      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return update({ kind: "denied", reason: e.message });
-      if (e instanceof ApiError && e.status === 503) return update({ kind: "unavailable", reason: e.message });
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return stop({ kind: "denied", reason: e.message });
+      if (e instanceof ApiError && e.status === 503) return stop({ kind: "unavailable", reason: e.message });
       return retry("Could not reach Lensmon AI.");
     }
     if (!alive.current) return;
     setActual(pb.stream);
+    onActual?.(pb.stream);
     const pc = new RTCPeerConnection();
     session.current = { pc, resource: null, token: pb.token };
     pc.addTransceiver("video", { direction: "recvonly" });
@@ -106,7 +170,11 @@ export function LivePlayer({ cameraId, stream = "sub", className, muted = true, 
         method: "POST", body: pc.localDescription!.sdp,
         headers: { "Content-Type": "application/sdp", Authorization: `Bearer ${pb.token}` },
       });
-      if (res.status === 401 || res.status === 403) { teardown(); return update({ kind: "denied", reason: "Access to this camera was refused." }); }
+      if (res.status === 401 || res.status === 403) {
+        teardown();
+        pass.current = null;
+        return stop({ kind: "denied", reason: "Access to this camera was refused." });
+      }
       if (res.status === 404 || res.status === 400) {
         teardown();
         // The full-quality stream from an Edge device starts on request; give it a moment.
@@ -116,11 +184,20 @@ export function LivePlayer({ cameraId, stream = "sub", className, muted = true, 
       const loc = res.headers.get("Location");
       if (session.current?.pc === pc) session.current.resource = loc ? new URL(loc, pb.whepUrl).toString() : null;
       await pc.setRemoteDescription({ type: "answer", sdp: await res.text() });
+      if (background && session.current?.pc === pc) {
+        watchdog.current = setTimeout(() => {
+          if (session.current?.pc !== pc || videoRef.current?.videoWidth) return;
+          teardown();
+          const h265 = RTCRtpReceiver.getCapabilities?.("video")?.codecs.some((c) => /h265/i.test(c.mimeType));
+          onGiveUp?.(h265 ? "Normal quality. Full quality connected but sent no picture."
+            : "Normal quality. This browser cannot show the camera's full-quality video, which is probably H.265. Set the main stream to H.264 in the recorder.");
+        }, HD_NO_PICTURE_MS);
+      }
     } catch {
       teardown();
       retry("Could not connect to the video gateway.");
     }
-  }, [cameraId, stream, teardown, update]);
+  }, [cameraId, stream, background, teardown, update, onActual, onPicture, onGiveUp]);
 
   useEffect(() => {
     alive.current = true;
@@ -129,10 +206,16 @@ export function LivePlayer({ cameraId, stream = "sub", className, muted = true, 
     return () => { alive.current = false; if (timer.current) clearTimeout(timer.current); teardown(); };
   }, [connect, teardown]);
 
+  const measured = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const { videoWidth: w, videoHeight: h } = e.currentTarget;
+    setSize({ w, h });
+    if (w > 0 && session.current) { triedSince.current = 0; onPicture?.(true); }
+  };
+
   return (
-    <div className={cx("relative overflow-hidden bg-black", className)}>
-      <video ref={videoRef} onResize={(e) => setSize({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })}
-        onLoadedMetadata={(e) => setSize({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })} muted={muted} playsInline autoPlay className="size-full object-contain" aria-label="Live camera video" />
+    <div className={cx(!/\babsolute\b/.test(className ?? "") && "relative", "overflow-hidden bg-black", className)}>
+      <video ref={videoRef} onResize={measured} onLoadedData={measured}
+        onLoadedMetadata={measured} muted={muted} playsInline autoPlay className="size-full object-contain" aria-label="Live camera video" />
       {state.kind === "playing" && size.w > 0 && overlay?.(size)}
       {state.kind !== "playing" && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink-950/80 p-3 text-center text-xs text-ink-200">
