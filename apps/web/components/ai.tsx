@@ -112,7 +112,7 @@ export function CameraFrame({ resolution, children, className }: { resolution?: 
   return <div className={cx("relative w-full overflow-hidden bg-black", className)} style={{ aspectRatio: ratio }}>{children}</div>;
 }
 
-type Notification = { id: string; alert_id: string | null; subject: string; body: string; created_at: string; read_at: string | null; priority: string | null; alert_status: string | null };
+type Notification = { id: string; alert_id: string | null; template?: string; subject: string; body: string; created_at: string; read_at: string | null; priority: string | null; alert_status: string | null };
 
 /** Header bell: unread in-app alert notifications for the signed-in user. Polls every 30 s while the tab is visible. */
 export function NotificationBell() {
@@ -153,7 +153,7 @@ export function NotificationBell() {
               <ul className="max-h-96 divide-y divide-ink-700/60 overflow-y-auto">
                 {data.notifications.map((n) => (
                   <li key={n.id}>
-                    <Link href={n.alert_id ? `/app/alerts/${n.alert_id}` : "/app/alerts"} onClick={() => setOpen(false)}
+                    <Link href={n.alert_id ? `/app/alerts/${n.alert_id}` : n.template?.startsWith("hygiene.") ? "/app/hygiene" : "/app/alerts"} onClick={() => setOpen(false)}
                       className={cx("block px-4 py-2.5 hover:bg-ink-800", !n.read_at && "bg-accent-500/5")}>
                       <div className="flex items-start gap-2">
                         {!n.read_at && <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent-400" aria-label="Unread" />}

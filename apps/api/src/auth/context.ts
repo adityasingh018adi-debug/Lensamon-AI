@@ -6,17 +6,20 @@ export type Role = "super_admin" | "client_admin" | "client_viewer";
 
 export type Permission =
   | "company.manage" | "branches.manage" | "users.manage" | "cameras.manage" | "cameras.view"
-  | "alerts.manage" | "alerts.view" | "reports.view" | "billing.manage" | "support.manage" | "audit.view";
+  | "alerts.manage" | "alerts.view" | "reports.view" | "billing.manage" | "support.manage" | "audit.view"
+  /** Kitchen hygiene: set up schedules and checklists / fill them in and review photos. */
+  | "hygiene.manage" | "hygiene.record";
 
 /** Source of truth for permission checks. Mirrors the user_roles catalogue seed. */
 export const ROLE_PERMISSIONS: Record<Exclude<Role, "super_admin">, readonly Permission[]> = {
   client_admin: ["company.manage", "branches.manage", "users.manage", "cameras.manage", "cameras.view",
-    "alerts.manage", "alerts.view", "reports.view", "billing.manage", "support.manage", "audit.view"],
+    "alerts.manage", "alerts.view", "reports.view", "billing.manage", "support.manage", "audit.view",
+    "hygiene.manage", "hygiene.record"],
   client_viewer: ["cameras.view", "alerts.view", "reports.view"],
 };
 
 /** Extra permissions a Client Admin may explicitly grant to a Viewer. */
-export const VIEWER_GRANTABLE: readonly Permission[] = ["alerts.manage", "cameras.manage", "billing.manage", "support.manage"];
+export const VIEWER_GRANTABLE: readonly Permission[] = ["alerts.manage", "cameras.manage", "billing.manage", "support.manage", "hygiene.record"];
 
 export type Auth = {
   sessionId: string;

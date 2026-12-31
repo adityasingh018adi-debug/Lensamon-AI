@@ -39,6 +39,7 @@ services:
       REDIS_URL: redis://redis:6379
       TRUST_PROXY: "true"
       MEDIAMTX_API_URL: http://mediamtx:9997
+      MEDIA_RTSP_READ_URL: rtsp://mediamtx:8554
       AI_SERVICE_URL: http://ai:8100
     depends_on:
       postgres: { condition: service_healthy }
@@ -55,6 +56,7 @@ services:
       DATABASE_URL: postgres://lensmon_app:${LENSMON_APP_PASSWORD}@postgres:5432/lensmon
       REDIS_URL: redis://redis:6379
       MEDIAMTX_API_URL: http://mediamtx:9997
+      MEDIA_RTSP_READ_URL: rtsp://mediamtx:8554
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }

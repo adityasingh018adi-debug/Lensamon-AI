@@ -44,8 +44,8 @@ export type IngestResult = { duplicate: boolean; alertId: string | null; newAler
  * so a retried event does not upload twice. If the transaction fails after the upload, the object
  * is orphaned; the bucket's lifecycle rule (docs/operations/object-storage.md) removes it.
  */
-export async function storeSnapshot(c: pg.PoolClient, tenantId: string, cameraId: string, jpeg: Buffer, retentionDays: number,
-  store: ObjectStore | null = null): Promise<string> {
+export async function storeSnapshot(c: pg.PoolClient, tenantId: string, cameraId: string | null, jpeg: Buffer, retentionDays: number,
+  store: ObjectStore | null = null, kind: "snapshot" | "staff_photo" = "snapshot"): Promise<string> {
   const id = randomUUID();
   const key = `snapshots/${id}.jpg`;
   if (store) {
@@ -53,14 +53,14 @@ export async function storeSnapshot(c: pg.PoolClient, tenantId: string, cameraId
     await store.put(objectKey, jpeg, "image/jpeg");
     await c.query(
       `INSERT INTO media_objects (key, tenant_id, camera_id, kind, content_type, storage, object_key, bytes, expires_at)
-       VALUES ($1, $2, $3, 'snapshot', 'image/jpeg', 's3', $4, $5, now() + make_interval(days => $6))`,
-      [key, tenantId, cameraId, objectKey, jpeg.length, retentionDays]);
+       VALUES ($1, $2, $3, $7, 'image/jpeg', 's3', $4, $5, now() + make_interval(days => $6))`,
+      [key, tenantId, cameraId, objectKey, jpeg.length, retentionDays, kind]);
     return key;
   }
   await c.query(
     `INSERT INTO media_objects (key, tenant_id, camera_id, kind, content_type, data, bytes, expires_at)
-     VALUES ($1, $2, $3, 'snapshot', 'image/jpeg', $4, $5, now() + make_interval(days => $6))`,
-    [key, tenantId, cameraId, jpeg, jpeg.length, retentionDays]);
+     VALUES ($1, $2, $3, $7, 'image/jpeg', $4, $5, now() + make_interval(days => $6))`,
+    [key, tenantId, cameraId, jpeg, jpeg.length, retentionDays, kind]);
   return key;
 }
 

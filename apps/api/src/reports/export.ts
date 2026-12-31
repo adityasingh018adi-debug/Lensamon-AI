@@ -14,7 +14,9 @@ import { strToU8, zipSync } from "fflate";
 export type ColKind = "text" | "int" | "num1" | "pct" | "bytes" | "datetime" | "date" | "money";
 export type Col = { key: string; label: string; kind?: ColKind; width?: number };
 export type Section = { title: string; columns: Col[]; rows: Record<string, unknown>[]; note?: string };
-export type ReportDoc = { title: string; subtitle?: string; meta: [string, string][]; sections: Section[] };
+export type ReportDoc = { title: string; subtitle?: string; meta: [string, string][]; sections: Section[];
+  /** Photos shown at the end of the PDF only. */
+  images?: { jpeg: Buffer; caption: string }[] };
 
 const isNum = (k: ColKind | undefined) => k === "int" || k === "num1" || k === "pct" || k === "bytes" || k === "money";
 
@@ -204,6 +206,22 @@ export async function toPdf(doc: ReportDoc, footer: string): Promise<Buffer> {
     if (s.note) {
       pdf.font("Helvetica-Oblique").fontSize(8).fillColor(muted).text(pdfSafe(s.note), left, pdf.y + 4, { width });
     }
+  }
+
+  if (doc.images?.length) {
+    const gap = 12, cols = 3, w = (width - gap * (cols - 1)) / cols, h = w * 0.5625;
+    pdf.addPage();
+    pdf.font("Helvetica-Bold").fontSize(12).fillColor(ink).text("Photos", left, pdf.page.margins.top);
+    let y = pdf.y + 6;
+    doc.images.forEach((im, i) => {
+      const col = i % cols;
+      if (i && !col) y += h + 26;
+      if (!col && y + h + 14 > bottom()) { pdf.addPage(); y = pdf.page.margins.top; }
+      const x = left + col * (w + gap);
+      pdf.rect(x, y, w, h).fill(band);
+      try { pdf.image(im.jpeg, x, y, { fit: [w, h], align: "center", valign: "center" }); } catch { /* unreadable file: the caption still shows */ }
+      pdf.font("Helvetica").fontSize(8).fillColor(ink).text(pdfSafe(im.caption), x, y + h + 3, { width: w, height: 10, lineBreak: false, ellipsis: true });
+    });
   }
 
   const range = pdf.bufferedPageRange();

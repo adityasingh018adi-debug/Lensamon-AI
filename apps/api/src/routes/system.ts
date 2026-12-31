@@ -14,6 +14,7 @@ export const QUEUES = [
   { name: "billing", label: "Billing (renewals, reminders, reconciliation)", everySec: 60 },
   { name: "reports", label: "Report rollups", everySec: 600 },
   { name: "privacy", label: "Privacy retention", everySec: 3600 },
+  { name: "hygiene", label: "Kitchen hygiene photos and reminders", everySec: 15 },
 ] as const;
 const startedAt = new Date();
 

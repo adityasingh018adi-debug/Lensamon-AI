@@ -37,6 +37,8 @@ const schema = z.object({
   /** Browser-facing WebRTC (WHEP) base URL, e.g. https://media.lensmon.ai */
   MEDIA_PUBLIC_WEBRTC_URL: z.string().url().default("http://localhost:8889"),
   /** RTSP URL where Edge devices publish and the health worker reads, e.g. rtsps://media.lensmon.ai:8322 */
+  /** Where the worker reads streams from the gateway (internal network). Used for hygiene photos. */
+  MEDIA_RTSP_READ_URL: z.string().default("rtsp://127.0.0.1:8554"),
   MEDIA_RTSP_INGEST_URL: z.string().default("rtsp://127.0.0.1:8554"),
   // --- AI inference service ---------------------------------------------------------------------
   /** Shared secret the AI service sends to /api/internal/ai/* and uses to read streams. Unset = AI off. */

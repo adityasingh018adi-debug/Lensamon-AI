@@ -10,7 +10,7 @@ import { InviteResult } from "@/components/InviteResult";
 import { CameraAccessModal } from "./CameraAccessModal";
 
 type U = { id: string; email: string; full_name: string; phone: string | null; role: "client_admin" | "client_viewer"; status: string; extra_permissions: string[]; last_login_at: string | null; totp_enabled: boolean };
-const PERM_LABEL: Record<string, string> = { "alerts.manage": "Manage alerts", "cameras.manage": "Configure cameras", "billing.manage": "View billing", "support.manage": "Raise support tickets" };
+const PERM_LABEL: Record<string, string> = { "alerts.manage": "Manage alerts", "cameras.manage": "Configure cameras", "billing.manage": "View billing", "support.manage": "Raise support tickets", "hygiene.record": "Fill in kitchen hygiene" };
 
 export default function UsersPage() {
   const { me } = useSession();

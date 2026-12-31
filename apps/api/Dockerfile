@@ -13,6 +13,8 @@ RUN pnpm --filter @lensmon/api build
 FROM node:22-bookworm-slim
 ENV NODE_ENV=production
 WORKDIR /repo
+# ffmpeg: the worker takes one still from a camera stream for hygiene photos (run as a separate process, not linked).
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && useradd --system --uid 10001 lensmon
 COPY --from=deps /repo/node_modules node_modules
 COPY --from=deps /repo/apps/api/node_modules apps/api/node_modules

@@ -135,6 +135,24 @@ Query on every call: `from`, `to` (YYYY-MM-DD, India days, at most 366, default 
 | GET | `/cameras/:id/timeline` | Camera details (no connection details) and status episodes from raw health checks (30 days) |
 | GET | `/export?dataset=summary\|alerts\|cameras&format=pdf\|xlsx\|csv` | File download; 20/min per IP; audited |
 
+### Kitchen hygiene (`/tenant/hygiene`)
+People make every judgement; nothing here is AI detection. Days and times are India time. Viewers see only the
+cameras granted to them, and the checklist and temperatures of those cameras' branches.
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| GET | `/day?day=&branchId=` | `reports.view` | Checklist, temperatures, photos and totals for one day |
+| GET | `/report?day=&branchId=&format=pdf\|xlsx` | `reports.view` | Daily report; the PDF ends with up to 12 photos, problems first |
+| POST | `/photos` `{cameraId}` | `hygiene.record` | Asks for one photo now (202); the worker takes it |
+| GET | `/photos/:id/image`, `/checklist-entries/:id/image` | `reports.view` | JPEG |
+| POST | `/photos/:id/review` `{review: ok\|problem, problems[], note}` | `hygiene.record` | `problems` is required for `problem` |
+| POST | `/checklist-items/:id/entry` `{day?, result: done\|problem, note, photoJpeg?}` | `hygiene.record` | Today or yesterday; `photoJpeg` is base64, up to 1.5 MB |
+| POST | `/temperature-points/:id/readings` `{valueC, note}` | `hygiene.record` | Outside the limit needs a note (`action_required`) and notifies. Readings cannot be edited |
+| GET | `/setup` | `hygiene.manage` | Everything the set-up page needs |
+| PUT, DELETE | `/schedules/:cameraId` `{times[], days[], isActive}` | `hygiene.manage` | Photo times; days 1 = Monday |
+| POST, PUT, DELETE | `/checklist-items[/:id]`, `/temperature-points[/:id]` | `hygiene.manage` | A change retires the old row, so past reports stay the same |
+| POST | `/starter` `{branchId}` | `hygiene.manage` | Ready-made list, once per branch |
+
 ### Support (`/tenant/support`, permission `support.manage`)
 | Method | Path | Purpose |
 |---|---|---|
@@ -229,4 +247,4 @@ app, and the reverse proxy must not route it. User `ai` with the AI token may re
 | POST | `/events` | `{eventId (UUID), cameraId, ruleId, detectionType, label?, confidence, bbox?, objectCount, trackId?, message, frameTs, inferenceMs?, modelId?, snapshotJpeg? (base64, ≤1.5 MB)}` → `{duplicate, alertId, newAlert, notified}`. A repeated `eventId` returns `duplicate: true`. Returns 409 `camera_not_analysed` or `rule_inactive` when AI or the rule is off |
 
 Viewer extra permissions a Client Admin may grant: `alerts.manage`, `cameras.manage`,
-`billing.manage`, `support.manage`.
+`billing.manage`, `support.manage`, `hygiene.record`.

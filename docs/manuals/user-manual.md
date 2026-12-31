@@ -199,3 +199,24 @@ The **bell** at the top shows new alerts for cameras you can see. Opening an ale
 - **Replies.** Lensmon AI replies by email and on the ticket. "Waiting for your reply" means they
   need something from you. Replying to a resolved ticket reopens it. **Close ticket** when done; a
   closed ticket cannot be reopened, so open a new one instead.
+
+## Kitchen hygiene
+
+Open **Kitchen hygiene** in the menu. Your team marks every result. This section does not use AI.
+
+**First time (Client Admin):** press **Set up**, then **Add ready-made list**. Change the tasks, times and
+temperature limits to match your own food-safety plan. Under **Camera photos**, press **Set times** for each kitchen
+camera. Tell your staff that cameras take these photos. To let a supervisor fill in the checks, give them
+the permission **Fill in kitchen hygiene** in **Users & access**, and access to at least one camera in that branch.
+
+**Every day:**
+- **Checklist:** press **Fill in**, choose **Done** or **Problem**, and add a photo if needed.
+- **Temperatures:** press **Record** and type the number. If it is outside the limit, write what you did about it.
+  Client Admins get a message. Readings cannot be edited; add a new one with a note if you made a mistake.
+- **Photo checks:** open each photo and mark it **OK**, or choose what is wrong and press **Mark Problem**.
+
+A task or reading more than 30 minutes late shows as **Missed**. You can still fill it in that day; it is marked late.
+If a camera was not sending video, the photo shows as **not taken**.
+
+**Report:** press **Daily report (PDF)** for one day with results and photos. Client Admins also get a short
+summary of the day before at 7 am. Photos are deleted after your storage period; the results stay.
