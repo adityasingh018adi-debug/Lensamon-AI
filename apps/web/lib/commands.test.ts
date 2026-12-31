@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseCommand, type CommandCamera } from "./commands.ts";
+import { parseCommand, parseRound, type CommandCamera } from "./commands.ts";
 
 const cam = (name: string, location: string | null = null, branch_name = "Bhiwandi") => ({ id: name, name, location, branch_name, status: "online" }) as CommandCamera;
 const cams = [cam("Hot Kitchen 1"), cam("Hot Kitchen 2"), cam("Cold Kitchen"), cam("Channel 1", "Gate"), cam("Channel 05"), cam("Channel 15"), cam("Dish wash")];
@@ -16,6 +16,12 @@ test("commands", () => {
     ["Check all cameras", "/app/live/check"], ["show all cameras", "/app/live"], ["open cameras", "/app/cameras"], ["open alerts", "/app/alerts"], ["show me the reports", "/app/reports"], ["open food safety", "/app/hygiene"], ["open standard rules", "/app/cameras/rules"],
     ["tell Ravi to clean the hot kitchen floor", "task Ravi: Clean the hot kitchen floor"], ["new task check the freezer door", "task -: Check the freezer door"], ["show tasks", "/app/tasks"],
     ["take photos of all cameras", "photos all"], ["take a photo of cold kitchen", "photos Cold Kitchen"], ["take a photo of the moon", "unknown camera"],
-    ["how many cameras are offline", "status"], ["is everything OK?", "status"], ["delete all cameras", "unknown"], ["switch off camera 5", "unknown"], ["blah", "unknown"], ["", "unknown"],
+    ["how many cameras are offline", "status"], ["is everything OK?", "status"], ["All okay", "/app/live/check"], ["delete all cameras", "unknown"], ["switch off camera 5", "unknown"], ["blah", "unknown"], ["", "unknown"],
   ] as const) assert.equal(say(said), want, said);
+});
+
+test("while looking at one camera", () => {
+  const say = (t: string) => { const c = parseRound(t); return c ? (c.kind === "problem" ? `problem:${c.reason}` : c.kind) : null; };
+  for (const [said, want] of [["All OK", "ok"], ["all okay.", "ok"], ["Everything is fine", "ok"], ["okay", "ok"], ["next", "next"], ["Next camera", "next"], ["go back", "previous"],
+    ["Problem floor is dirty.", "problem:floor is dirty"], ["not OK, no cap", "problem:no cap"], ["problem", "problem:"], ["not all ok", null], ["is all ok", null], ["open cold kitchen", null], ["", null]] as const) assert.equal(say(said), want, said);
 });

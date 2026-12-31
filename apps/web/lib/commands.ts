@@ -75,6 +75,18 @@ function findCameras(words: string[], cameras: CommandCamera[]): { exact: boolea
   return { exact: false, cameras: best ? rows.filter((r) => r.inName === best).slice(0, 5).map((r) => r.c) : [] };
 }
 
+const ALL_OK = /^(?:mark )?(?:(?:(?:it|this|that) (?:is |looks )?)?(?:all|everything)(?: is| looks)?(?: ok| okay| good| fine| clear)|ok|okay|sab theek(?: hai)?|theek hai)$/;
+export type RoundCommand = { kind: "ok" } | { kind: "next" } | { kind: "previous" } | { kind: "problem"; reason: string };
+/** What can be said while looking at one camera. null = not one of these. */
+export function parseRound(text: string): RoundCommand | null {
+  const t = text.toLowerCase().trim().replace(/[.!?,]+/g, " ").replace(/\s+/g, " ").trim();
+  if (ALL_OK.test(t)) return { kind: "ok" };
+  if (/^(?:go to |open |show )?(?:the )?next(?: camera| one)?(?: please)?$/.test(t)) return { kind: "next" };
+  if (/^(?:go |go to |open |show )?(?:the )?(?:previous|last|back)(?: camera| one)?(?: please)?$/.test(t)) return { kind: "previous" };
+  const p = /^\s*(?:there is an? |there's an? |mark (?:an? )?)?(?:problem|not ok(?:ay)?|issue)\b[\s:,.]*(.*)$/i.exec(text);
+  return p ? { kind: "problem", reason: p[1]!.trim().replace(/[.!?]+$/, "") } : null;
+}
+
 export function parseCommand(text: string, cameras: CommandCamera[]): Command {
   const said = text.trim().replace(/[.!?]+$/, "").replace(/\s+/g, " ");
   const tell = /^(?:please )?(?:tell|ask) (.{1,60}?) (?:to|that) (.{2,})$/i.exec(said);
@@ -92,6 +104,8 @@ export function parseCommand(text: string, cameras: CommandCamera[]): Command {
     const f = findCameras(about, cameras);
     return f.exact && f.cameras.length === 1 ? { kind: "photos", camera: f.cameras[0]! } : { kind: "unknown", aboutCamera: true };
   }
+  // "All OK" is about one camera, so it opens the round, where each camera is marked.
+  if (ALL_OK.test(said.toLowerCase())) return { kind: "page", href: "/app/live/check", label: "Camera round" };
   if (/\b(how many|status|offline|any problems?|everything ok|all ok)\b/i.test(said)) return { kind: "status" };
 
   const phrase = rest.join(" ");

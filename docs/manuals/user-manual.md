@@ -98,7 +98,7 @@ screen says why. Many browsers cannot play H.265: set the camera's main stream t
 who fixes it. The next camera opens by itself; the arrows on the video (or the arrow keys) also move between cameras. **Today** lists what was checked. A problem becomes a fix-it task
 with the photo, and stays on the camera until the task is closed. Marking a camera OK later does not close its tasks. This is a check by a person, not by AI.
 
-**Standard rules.** Every camera shows a list of what must be right, such as clean floor or cap worn. Press **Not OK** next to a rule to report it. A person who sets up cameras can
+**Standard rules.** Every camera shows a list of what must be right, such as clean floor or cap worn. In the camera round press **OK** or **Not OK** next to each rule; when the last one is OK the camera is saved as All OK. By voice you can say "all OK", "next", "back" or "problem floor is dirty". A person who sets up cameras can
 change, add and remove rules, and choose the cameras for each one, under Cameras → **Standard rules**. People check these rules. What AI watches by itself is listed separately under them.
 
 **AI boxes on live video.** Green boxes are people (or vehicles, if you made a vehicle rule), blue areas are watched zones, and red means an alert.

@@ -2,7 +2,7 @@
 /** Moving from camera to camera, shared by the camera page and the camera round. */
 import Link from "next/link";
 import { BrainCircuit, ChevronLeft, ChevronRight } from "lucide-react";
-import { Button, Card, CardHeader, cx } from "@/components/ui";
+import { Card, CardHeader, cx } from "@/components/ui";
 
 export type RoundCamera = {
   id: string; name: string; location: string | null; status: string; branch_id: string; branch: string;
@@ -25,16 +25,24 @@ export function CameraArrows({ cameras, id, onGo }: { cameras: { id: string; nam
   return <>{arrow(-1)}{arrow(1)}</>;
 }
 
+export const notOk = (rule: string) => `Not OK: ${rule}`;
+
 /** What must be right on this camera. A person checks the standard rules; AI watches only the rules set up for it. */
-export function StandardRules({ cam, manage, onProblem }: { cam: RoundCamera; manage: boolean; onProblem?: (rule: string) => void }) {
+export function StandardRules({ cam, manage, ticked, onTick, onProblem }: { cam: RoundCamera; manage: boolean; ticked?: string[]; onTick?: (rule: string) => void; onProblem?: (rule: string) => void }) {
+  /** From today's newest mark, or ticked just now. */
+  const state = (r: string) => (ticked?.includes(r) || (cam.review?.result === "ok" && !ticked?.length) ? "ok" : cam.review?.reason?.includes(notOk(r)) ? "bad" : null);
+  const small = "min-h-9 shrink-0 rounded-md border px-2.5 text-xs font-medium";
   const link = "shrink-0 text-xs text-accent-300 hover:text-white";
   return (
     <Card>
-      <CardHeader title="Standard rules" description={`Checked by you on ${cam.name}`} action={manage && <Link href="/app/cameras/rules" className={link}>Edit or add</Link>} />
+      <CardHeader title="Standard rules" description={`${cam.name}. Checked by a person, not by AI.`} action={manage && <Link href="/app/cameras/rules" className={link}>Edit or add</Link>} />
       {!cam.rules.length ? <p className="px-5 py-4 text-sm text-ink-300">No standard rules for this camera.</p> : (
         <ul className="divide-y divide-ink-700/60">{cam.rules.map((r) => (
           <li key={r} className="flex items-center gap-3 px-5 py-1.5"><span className="min-w-0 flex-1 break-words py-1 text-sm text-ink-100">{r}</span>
-            {onProblem && <Button variant="ghost" className="shrink-0 !px-2 text-xs" aria-label={`Not OK: ${r}`} onClick={() => onProblem(r)}>Not OK</Button>}</li>))}</ul>)}
+            {onTick && onProblem ? <span className="flex shrink-0 gap-1.5">
+              <button type="button" aria-pressed={state(r) === "ok"} aria-label={`OK: ${r}`} onClick={() => onTick(r)} className={cx(small, state(r) === "ok" ? "border-good bg-good/20 text-white" : "border-ink-600 text-ink-200 hover:border-ink-400")}>OK</button>
+              <button type="button" aria-pressed={state(r) === "bad"} aria-label={`Not OK: ${r}`} onClick={() => onProblem(r)} className={cx(small, state(r) === "bad" ? "border-critical bg-critical/25 text-white" : "border-ink-600 text-ink-200 hover:border-ink-400")}>Not OK</button></span>
+              : state(r) && <span className="shrink-0 text-xs text-ink-300">{state(r) === "ok" ? "OK today" : "Not OK today"}</span>}</li>))}</ul>)}
       <div className="border-t border-ink-700 px-5 py-3">
         <div className="flex items-center justify-between gap-3"><h3 className="flex items-center gap-2 text-xs font-medium text-ink-200"><BrainCircuit className="size-4" aria-hidden /> AI watches by itself</h3>
           {manage && <Link href={`/app/cameras/${cam.id}/ai`} className={link}>Edit or add</Link>}</div>
