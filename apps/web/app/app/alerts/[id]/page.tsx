@@ -73,7 +73,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
         <div className="space-y-4">
           <Card>
             <CardHeader title="Details" />
-            <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-2 px-5 py-4 text-sm">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-5 py-4 text-sm">
               <dt className="text-ink-400">Type</dt><dd className="text-ink-100">{TYPE_LABEL[a.detection_type] ?? a.detection_type}</dd>
               <dt className="text-ink-400">Rule</dt><dd className="text-ink-100">{a.rule_name ?? "—"}{a.zone_name ? ` (zone: ${a.zone_name})` : ""}</dd>
               <dt className="text-ink-400">First seen</dt><dd className="text-ink-100">{dateTime(a.first_seen_at)}</dd>

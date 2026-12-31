@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, KeyRound, Loader2, PlugZap, VideoOff, WifiOff } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { readSample, rate, type Sample, type StreamStats } from "@/lib/stream-quality";
 import { Badge, cx } from "@/components/ui";
 
 export type CameraStatus = "online" | "offline" | "unstable" | "auth_failed" | "error" | "not_configured";
@@ -22,6 +23,23 @@ export function CameraStatusBadge({ status }: { status: string }) {
   return <span title={s.help}><Badge tone={s.tone} dot>{s.label}</Badge></span>;
 }
 
+export const QUALITY: Record<StreamStats["quality"], { label: string; bars: number; colour: string; help: string }> = {
+  good: { label: "Good connection", bars: 3, colour: "#22c98b", help: "Good. Almost nothing is lost on the way." },
+  fair: { label: "Fair connection", bars: 2, colour: "#f5b942", help: "Fair. Some video is lost or late, so short stops can happen." },
+  poor: { label: "Poor connection", bars: 1, colour: "#f05252", help: "Poor. Much video is lost or late. Check this device's internet, then the site's upload." },
+  frozen: { label: "Picture stopped", bars: 0, colour: "#f05252", help: "The picture has stopped. No new frames are arriving." },
+};
+/** Signal bars. The word is always there for screen readers and on hover, and in text when it is not good. */
+function QualityMark({ stats }: { stats: StreamStats }) {
+  const q = QUALITY[stats.quality];
+  return (
+    <span className="pointer-events-auto flex items-center gap-1 border-l border-white/25 pl-1.5" title={`${q.label}: ${stats.fps} frames per second, ${stats.kbps} kbit/s, ${stats.lossPct}% lost`}>
+      <svg viewBox="0 0 12 10" className="h-2.5 w-3" aria-hidden>{[0, 1, 2].map((i) => <rect key={i} x={i * 4.4} y={7 - i * 3} width="3" height={3 + i * 3} rx=".6" fill={i < q.bars ? q.colour : "rgb(255 255 255 / .3)"} />)}</svg>
+      <span className={stats.quality === "good" ? "sr-only" : undefined}>{q.label}</span>
+    </span>
+  );
+}
+
 type Playback = { stream: "main" | "sub"; whepUrl: string; token: string; expiresAt: string; sessionEndsAt: string; fallbackStream: "main" | null };
 type PlayerState =
   | { kind: "connecting" } | { kind: "playing" } | { kind: "waiting"; reason: string; retryIn: number }
@@ -37,6 +55,8 @@ type PlayerProps = {
   cameraId: string; stream?: "main" | "sub"; className?: string; muted?: boolean;
   /** Drawn over the video while it plays; gets the video's own size. */
   overlay?: (size: { w: number; h: number }) => React.ReactNode;
+  /** Connection measurements of the picture on screen, every few seconds; null while there is none. */
+  onStats?: (s: StreamStats | null) => void;
 };
 
 /** An Edge device needs a few seconds to start full quality; after this long without a picture, stop trying. */
@@ -53,16 +73,16 @@ export function LivePlayer(props: PlayerProps) {
   return props.stream === "main" ? <HdPlayer {...props} /> : <StreamPlayer {...props} />;
 }
 
-function HdPlayer({ className, ...props }: PlayerProps) {
+function HdPlayer({ className, onStats, ...props }: PlayerProps) {
   const [normal, setNormal] = useState<"main" | "sub" | null>(null);
   const [hdLive, setHdLive] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const giveUp = useCallback((reason: string) => { setHdLive(false); setFailed(reason); }, []);
   return (
     <div className={cx("relative overflow-hidden bg-black", className)}>
-      {!hdLive && <StreamPlayer {...props} stream="sub" className="absolute inset-0" onActual={setNormal} />}
+      {!hdLive && <StreamPlayer {...props} onStats={onStats} stream="sub" className="absolute inset-0" onActual={setNormal} />}
       {/* "main" here means the camera has no lower-quality stream: what plays already is full quality. */}
-      {normal === "sub" && !failed && <StreamPlayer {...props} stream="main" className={cx("absolute inset-0", !hdLive && "invisible")} onPicture={setHdLive} onGiveUp={giveUp} />}
+      {normal === "sub" && !failed && <StreamPlayer {...props} onStats={hdLive ? onStats : undefined} stream="main" className={cx("absolute inset-0", !hdLive && "invisible")} onPicture={setHdLive} onGiveUp={giveUp} />}
       {normal === "sub" && !hdLive && (
         <div role="status" className="absolute left-2 top-8 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-x-2 gap-y-1 rounded bg-black/70 px-2 py-1 text-[11px] text-ink-100">
           {failed ? <>{failed}<button className="underline hover:text-white" onClick={() => setFailed(null)}>Try full quality again</button></>
@@ -77,7 +97,7 @@ function HdPlayer({ className, ...props }: PlayerProps) {
  * One stream: gets a short-lived token from the API, negotiates WebRTC with the gateway (WHEP),
  * and reconnects with backoff when the camera or network drops.
  */
-function StreamPlayer({ cameraId, stream = "sub", className, muted = true, overlay, onActual, onPicture, onGiveUp }: PlayerProps & {
+function StreamPlayer({ cameraId, stream = "sub", className, muted = true, overlay, onStats, onActual, onPicture, onGiveUp }: PlayerProps & {
   onActual?: (s: "main" | "sub") => void;
   /** Full quality behind the normal picture: told when its picture arrives or is lost. */
   onPicture?: (live: boolean) => void;
@@ -206,6 +226,29 @@ function StreamPlayer({ cameraId, stream = "sub", className, muted = true, overl
     return () => { alive.current = false; if (timer.current) clearTimeout(timer.current); teardown(); };
   }, [connect, teardown]);
 
+  const [stats, setStats] = useState<StreamStats | null>(null);
+  const playing = state.kind === "playing" && size.w > 0;
+  useEffect(() => {
+    if (!playing) return;
+    let prev: Sample | null = null, stop = false;
+    const measure = async () => {
+      const pc = session.current?.pc;
+      // Browsers slow video down in a hidden tab, so measuring there would show a false problem.
+      if (!pc || document.visibilityState !== "visible") { prev = null; return; }
+      const r = await readSample(pc).catch(() => null);
+      if (stop || !r) return;
+      if (prev && r.sample.at > prev.at) {
+        const v = videoRef.current;
+        setStats({ ...rate(prev, r.sample, r.delayMs), codec: r.codec, width: v?.videoWidth ?? 0, height: v?.videoHeight ?? 0 });
+      }
+      prev = r.sample;
+    };
+    void measure();
+    const t = setInterval(() => void measure(), 3000);
+    return () => { stop = true; clearInterval(t); setStats(null); };
+  }, [playing]);
+  useEffect(() => { onStats?.(stats); }, [stats, onStats]);
+
   const measured = (e: React.SyntheticEvent<HTMLVideoElement>) => {
     const { videoWidth: w, videoHeight: h } = e.currentTarget;
     setSize({ w, h });
@@ -229,6 +272,7 @@ function StreamPlayer({ cameraId, stream = "sub", className, muted = true, overl
       {state.kind === "playing" && actual && (
         <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
           <span className="size-1.5 animate-pulse rounded-full bg-[#ef4444]" aria-hidden /> LIVE{actual === "main" ? " · HD" : ""}
+          {stats && <QualityMark stats={stats} />}
         </span>
       )}
     </div>

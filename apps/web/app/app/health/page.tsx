@@ -3,7 +3,7 @@ import Link from "next/link";
 import { HeartPulse, Router } from "lucide-react";
 import { useEffect } from "react";
 import { useApi } from "@/lib/useApi";
-import { relative } from "@/lib/format";
+import { edgeOnline, relative } from "@/lib/format";
 import { Alert, Badge, Card, CardHeader, EmptyState, PageHeader, Spinner, Stat, Table, Td, Th } from "@/components/ui";
 import { StatusStack } from "@/components/charts";
 import { CameraStatusBadge, STATUS, type CameraStatus } from "@/components/camera";
@@ -31,7 +31,6 @@ function CheckStrip({ checks }: { checks: string[] | null }) {
   );
 }
 
-const edgeOnline = (e: Edge) => e.status === "active" && !!e.last_seen_at && Date.now() - new Date(e.last_seen_at).getTime() < 3 * 60_000;
 
 export default function HealthPage() {
   const { data, error, reload } = useApi<{ cameras: Row[]; edgeDevices: Edge[] }>("/tenant/camera-health");

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, Copy, KeyRound, Pencil, Plus, Router, ShieldOff } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import { relative } from "@/lib/format";
+import { edgeOnline, relative } from "@/lib/format";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td, Th } from "@/components/ui";
 import { WindowsSteps } from "./WindowsSteps";
 import { CopyBlock } from "./CopyBlock";
@@ -14,7 +14,6 @@ type Device = { id: string; name: string; branch_id: string; branch_name: string
 type Enrollment = { name: string; code: string; apiUrl: string };
 
 const IMAGE = process.env.NEXT_PUBLIC_EDGE_DOCKER_IMAGE ?? "lensmon-edge:1.0.0";
-const online = (d: Device) => d.status === "active" && !!d.last_seen_at && Date.now() - new Date(d.last_seen_at).getTime() < 3 * 60_000;
 
 export default function EdgeDevicesPage() {
   const { data, error, reload } = useApi<{ devices: Device[] }>("/tenant/edge-devices");
@@ -51,7 +50,7 @@ export default function EdgeDevicesPage() {
               <tr key={d.id}>
                 <Td><div className="text-ink-100">{d.name}</div>{d.hostname && <div className="text-xs text-ink-400">{d.hostname}</div>}</Td>
                 <Td>{d.branch_name}</Td>
-                <Td>{d.status === "pending" ? <Badge tone="accent" dot>Waiting to enrol</Badge> : online(d) ? <Badge tone="good" dot>Online</Badge> : <Badge tone="critical" dot>Offline</Badge>}
+                <Td>{d.status === "pending" ? <Badge tone="accent" dot>Waiting to enrol</Badge> : edgeOnline(d) ? <Badge tone="good" dot>Online</Badge> : <Badge tone="critical" dot>Offline</Badge>}
                   {d.status === "pending" && d.enrollment_expires_at && <div className="mt-1 text-xs text-ink-400">Code expires {relative(d.enrollment_expires_at)}</div>}</Td>
                 <Td className="text-right tabular-nums">{d.cameras}</Td>
                 <Td className="text-xs">{relative(d.last_seen_at)}</Td>

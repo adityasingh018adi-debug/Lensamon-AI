@@ -1,16 +1,17 @@
 "use client";
 import { Cable, Cctv, Mail, MessageCircle, Thermometer, type LucideIcon } from "lucide-react";
 import { useApi } from "@/lib/useApi";
+import { edgeOnline } from "@/lib/format";
 import { Alert, Badge, ButtonLink, Card, PageHeader, Skeleton } from "@/components/ui";
 
 type Ai = { emailDelivery: boolean; plan: { email: boolean } };
-type Edge = { devices: { status: string }[] };
+type Edge = { devices: { status: string; last_seen_at: string | null }[] };
 
 export default function IntegrationsPage() {
   const ai = useApi<Ai>("/tenant/ai/overview"), cams = useApi<{ cameras: unknown[] }>("/tenant/cameras"), edge = useApi<Edge>("/tenant/edge-devices");
   const error = ai.error ?? cams.error ?? edge.error;
   if (!error && (!ai.data || !cams.data || !edge.data)) return <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-40" />)}</div>;
-  const n = cams.data?.cameras.length ?? 0, online = edge.data?.devices.filter((d) => d.status === "online").length ?? 0, devices = edge.data?.devices.length ?? 0;
+  const n = cams.data?.cameras.length ?? 0, online = edge.data?.devices.filter((d) => edgeOnline(d)).length ?? 0, devices = edge.data?.devices.length ?? 0;
   const mail = ai.data?.plan.email && ai.data.emailDelivery;
   const soon = <Badge>Coming soon</Badge>;
   return (

@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Grid2x2, Grid3x3, LayoutGrid, Maximize, Maximize2, Square, Star } from "lucide-react";
+import { Camera as CameraIcon, ChevronLeft, ChevronRight, Grid2x2, History, SlidersHorizontal, Grid3x3, LayoutGrid, Maximize, Maximize2, Square, Star } from "lucide-react";
 import { useApi } from "@/lib/useApi";
+import { saveSnapshot } from "@/lib/snapshot";
 import { useSession } from "@/lib/session";
 import { Alert, Button, Card, EmptyState, PageHeader, Select, Spinner, cx } from "@/components/ui";
 import { CameraStatusBadge, LivePlayer, NoVideo } from "@/components/camera";
@@ -16,6 +17,8 @@ const LAYOUTS = [
   { n: 16, cols: "grid-cols-2 md:grid-cols-3 xl:grid-cols-4", icon: LayoutGrid, label: "16 cameras" },
 ] as const;
 
+const TOOL = "rounded bg-black/65 p-1.5 text-white hover:bg-accent-600";
+
 export default function LivePage() {
   const { can } = useSession();
   const [layout, setLayout] = useState<number>(4);
@@ -25,6 +28,9 @@ export default function LivePage() {
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [fullTile, setFullTile] = useState<string | null>(null);
   const [boxes, setBoxes] = useState(true);
+  const [note, setNote] = useState<{ id: string; text: string } | null>(null);
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(null), 2500); return () => clearTimeout(t); }, [note]);
+  const snap = async (id: string, name: string) => setNote({ id, text: (await saveSnapshot(document.getElementById(`tile-${id}`), name)) ? "Photo saved to your downloads" : "No picture to save yet" });
   const qs = new URLSearchParams({ ...(branch ? { branchId: branch } : {}), ...(favOnly ? { favourites: "1" } : {}), ...(onlineOnly ? { status: "online" } : {}) });
   const { data, error } = useApi<{ cameras: Camera[] }>(`/tenant/cameras?${qs}`);
   const meta = useApi<Meta>("/tenant/cameras/meta");
@@ -61,8 +67,8 @@ export default function LivePage() {
               className={cx("rounded-md px-2.5 py-1.5", layout === n ? "bg-accent-500 text-white" : "text-ink-300 hover:text-white")}><Icon className="size-4" /></button>
           ))}
         </div>
-        <Select value={branch} onChange={(e) => setBranch(e.target.value)} className="w-48" aria-label="Branch">
-          <option value="">All branches</option>
+        <Select value={branch} onChange={(e) => setBranch(e.target.value)} className="!w-48" aria-label="Branch">
+          <option value="">All locations</option>
           {meta.data?.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </Select>
         <label className="flex items-center gap-2 text-sm text-ink-200"><input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} /><Star className="size-3.5 text-warning" aria-hidden /> Favourites</label>
@@ -102,9 +108,12 @@ export default function LivePage() {
                   <span className="flex min-w-0 shrink-0 flex-col items-end gap-1"><AiChip ai={ai[c.id]} cameraId={c.id} manage={can("cameras.manage")} status={c.status} />
                   {c.status !== "online" && <span className="pointer-events-auto"><CameraStatusBadge status={c.status} /></span>}</span>
                 </div>
-                <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-                  <Link href={`/app/cameras/${c.id}`} className="rounded bg-black/60 px-2 py-1 text-[11px] text-white hover:bg-black/80">Details</Link>
-                  <button onClick={() => (isFull ? document.exitFullscreen() : goFull(tileId))} className="rounded bg-black/60 p-1 text-white hover:bg-black/80" aria-label={isFull ? `Exit full screen` : `Full screen ${c.name}`}><Maximize2 className="size-3.5" /></button>
+                {note?.id === c.id && <div role="status" className="lm-pop absolute inset-x-0 top-1/2 mx-auto w-fit rounded bg-black/80 px-3 py-1.5 text-xs text-white">{note.text}</div>}
+                <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                  <button onClick={() => void snap(c.id, c.name)} className={TOOL} aria-label={`Save a photo from ${c.name}`} title="Save a photo"><CameraIcon className="size-3.5" /></button>
+                  {can("alerts.view") && <Link href={`/app/alerts?camera=${c.id}`} className={TOOL} aria-label={`Alert history of ${c.name}`} title="Alert history"><History className="size-3.5" /></Link>}
+                  <Link href={`/app/cameras/${c.id}`} className={TOOL} aria-label={`Details and diagnostics of ${c.name}`} title="Details and diagnostics"><SlidersHorizontal className="size-3.5" /></Link>
+                  <button onClick={() => (isFull ? document.exitFullscreen() : goFull(tileId))} className={TOOL} title={isFull ? "Exit full screen" : "Full screen"} aria-label={isFull ? `Exit full screen` : `Full screen ${c.name}`}><Maximize2 className="size-3.5" /></button>
                 </div>
               </div>
             );

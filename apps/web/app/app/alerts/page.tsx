@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, ImageOff } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
@@ -19,11 +20,17 @@ type ListResp = { alerts: AlertRow[]; counts: Counts; nextBefore: string | null;
 type CamList = { cameras: { id: string; name: string; branch_name: string }[] };
 
 export default function AlertsPage() {
+  return <Suspense><Alerts /></Suspense>;
+}
+
+function Alerts() {
   const { can } = useSession();
-  const [status, setStatus] = useState("active");
+  // "?camera=" opens the full history of one camera, from the live view.
+  const linked = useSearchParams().get("camera") ?? "";
+  const [status, setStatus] = useState(linked ? "all" : "active");
   const [priority, setPriority] = useState("");
   const [type, setType] = useState("");
-  const [cameraId, setCameraId] = useState("");
+  const [cameraId, setCameraId] = useState(linked);
   const [verification, setVerification] = useState("");
   const [data, setData] = useState<ListResp | null>(null);
   const [more, setMore] = useState<AlertRow[]>([]);

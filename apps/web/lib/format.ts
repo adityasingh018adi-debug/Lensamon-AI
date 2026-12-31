@@ -26,3 +26,6 @@ export const humanize = (s: string) =>
 const inr2 = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Exact amount in rupees and paise, for invoices, quotes and payments. */
 export const money = (paise: number | null | undefined) => (paise === null || paise === undefined ? "—" : inr2.format(paise / 100));
+
+/** An Edge device counts as online when it reported in the last three minutes. Its stored status is only "active", never "online". */
+export const edgeOnline = (d: { status: string; last_seen_at: string | null }) => d.status === "active" && !!d.last_seen_at && Date.now() - new Date(d.last_seen_at).getTime() < 3 * 60_000;
