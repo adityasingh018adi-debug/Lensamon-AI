@@ -18,7 +18,7 @@ import { badRequest, conflict, HttpError, notFound } from "../lib/errors.js";
 import { CONTENT_TYPES, render } from "../reports/export.js";
 import { istDay } from "../workers/rollup.js";
 import { CATEGORIES, hygieneDay, hygieneDoc, hygieneRecipients, limitText, notifyInApp, POINT_KINDS, PROBLEMS, readPhoto, reportPhotos,
-  STARTER_ITEMS, STARTER_POINTS, type Scope } from "../hygiene/service.js";
+  STARTER_ITEMS, STARTER_PHOTO_TIMES, STARTER_POINTS, type Scope } from "../hygiene/service.js";
 
 const uuid = z.string().uuid();
 const idParam = z.object({ id: uuid });
@@ -254,20 +254,35 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       points: (await c.query(`SELECT t.id, t.branch_id, b.name AS branch, t.name, t.kind, t.min_c, t.max_c,
           coalesce((SELECT array_agg(to_char(x, 'HH24:MI') ORDER BY x) FROM unnest(t.times) x), '{}') AS times
         FROM hygiene_temperature_points t JOIN branches b ON b.id = t.branch_id WHERE t.deleted_at IS NULL ORDER BY b.name, t.name`)).rows,
-      categories: CATEGORIES, pointKinds: POINT_KINDS, photoRetentionDays: s["evidence.default_snapshot_retention_days"],
+      starter: { items: STARTER_ITEMS.length, points: STARTER_POINTS.length, photoTimes: STARTER_PHOTO_TIMES }, categories: CATEGORIES, pointKinds: POINT_KINDS, photoRetentionDays: s["evidence.default_snapshot_retention_days"],
       photosAvailable: config.MEDIA_GATEWAY_ENABLED,
     }));
   });
 
+  const scheduleBody = z.object({ times: times(1), days, isActive: z.boolean().default(true) });
+  const setSchedule = async (c: pg.PoolClient, a: Auth, cameraId: string, b: z.infer<typeof scheduleBody>) => {
+    await camera(c, a, cameraId);
+    await c.query(`INSERT INTO hygiene_photo_schedules (tenant_id, camera_id, times, days, is_active, updated_by) VALUES ($1, $2, $3, $4, $5, $6)
+      ON CONFLICT (tenant_id, camera_id) DO UPDATE SET times = EXCLUDED.times, days = EXCLUDED.days, is_active = EXCLUDED.is_active, updated_by = EXCLUDED.updated_by, active_from = now()`,
+      [a.tenantId, cameraId, b.times, b.days, b.isActive, a.userId]);
+  };
+  /** The same times for several cameras: all of them or none. */
+  app.put("/schedules", async (req) => {
+    const a = requireTenantPermission(req, "hygiene.manage");
+    const { cameraIds, ...b } = scheduleBody.extend({ cameraIds: z.array(uuid).min(1).max(200) }).parse(req.body);
+    const ids = [...new Set(cameraIds)];
+    return db.tx(dbContext(a), async (c) => {
+      for (const id of ids) await setSchedule(c, a, id, b);
+      await audit(c, { ...meta(req, a), action: "hygiene.photo_schedule_set", targetType: "camera", metadata: { cameraIds: ids, ...b } });
+      return { cameras: ids.length };
+    });
+  });
   app.put("/schedules/:id", async (req) => {
     const a = requireTenantPermission(req, "hygiene.manage");
     const { id } = idParam.parse(req.params);
-    const b = z.object({ times: times(1), days, isActive: z.boolean().default(true) }).parse(req.body);
+    const b = scheduleBody.parse(req.body);
     return db.tx(dbContext(a), async (c) => {
-      await camera(c, a, id);
-      await c.query(`INSERT INTO hygiene_photo_schedules (tenant_id, camera_id, times, days, is_active, updated_by) VALUES ($1, $2, $3, $4, $5, $6)
-        ON CONFLICT (tenant_id, camera_id) DO UPDATE SET times = EXCLUDED.times, days = EXCLUDED.days, is_active = EXCLUDED.is_active, updated_by = EXCLUDED.updated_by, active_from = now()`,
-        [a.tenantId, id, b.times, b.days, b.isActive, a.userId]);
+      await setSchedule(c, a, id, b);
       await audit(c, { ...meta(req, a), action: "hygiene.photo_schedule_set", targetType: "camera", targetId: id, metadata: b });
       return { ok: true };
     });
@@ -336,18 +351,22 @@ export default async function hygieneRoutes(app: FastifyInstance) {
 
   app.post("/starter", async (req, reply) => {
     const a = requireTenantPermission(req, "hygiene.manage");
-    const { branchId } = z.object({ branchId: uuid }).parse(req.body);
+    const { branchId, replace } = z.object({ branchId: uuid, replace: z.boolean().default(false) }).parse(req.body);
     const all = [1, 2, 3, 4, 5, 6, 7];
     await db.tx(dbContext(a), async (c) => {
       await branch(c, a, branchId);
       await c.query("SELECT pg_advisory_xact_lock(hashtextextended('hygiene-starter:' || $1, 0))", [branchId]);
+      // Replacing retires the current list; past records and reports stay.
+      if (replace) for (const t of ["hygiene_checklist_items", "hygiene_temperature_points"]) {
+        await c.query(`UPDATE ${t} SET deleted_at = now() WHERE branch_id = $1 AND deleted_at IS NULL`, [branchId]);
+      }
       const has = (await c.query(`SELECT EXISTS (SELECT 1 FROM hygiene_checklist_items WHERE branch_id = $1 AND deleted_at IS NULL)
         OR EXISTS (SELECT 1 FROM hygiene_temperature_points WHERE branch_id = $1 AND deleted_at IS NULL) AS yes`, [branchId])).rows[0].yes;
       if (has) throw conflict("This branch already has a checklist or temperature points.", "already_set_up");
       await room(c, "hygiene_checklist_items", STARTER_ITEMS.length);
       for (const i of STARTER_ITEMS) await addItem(c, a, { branchId, category: i.category, title: i.title, dueTime: i.due, days: i.days ?? all, photoRequired: false });
       for (const p of STARTER_POINTS) await addPoint(c, a, { branchId, name: p.name, kind: p.kind, minC: p.min ?? null, maxC: p.max ?? null, times: p.times });
-      await audit(c, { ...meta(req, a), action: "hygiene.starter_added", targetType: "branch", targetId: branchId });
+      await audit(c, { ...meta(req, a), action: "hygiene.starter_added", targetType: "branch", targetId: branchId, metadata: { replace } });
     });
     return reply.status(201).send({ items: STARTER_ITEMS.length, points: STARTER_POINTS.length });
   });

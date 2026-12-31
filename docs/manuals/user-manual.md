@@ -205,8 +205,8 @@ The **bell** at the top shows new alerts for cameras you can see. Opening an ale
 Open **Kitchen hygiene** in the menu. Your team marks every result. This section does not use AI.
 
 **First time (Client Admin):** press **Set up**, then **Add ready-made list**. Change the tasks, times and
-temperature limits to match your own food-safety plan. Under **Camera photos**, press **Set times** for each kitchen
-camera. Tell your staff that cameras take these photos. To let a supervisor fill in the checks, give them
+temperature limits to match your own food-safety plan. Under **Camera photos**, press **Set many cameras**, tick the
+kitchen cameras and save. Tell your staff that cameras take these photos. To let a supervisor fill in the checks, give them
 the permission **Fill in kitchen hygiene** in **Users & access**, and access to at least one camera in that branch.
 
 **Every day:**

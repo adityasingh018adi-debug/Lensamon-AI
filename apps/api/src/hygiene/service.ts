@@ -171,16 +171,20 @@ export const STARTER_ITEMS: { category: keyof typeof CATEGORIES; title: string; 
   { category: "opening", title: "Staff in clean uniform, hairnet and mask before entering", due: "09:00" },
   { category: "opening", title: "Handwash sinks have soap, water and paper towels", due: "09:00" },
   { category: "opening", title: "Work tables and equipment clean before use", due: "09:15" },
-  { category: "cleaning", title: "Cutting boards and knives washed and sanitised", due: "14:00" },
-  { category: "cleaning", title: "Floors and drains cleaned", due: "16:00" },
-  { category: "waste", title: "Waste bins emptied and covered", due: "18:00" },
-  { category: "closing", title: "Food covered, labelled and stored", due: "21:00" },
-  { category: "closing", title: "Gas and equipment off, doors locked", due: "21:30" },
   { category: "pest_control", title: "Checked for signs of pests; traps in place", due: "10:00", days: [1] },
+  { category: "opening", title: "Kitchen clean and ready to open", due: "12:30" },
+  { category: "cleaning", title: "Cutting boards and knives washed and sanitised", due: "17:30" },
+  { category: "cleaning", title: "Floors and drains cleaned", due: "17:45" },
+  { category: "waste", title: "Waste bins emptied and covered", due: "18:00" },
+  { category: "waste", title: "Waste bins emptied at night", due: "22:15" },
+  { category: "closing", title: "Food covered, labelled and stored", due: "22:15" },
+  { category: "closing", title: "Gas and equipment off, doors locked", due: "23:00" },
 ];
 export const STARTER_POINTS: { name: string; kind: keyof typeof POINT_KINDS; min?: number; max?: number; times: string[] }[] = [
-  { name: "Main fridge", kind: "fridge", max: 5, times: ["09:00", "18:00"] },
-  { name: "Main freezer", kind: "freezer", max: -18, times: ["09:00", "18:00"] },
+  { name: "Main fridge", kind: "fridge", max: 5, times: ["09:00", "13:00", "18:00", "22:00"] },
+  { name: "Main freezer", kind: "freezer", max: -18, times: ["09:00", "13:00", "18:00", "22:00"] },
   { name: "Cooked food (centre)", kind: "cooking", min: 75, times: [] },
-  { name: "Hot holding", kind: "hot_holding", min: 65, times: ["13:00"] },
+  { name: "Hot holding", kind: "hot_holding", min: 65, times: ["13:30", "17:00", "20:30"] },
 ];
+/** Suggested photo times: staff arrive at 9 am, the kitchen closes between 10 and 11 pm. */
+export const STARTER_PHOTO_TIMES = ["09:30", "10:30", "11:30", "12:30", "13:30", "14:30", "16:00", "17:30", "19:00", "20:30", "21:30", "22:30"];

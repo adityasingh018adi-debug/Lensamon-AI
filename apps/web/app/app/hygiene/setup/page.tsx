@@ -10,42 +10,45 @@ import { ALL_DAYS, DayPicker, daysText, limitText, parseTimes } from "@/componen
 type Cam = { id: string; name: string; branch: string; status: string; days: number[] | null; is_active: boolean | null; times: string[] | null };
 type Item = { id: string; branch_id: string; branch: string; category: string; title: string; due_time: string; days: number[]; photo_required: boolean };
 type Point = { id: string; branch_id: string; branch: string; name: string; kind: string; min_c: number | null; max_c: number | null; times: string[] };
-type Setup = { branches: { id: string; name: string }[]; cameras: Cam[]; items: Item[]; points: Point[]; categories: Record<string, string>; pointKinds: Record<string, string>; photoRetentionDays: number; photosAvailable: boolean };
-type Dialog = { kind: "camera"; row: Cam } | { kind: "item"; row: Item | null } | { kind: "point"; row: Point | null };
+type Setup = { branches: { id: string; name: string }[]; cameras: Cam[]; items: Item[]; points: Point[]; categories: Record<string, string>; pointKinds: Record<string, string>; photoRetentionDays: number; photosAvailable: boolean; starter: { items: number; points: number; photoTimes: string[] } };
+type Dialog = { kind: "cameras" } | { kind: "camera"; row: Cam } | { kind: "item"; row: Item | null } | { kind: "point"; row: Point | null };
 
 export default function HygieneSetupPage() {
   const { data: d, error, reload } = useApi<Setup>("/tenant/hygiene/setup");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [remove, setRemove] = useState<{ url: string; what: string } | null>(null);
   const [starter, setStarter] = useState("");
+  const [replacing, setReplacing] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!d) return error ? <Alert tone="critical">{error}</Alert> : <Spinner />;
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true); setMsg(null);
-    try { await fn(); await reload(); setRemove(null); } catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
+    try { await fn(); await reload(); setRemove(null); setReplacing(null); } catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
   };
   const done = async () => { await reload(); setDialog(null); };
   const free = d.branches.filter((b) => !d.items.some((i) => i.branch_id === b.id) && !d.points.some((p) => p.branch_id === b.id));
+  const used = d.branches.filter((b) => !free.includes(b));
   const starterBranch = starter || free[0]?.id;
   return (
     <>
       <Link href="/app/hygiene" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-white"><ArrowLeft className="size-4" /> Kitchen hygiene</Link>
       <PageHeader title="Set up kitchen hygiene" description="Choose the tasks, temperature limits and photo times. Changes apply from now on; past days stay as they were." />
-      {msg && !remove && <div className="mb-4"><Alert tone="critical">{msg}</Alert></div>}
+      {msg && !remove && !replacing && <div className="mb-4"><Alert tone="critical">{msg}</Alert></div>}
       <div className="space-y-5">
         {!d.branches.length && <Alert tone="warning">Add a branch first. <Link className="underline" href="/app/branches">Go to Branches</Link></Alert>}
         {free.length > 0 && (
           <Card><div className="flex flex-wrap items-end gap-3 p-5">
             <div className="min-w-[16rem] flex-1"><div className="text-sm font-semibold text-white">Start with a ready-made list</div>
-              <p className="mt-1 text-sm text-ink-300">Adds 9 common tasks and 4 temperature points. You can change them all. The temperature limits are common values: check them against your own food-safety plan.</p></div>
+              <p className="mt-1 text-sm text-ink-300">Adds {d.starter.items} common tasks and {d.starter.points} temperature points, for a kitchen working 9 am to 11 pm. You can change them all. The temperature limits are common values: check them against your own food-safety plan.</p></div>
             {free.length > 1 && <Select aria-label="Branch" className="w-auto" value={starterBranch} onChange={(e) => setStarter(e.target.value)}>{free.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>}
             <Button disabled={busy} onClick={() => void run(() => api("/tenant/hygiene/starter", { method: "POST", body: { branchId: starterBranch } }))}>Add ready-made list</Button>
           </div></Card>
         )}
 
         <Card>
-          <CardHeader title="Checklist" action={d.branches.length ? <Button onClick={() => setDialog({ kind: "item", row: null })}><Plus className="size-4" /> Add task</Button> : undefined} />
+          <CardHeader title="Checklist" description={used.length ? <button type="button" className="text-accent-300 hover:underline" onClick={() => { setMsg(null); setReplacing(used[0]!.id); }}>Replace with the ready-made list</button> : undefined}
+            action={d.branches.length ? <Button className="shrink-0 whitespace-nowrap" onClick={() => setDialog({ kind: "item", row: null })}><Plus className="size-4" /> Add task</Button> : undefined} />
           {!d.items.length ? <EmptyState title="No tasks yet" /> : (
             <ul className="divide-y divide-ink-700">{d.items.map((i) => (
               <Row key={i.id} title={i.title} sub={`${d.categories[i.category]} · ${i.branch}`} info={`By ${i.due_time} · ${daysText(i.days)}${i.photo_required ? " · photo needed" : ""}`}>
@@ -63,7 +66,8 @@ export default function HygieneSetupPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Camera photos" description={`Lensmon saves one photo from the camera at each time. Photos are kept for ${d.photoRetentionDays} days.`} />
+          <CardHeader title="Camera photos" description={`Lensmon saves one photo from the camera at each time. Photos are kept for ${d.photoRetentionDays} days.`}
+            action={d.cameras.length ? <Button className="shrink-0 whitespace-nowrap" onClick={() => setDialog({ kind: "cameras" })}>Set many cameras</Button> : undefined} />
           {!d.photosAvailable && <div className="p-5 pb-0"><Alert tone="warning">Live video is not enabled on this server, so photos cannot be taken.</Alert></div>}
           {!d.cameras.length ? <EmptyState title="No cameras yet" /> : (
             <ul className="divide-y divide-ink-700">{d.cameras.map((c) => (
@@ -74,9 +78,18 @@ export default function HygieneSetupPage() {
         <Alert>Tell your staff that cameras take these photos and what they are used for. Staff who fill in the checks need the permission “Fill in kitchen hygiene” in <Link className="underline" href="/app/users">Users & access</Link>.</Alert>
       </div>
 
-      {dialog?.kind === "camera" && <CameraDialog cam={dialog.row} onClose={() => setDialog(null)} onSaved={done} />}
+      {dialog?.kind === "camera" && <CameraDialog cam={dialog.row} suggested={d.starter.photoTimes} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.kind === "item" && <ItemDialog d={d} row={dialog.row} onClose={() => setDialog(null)} onSaved={done} />}
       {dialog?.kind === "point" && <PointDialog d={d} row={dialog.row} onClose={() => setDialog(null)} onSaved={done} />}
+      {dialog?.kind === "cameras" && <CamerasDialog d={d} onClose={() => setDialog(null)} onSaved={done} />}
+      <Modal open={!!replacing} title="Replace with the ready-made list?" onClose={() => setReplacing(null)}>
+        <div className="space-y-4">
+          {used.length > 1 && <Field label="Branch"><Select value={replacing ?? ""} onChange={(e) => setReplacing(e.target.value)}>{used.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select></Field>}
+          <p className="text-sm text-ink-200">All current tasks and temperature points of this branch are removed, with any changes you made, and the ready-made ones are added. Past records stay in your reports. Camera photo times do not change.</p>
+          {msg && <Alert tone="critical">{msg}</Alert>}
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setReplacing(null)}>Cancel</Button><Button disabled={busy} onClick={() => void run(() => api("/tenant/hygiene/starter", { method: "POST", body: { branchId: replacing, replace: true } }))}>Replace list</Button></div>
+        </div>
+      </Modal>
       <Modal open={!!remove} title="Remove this?" onClose={() => setRemove(null)}>
         <p className="text-sm text-ink-200">“{remove?.what}” will not be asked for again. Past records stay in your reports.</p>
         {msg && <div className="mt-3"><Alert tone="critical">{msg}</Alert></div>}
@@ -121,8 +134,37 @@ function Form({ title, onClose, onSaved, submit, children, extra }: P & { title:
 }
 const need = (times: string) => { const t = parseTimes(times); if (!t) throw new Error("Write times like 09:00, 13:30 (24-hour clock)."); return t; };
 
-function CameraDialog({ cam, ...p }: P & { cam: Cam }) {
-  const [times, setTimes] = useState((cam.times ?? ["10:00", "15:00"]).join(", "));
+function CamerasDialog({ d, ...p }: P & { d: Setup }) {
+  const [ids, setIds] = useState<string[]>([]);
+  const [times, setTimes] = useState(d.starter.photoTimes.join(", "));
+  const [days, setDays] = useState(ALL_DAYS);
+  const n = parseTimes(times)?.length ?? 0;
+  const all = ids.length === d.cameras.length;
+  return (
+    <Form {...p} title="Photo times for many cameras" submit={async () => {
+      if (!ids.length) throw new Error("Tick at least one camera.");
+      await api("/tenant/hygiene/schedules", { method: "PUT", body: { cameraIds: ids, times: need(times), days } });
+    }}>
+      <Field label="Photo times" hint="Up to 12, separated by commas, 24-hour clock."><Input required value={times} onChange={(e) => setTimes(e.target.value)} /></Field>
+      <DayPicker value={days} onChange={setDays} />
+      <div>
+        <div className="mb-1 flex items-center justify-between text-sm text-ink-200"><span>Kitchen cameras</span>
+          <button type="button" className="text-xs text-accent-300 hover:underline" onClick={() => setIds(all ? [] : d.cameras.map((c) => c.id))}>{all ? "Untick all" : "Tick all"}</button></div>
+        <div className="max-h-52 divide-y divide-ink-700/60 overflow-y-auto rounded-lg border border-ink-600">
+          {d.cameras.map((c) => (
+            <label key={c.id} className="flex items-center gap-3 px-3 py-2.5 text-sm text-ink-100">
+              <input type="checkbox" checked={ids.includes(c.id)} onChange={(e) => setIds(e.target.checked ? [...ids, c.id] : ids.filter((x) => x !== c.id))} />
+              <span className="min-w-0 flex-1 truncate">{c.name}</span><span className="text-xs text-ink-400">{c.times ? `${c.times.length} a day now` : "No photos"}</span>
+            </label>))}
+        </div>
+      </div>
+      {ids.length > 0 && n > 0 && <p className="text-sm text-ink-300">{ids.length * n} photos a day for your team to check. This replaces the times of the ticked cameras.</p>}
+    </Form>
+  );
+}
+
+function CameraDialog({ cam, suggested, ...p }: P & { cam: Cam; suggested: string[] }) {
+  const [times, setTimes] = useState((cam.times ?? suggested).join(", "));
   const [days, setDays] = useState(cam.days ?? ALL_DAYS);
   const [active, setActive] = useState(cam.is_active ?? true);
   return (
@@ -152,7 +194,7 @@ function ItemDialog({ d, row, ...p }: P & { d: Setup; row: Item | null }) {
 }
 
 function PointDialog({ d, row, ...p }: P & { d: Setup; row: Point | null }) {
-  const [f, setF] = useState({ branchId: row?.branch_id ?? d.branches[0]!.id, name: row?.name ?? "", kind: row?.kind ?? "fridge", min: row?.min_c?.toString() ?? "", max: row?.max_c?.toString() ?? "", times: (row?.times ?? ["09:00", "18:00"]).join(", ") });
+  const [f, setF] = useState({ branchId: row?.branch_id ?? d.branches[0]!.id, name: row?.name ?? "", kind: row?.kind ?? "fridge", min: row?.min_c?.toString() ?? "", max: row?.max_c?.toString() ?? "", times: (row?.times ?? ["09:00", "13:00", "18:00", "22:00"]).join(", ") });
   const n = (s: string) => (s.trim() === "" ? null : Number(s));
   return (
     <Form {...p} title={row ? "Change temperature point" : "Add temperature point"} submit={async () => {

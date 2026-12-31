@@ -152,7 +152,24 @@ describe("checklist", () => {
     expect((await admin.post(`${H}/starter`, { branchId: branch2 })).json().error.code).toBe("already_set_up");
     const s = (await admin.get(`${H}/setup`)).json();
     expect(s.items.filter((x: { branch_id: string }) => x.branch_id === branch2).length).toBe(r.json().items);
-    expect(s.points.find((x: { name: string }) => x.name === "Main freezer")).toMatchObject({ max_c: -18, min_c: null, times: ["09:00", "18:00"] });
+    expect(s.points.find((x: { name: string }) => x.name === "Main freezer")).toMatchObject({ max_c: -18, min_c: null, times: ["09:00", "13:00", "18:00", "22:00"] });
+    // Replacing leaves one fresh list, not two.
+    expect((await admin.post(`${H}/starter`, { branchId: branch2, replace: true })).statusCode).toBe(201);
+    const s2 = (await admin.get(`${H}/setup`)).json();
+    expect(s2.items.filter((x: { branch_id: string }) => x.branch_id === branch2).length).toBe(s2.starter.items);
+    expect(s2.points.filter((x: { branch_id: string }) => x.branch_id === branch2).length).toBe(s2.starter.points);
+    expect((await adminB.post(`${H}/starter`, { branchId: branch2, replace: true })).statusCode).toBe(404);
+  });
+
+  it("sets the same photo times on several cameras, all or none", async () => {
+    const times = (await admin.get(`${H}/setup`)).json().starter.photoTimes;
+    const n = async () => (await sys("SELECT count(*)::int AS n FROM hygiene_photo_schedules WHERE tenant_id = $1", [A.id]))[0].n;
+    expect((await adminB.put(`${H}/schedules`, { cameraIds: [cam], times, days: ALL })).statusCode).toBe(404);
+    expect((await admin.put(`${H}/schedules`, { cameraIds: [cam, B.branchId], times, days: ALL })).statusCode).toBe(404);
+    expect(await n()).toBe(0);
+    expect((await admin.put(`${H}/schedules`, { cameraIds: [cam, hidden], times, days: ALL })).json()).toEqual({ cameras: 2 });
+    expect(await n()).toBe(2);
+    await sys("DELETE FROM hygiene_photo_schedules WHERE tenant_id = $1", [A.id]);
   });
 });
 

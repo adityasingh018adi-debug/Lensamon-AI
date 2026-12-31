@@ -149,9 +149,10 @@ cameras granted to them, and the checklist and temperatures of those cameras' br
 | POST | `/checklist-items/:id/entry` `{day?, result: done\|problem, note, photoJpeg?}` | `hygiene.record` | Today or yesterday; `photoJpeg` is base64, up to 1.5 MB |
 | POST | `/temperature-points/:id/readings` `{valueC, note}` | `hygiene.record` | Outside the limit needs a note (`action_required`) and notifies. Readings cannot be edited |
 | GET | `/setup` | `hygiene.manage` | Everything the set-up page needs |
+| PUT | `/schedules` `{cameraIds[], times[], days[]}` | `hygiene.manage` | Same times for several cameras, all or none |
 | PUT, DELETE | `/schedules/:cameraId` `{times[], days[], isActive}` | `hygiene.manage` | Photo times; days 1 = Monday |
 | POST, PUT, DELETE | `/checklist-items[/:id]`, `/temperature-points[/:id]` | `hygiene.manage` | A change retires the old row, so past reports stay the same |
-| POST | `/starter` `{branchId}` | `hygiene.manage` | Ready-made list, once per branch |
+| POST | `/starter` `{branchId, replace?}` | `hygiene.manage` | Ready-made list; `replace` retires the current one first |
 
 ### Support (`/tenant/support`, permission `support.manage`)
 | Method | Path | Purpose |
