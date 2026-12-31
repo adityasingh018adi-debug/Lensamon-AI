@@ -5,6 +5,7 @@
  * Credentials: accepted on create/update/test, encrypted at rest, NEVER returned. Responses only
  * say whether credentials are set.
  */
+import { parsePatch } from "../lib/patch.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
@@ -51,7 +52,7 @@ const cameraSchema = z.object({
   skipTest: z.boolean().default(false),
   ...connectionFields,
 });
-const cameraPatch = cameraSchema.partial().extend({ clearCredentials: z.boolean().optional() });
+const cameraPatch = cameraSchema.extend({ clearCredentials: z.boolean().optional() });
 
 type ConnectionInput = z.infer<typeof connectionSchema>;
 
@@ -410,7 +411,7 @@ export default async function cameraRoutes(app: FastifyInstance) {
   app.patch("/cameras/:id", async (req) => {
     const a = requireTenantPermission(req, "cameras.manage");
     const { id } = idParam.parse(req.params);
-    const body = cameraPatch.parse(req.body);
+    const body = parsePatch(cameraPatch, req.body);
     const result = await db.tx(dbContext(a), async (c) => {
       const cur = await getCamera(c, id);
       const merged = {

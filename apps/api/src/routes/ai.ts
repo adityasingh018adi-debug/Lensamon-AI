@@ -7,6 +7,7 @@
  *   Evidence snapshots                          -> visible cameras only
  * Tenant comes only from the session; RLS scopes every query.
  */
+import { parsePatch } from "../lib/patch.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type pg from "pg";
 import { z } from "zod";
@@ -298,7 +299,7 @@ export default async function aiRoutes(app: FastifyInstance) {
   app.patch("/zones/:id", async (req) => {
     const a = requireTenantPermission(req, "cameras.manage");
     const { id } = idParam.parse(req.params);
-    const b = zoneSchema.partial().parse(req.body);
+    const b = parsePatch(zoneSchema, req.body);
     return db.tx(dbContext(a), async (c) => {
       const cur = (await c.query("SELECT * FROM detection_zones WHERE id = $1", [id])).rows[0];
       if (!cur) throw notFound("Zone not found");

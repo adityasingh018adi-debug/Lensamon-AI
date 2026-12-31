@@ -91,7 +91,7 @@ export function CameraWizard({ meta, camera, onClose, onSaved }: { meta: Meta; c
     setBusy(true); setError(null);
     try {
       const payload = { ...body, name: f.name.trim(), branchId: f.branchId, location: f.location.trim() || null };
-      if (editing) await api(`/tenant/cameras/${camera!.id}`, { method: "PATCH", body: payload });
+      if (editing) await api(`/tenant/cameras/${camera!.id}`, { method: "PATCH", body: { ...payload, aiEnabled: camera!.ai_enabled, tags: camera!.tags } });
       else await api("/tenant/cameras", { method: "POST", body: payload });
       onSaved();
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }

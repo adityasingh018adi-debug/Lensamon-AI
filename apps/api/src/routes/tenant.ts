@@ -2,6 +2,7 @@
  * Client (tenant) API, for Client Admins and Viewers. The tenant comes only from the
  * server-side session (never from the URL or body), and RLS scopes every query to it.
  */
+import { parsePatch } from "../lib/patch.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { dbContext, requireAuth, requireTenantPermission, VIEWER_GRANTABLE, type Auth } from "../auth/context.js";
@@ -197,7 +198,7 @@ export default async function tenantRoutes(app: FastifyInstance) {
   app.patch("/branches/:id", async (req) => {
     const a = requireTenantPermission(req, "branches.manage");
     const { id } = idParam.parse(req.params);
-    const body = branchBody.partial().parse(req.body);
+    const body = parsePatch(branchBody, req.body);
     const sets: string[] = [];
     const params: unknown[] = [id];
     for (const [k, v] of Object.entries(body)) {

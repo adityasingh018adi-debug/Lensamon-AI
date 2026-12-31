@@ -2,6 +2,7 @@
  * Super Admin (platform owner) API. Every route requires role super_admin; queries run with
  * the platform RLS context. Client-side checks are never trusted.
  */
+import { parsePatch } from "../lib/patch.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { requireSuperAdmin, dbContext, type Auth } from "../auth/context.js";
@@ -259,7 +260,7 @@ export default async function platformRoutes(app: FastifyInstance) {
   app.patch("/tenants/:id", async (req) => {
     const a = requireSuperAdmin(req);
     const { id } = idParam.parse(req.params);
-    const body = z.object(tenantFields).partial().parse(req.body);
+    const body = parsePatch(z.object(tenantFields), req.body);
     const cols: Record<string, string> = {
       name: "name", legalName: "legal_name", gstin: "gstin", contactName: "contact_name", contactEmail: "contact_email",
       contactPhone: "contact_phone", addressLine: "address_line", city: "city", state: "state", pincode: "pincode", notes: "notes",
@@ -458,7 +459,7 @@ export default async function platformRoutes(app: FastifyInstance) {
   app.patch("/plans/:id", async (req) => {
     const a = requireSuperAdmin(req);
     const { id } = idParam.parse(req.params);
-    const body = planBody.partial().parse(req.body);
+    const body = parsePatch(planBody, req.body);
     const cols: Record<string, string> = {
       name: "name", description: "description", cameraLimit: "camera_limit", priceMonthlyPaise: "price_monthly_paise",
       priceQuarterlyPaise: "price_quarterly_paise", priceYearlyPaise: "price_yearly_paise", extraCameraMonthlyPaise: "extra_camera_monthly_paise",

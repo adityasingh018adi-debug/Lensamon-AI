@@ -77,6 +77,10 @@ If a test fails, the message says why: wrong password, wrong stream path, camera
 unsupported video format (set the camera's sub-stream to **H.264**). The number of cameras you can
 add depends on your plan; the meter on the Cameras page shows how many are used.
 
+**Changing a recorder's password.** Press **Recorder password** on the Cameras page and save the new password there **first**, for all of that
+recorder's cameras together. Then set the same password on the recorder. In this order Lensmon does not keep trying the old password, which
+could lock the recorder's user. The cameras come back by themselves, usually within 10 minutes.
+
 ## Live monitoring
 Choose a 1, 4, 9 or 16 camera grid (remembered on this browser), filter by branch, favourites or online
 cameras, and page through. Grid tiles use the camera's lower-quality stream; full screen on a tile, or

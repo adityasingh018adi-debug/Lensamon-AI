@@ -162,6 +162,16 @@ describe("adding cameras", () => {
     expect(gateway.paths.get(`cam/${camId}/main`)?.source).toContain(encodeURIComponent(CAM_PASSWORD));
   });
 
+  it("changing only the login keeps every other setting", async () => {
+    await adminA.patch(`/api/tenant/cameras/${camId}`, { aiEnabled: true, tags: ["kitchen"], rtspTransport: "udp" });
+    const before = (await adminA.get(`/api/tenant/cameras/${camId}`)).json().camera;
+    expect(before).toMatchObject({ ai_enabled: true, tags: ["kitchen"], rtsp_transport: "udp" });
+    expect((await adminA.patch(`/api/tenant/cameras/${camId}`, { username: "admin", password: CAM_PASSWORD })).statusCode).toBe(200);
+    const after = (await adminA.get(`/api/tenant/cameras/${camId}`)).json().camera;
+    for (const k of ["ai_enabled", "tags", "rtsp_transport", "rtsp_port", "rtsp_path", "rtsp_sub_path", "vendor_template", "name", "branch_id"]) expect(after[k]).toEqual(before[k]);
+    await adminA.patch(`/api/tenant/cameras/${camId}`, { aiEnabled: false, tags: [], rtspTransport: "tcp" });
+  });
+
   it("viewers cannot add, edit, test or delete cameras", async () => {
     expect((await viewerA.post("/api/tenant/cameras", direct())).statusCode).toBe(403);
     expect((await viewerA.post("/api/tenant/cameras/test", direct())).statusCode).toBe(403);

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Camera as CameraIcon, HardDrive, MonitorPlay, Pencil, Plus, RefreshCw, Router, Search, Star, Trash2 } from "lucide-react";
+import { Camera as CameraIcon, HardDrive, KeyRound, MonitorPlay, Pencil, Plus, RefreshCw, Router, Search, Star, Trash2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
@@ -10,6 +10,7 @@ import { Alert, Button, ButtonLink, Card, EmptyState, Input, Modal, PageHeader, 
 import { CameraStatusBadge } from "@/components/camera";
 import { CameraWizard, TestReport } from "./CameraWizard";
 import { NvrImport } from "./NvrImport";
+import { RecorderPassword } from "./RecorderPassword";
 import type { Camera, Meta, ProbeReport } from "./types";
 
 export default function CamerasPage() {
@@ -24,6 +25,7 @@ export default function CamerasPage() {
   const meta = useApi<Meta>("/tenant/cameras/meta");
   const [wizard, setWizard] = useState<null | "new" | Camera>(null);
   const [nvr, setNvr] = useState(false);
+  const [recorderLogin, setRecorderLogin] = useState(false);
   const [removing, setRemoving] = useState<Camera | null>(null);
   const [checking, setChecking] = useState<{ cam: Camera; report: ProbeReport | null; error: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,6 +59,7 @@ export default function CamerasPage() {
         description={manage ? "Add, test and manage your cameras. Credentials are encrypted and never shown again." : "Cameras you have access to."}
         actions={manage && <>
           <ButtonLink href="/app/cameras/edge" variant="secondary"><Router className="size-4" /> Edge devices</ButtonLink>
+          {!!usage?.used && <Button variant="secondary" onClick={() => setRecorderLogin(true)}><KeyRound className="size-4" /> Recorder password</Button>}
           <Button variant="secondary" onClick={() => setNvr(true)} disabled={!meta.data || atLimit || inactive || !meta.data.branches.length}
             title={atLimit ? "Camera limit reached" : inactive ? "Subscription inactive" : "Add many cameras from one NVR or DVR"}><HardDrive className="size-4" /> Import from NVR</Button>
           <Button onClick={() => setWizard("new")} disabled={!meta.data || atLimit || inactive || !meta.data.branches.length}
@@ -133,6 +136,7 @@ export default function CamerasPage() {
       </Card>
 
       {nvr && meta.data && <NvrImport meta={meta.data} onClose={() => setNvr(false)} onSaved={() => { setNvr(false); void reload(); }} />}
+      {recorderLogin && <RecorderPassword onClose={() => { setRecorderLogin(false); void reload(); }} onSaved={() => { setRecorderLogin(false); void reload(); }} />}
       {wizard && meta.data && <CameraWizard meta={meta.data} camera={wizard === "new" ? undefined : wizard} onClose={() => setWizard(null)} onSaved={() => { setWizard(null); void reload(); }} />}
 
       <Modal open={!!removing} title="Delete camera" onClose={() => setRemoving(null)}>
