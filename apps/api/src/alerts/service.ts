@@ -10,7 +10,7 @@
  */
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
-import { TYPE_LABEL } from "../ai/rules.js";
+import { alertLabel } from "../ai/rules.js";
 import { snapshotObjectKey, type ObjectStore } from "../storage/objects.js";
 
 export const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -77,6 +77,7 @@ export async function ingestEvent(
      RETURNING id`,
     [cam.tenant_id, cam.id, rule.id, ev.modelId, rule.detection_type, ev.label, ev.confidence, ev.bbox ? JSON.stringify(ev.bbox) : null,
      ev.frameTs, ev.inferenceMs, ev.eventId, ev.trackId, ev.objectCount, ev.message.slice(0, 500)]);
+  const confidence = ev.label === "people_low" ? null : ev.confidence; // "nobody there" has no confidence score
   if (!ins.rowCount) return { duplicate: true, alertId: null, newAlert: false, notified: 0 };
   const eventDbId = ins.rows[0].id as string;
 
@@ -96,21 +97,21 @@ export async function ingestEvent(
     alertId = open.id;
     await c.query(
       `UPDATE alerts SET event_count = event_count + 1, last_seen_at = greatest(last_seen_at, $2),
-              max_confidence = greatest(coalesce(max_confidence, 0), $3),
+              max_confidence = greatest(max_confidence, $3),
               snapshot_object_key = coalesce(snapshot_object_key, $4)
-       WHERE id = $1`, [alertId, ev.frameTs, ev.confidence, snapKey]);
+       WHERE id = $1`, [alertId, ev.frameTs, confidence, snapKey]);
   } else {
     if (open) {
       // Detach the quiet episode (its status is untouched) so a new one can start.
       await c.query("UPDATE alerts SET dedup_key = dedup_key || ':' || id::text WHERE id = $1", [open.id]);
     }
-    const title = `${TYPE_LABEL[rule.detection_type] ?? rule.name}: ${cam.name}`;
+    const title = `${alertLabel(rule.detection_type, ev.label) ?? rule.name}: ${cam.name}`;
     alertId = (await c.query(
       `INSERT INTO alerts (tenant_id, camera_id, branch_id, rule_id, detection_type, priority, title, description,
                            first_seen_at, last_seen_at, max_confidence, snapshot_object_key, dedup_key)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, $11, $12) RETURNING id`,
       [cam.tenant_id, cam.id, cam.branch_id, rule.id, rule.detection_type, rule.priority, title.slice(0, 200),
-       `${rule.name}. ${ev.message}`.slice(0, 1000), ev.frameTs, ev.confidence, snapKey, dedup])).rows[0].id;
+       `${rule.name}. ${ev.message}`.slice(0, 1000), ev.frameTs, confidence, snapKey, dedup])).rows[0].id;
     created = true;
   }
   await c.query("UPDATE ai_events SET alert_id = $2 WHERE id = $1", [eventDbId, alertId]);
@@ -130,7 +131,7 @@ async function notify(c: pg.PoolClient, cam: CameraRow, rule: RuleRow, alertId: 
     [cam.tenant_id, cam.id])).rows as { id: string; email: string; full_name: string; alert_email_min_priority: string }[];
 
   const when = new Intl.DateTimeFormat("en-IN", { timeZone: TZ, dateStyle: "medium", timeStyle: "medium" }).format(ev.frameTs);
-  const label = TYPE_LABEL[rule.detection_type] ?? rule.name;
+  const label = alertLabel(rule.detection_type, ev.label) ?? rule.name;
   const subject = `[Lensmon AI] ${rule.priority[0]!.toUpperCase()}${rule.priority.slice(1)}: ${label} at ${cam.name} (${cam.branch_name})`;
   const body = [
     `${ev.message}`, "",

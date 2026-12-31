@@ -16,7 +16,7 @@ export const createDetect = (url: string | undefined, token: string | undefined)
 });
 
 /** What the AI service saw in the newest frame of a camera; kept in its memory only. */
-export type LiveZone = { ruleId: string; zoneId: string; holding: boolean; state?: "no_photo" | "waiting" | "clear" | "changed" | "hidden" | "cannot_compare"; changed?: number; boxes?: Detection["box"][] };
+export type LiveZone = { ruleId: string; zoneId: string; holding: boolean; people?: number | null; state?: "no_photo" | "waiting" | "clear" | "changed" | "hidden" | "cannot_compare"; changed?: number; boxes?: Detection["box"][] };
 export type LiveFrame = { ageSec: number; looksForPeople: boolean; zones: LiveZone[]; detections: Detection[] };
 export type LiveBoxes = (cameraIds: string[]) => Promise<Record<string, LiveFrame>>;
 
@@ -29,7 +29,7 @@ export const createLiveBoxes = (url: string | undefined, token: string | undefin
 type Point = [number, number];
 type Schedule = { tz?: string; windows: { days?: number[]; start: string; end: string }[] } | null;
 export type CheckRule = { id: string; name: string; detection_type: string; object_classes: string[]; confidence_threshold: number;
-  schedule: Schedule; zone_name: string | null; zone_polygon: Point[] | null };
+  schedule: Schedule; zone_name: string | null; zone_polygon: Point[] | null; params?: { countMode?: "above" | "below"; people?: number } };
 
 /** Same rules as services/ai/lensmon_ai/schedule.py: overnight windows belong to the day they start on. */
 export function scheduleActive(s: Schedule, at: Date): boolean {
@@ -74,6 +74,16 @@ export function seenText(dets: Detection[]): string {
 export function ruleResult(r: CheckRule, dets: Detection[], exclude: Point[][], now: Date): { match: boolean; reason: string } {
   if (!scheduleActive(r.schedule, now)) return { match: false, reason: `This rule works only ${hours(r.schedule)} (India time), so it is resting now.` };
   if (r.detection_type === "area_check") return { match: false, reason: `Comparing "${r.zone_name}" with its approved photo all the time. See the result on the live view.` };
+  if (r.detection_type === "people_count") {
+    const below = r.params?.countMode === "below", limit = r.params?.people ?? 0;
+    const conf = below ? Math.min(0.35, r.confidence_threshold) : r.confidence_threshold;
+    const inside = ([x, y]: Point) => !r.zone_polygon || inPolygon([x, y], r.zone_polygon);
+    const n = dets.filter((d) => {
+      const x = (d.box[0] + d.box[2]) / 2;
+      return d.label === "person" && d.confidence >= conf && !exclude.some((z) => inPolygon([x, d.box[3]], z)) && (inside([x, d.box[3]]) || inside([x, (d.box[1] + d.box[3]) / 2]));
+    }).length;
+    return { match: false, reason: `${n} ${n === 1 ? "person" : "people"} seen${r.zone_name ? ` in "${r.zone_name}"` : ""}. An alert comes only if there are ${below ? `fewer than ${limit}` : `more than ${limit}`} for the time you set.` };
+  }
   const classes = CLASSES[r.detection_type];
   if (!classes) return { match: false, reason: "Watching the camera for covering, turning or blur. This needs video over time, so one photo cannot show it." };
   const what = r.detection_type === "vehicle" ? "vehicle" : "person";

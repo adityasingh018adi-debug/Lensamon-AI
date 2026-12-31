@@ -75,7 +75,7 @@ export default async function aiRoutes(app: FastifyInstance) {
                (SELECT array_agg(DISTINCT r.detection_type) FROM ai_rules r WHERE r.camera_id = cam.id AND r.is_enabled AND r.deleted_at IS NULL) AS types
         FROM cameras cam WHERE cam.id = ANY($1) AND cam.deleted_at IS NULL ${visible(a, "cam.id")}`, [ids])).rows,
       zones: (await c.query(`
-        SELECT r.id AS rule_id, r.name AS rule_name, r.camera_id, r.detection_type, r.params->>'mode' AS mode, z.name, z.polygon
+        SELECT r.id AS rule_id, r.name AS rule_name, r.camera_id, r.detection_type, r.params->>'mode' AS mode, r.params->>'countMode' AS count_mode, z.name, z.polygon
         FROM ai_rules r JOIN detection_zones z ON z.id = r.zone_id JOIN cameras cam ON cam.id = r.camera_id
         WHERE r.camera_id = ANY($1) AND r.is_enabled AND r.deleted_at IS NULL ${visible(a, "r.camera_id")} ORDER BY r.created_at`, [ids])).rows,
     }));
@@ -95,7 +95,7 @@ export default async function aiRoutes(app: FastifyInstance) {
           zones: !cam.ai_enabled ? [] : zones.filter((x) => x.camera_id === cam.id && (plan.types as string[]).includes(x.detection_type)).map((x) => {
             const f = byRule.get(x.rule_id);
             return { ruleId: x.rule_id, rule: x.rule_name, type: x.detection_type, mode: x.mode, name: x.name, polygon: x.polygon,
-              alert: !!f?.holding || f?.state === "changed", state: f?.state ?? null, changed: f?.changed ?? null, boxes: f?.boxes ?? [] };
+              alert: !!f?.holding || f?.state === "changed", state: f?.state ?? null, changed: f?.changed ?? null, people: f?.people ?? null, countMode: x.count_mode, boxes: f?.boxes ?? [] };
           }),
         }];
       })),
@@ -168,7 +168,7 @@ export default async function aiRoutes(app: FastifyInstance) {
       const status = (await c.query("SELECT status FROM cameras WHERE id = $1", [id])).rows[0].status as string;
       const plan = await tenantAiPlan(c);
       const rules = (await c.query(`
-        SELECT r.id, r.name, r.detection_type, r.object_classes, r.confidence_threshold::float AS confidence_threshold, r.schedule, z.name AS zone_name, z.polygon AS zone_polygon
+        SELECT r.id, r.name, r.detection_type, r.object_classes, r.confidence_threshold::float AS confidence_threshold, r.schedule, r.params, z.name AS zone_name, z.polygon AS zone_polygon
         FROM ai_rules r LEFT JOIN detection_zones z ON z.id = r.zone_id
         WHERE r.camera_id = $1 AND r.is_enabled AND r.deleted_at IS NULL ORDER BY r.created_at`, [id])).rows.filter((r) => plan.types.includes(r.detection_type));
       const exclude = (await c.query("SELECT polygon FROM detection_zones WHERE camera_id = $1 AND kind = 'exclude'", [id])).rows.map((z) => z.polygon);

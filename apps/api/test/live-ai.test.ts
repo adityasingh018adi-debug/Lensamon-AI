@@ -40,6 +40,30 @@ describe("live AI and area checks", () => {
     rule = r.json().rule.id;
   });
 
+  it("people-count rules: numbers are checked, sent to the AI service and shown live", async () => {
+    const make = (b: object) => admin.post(`/api/tenant/cameras/${cam2}/rules`, { name: "No staff", detectionType: "people_count", minDurationSec: 300, ...b });
+    expect((await make({})).statusCode).toBe(400);
+    expect((await make({ params: { countMode: "below", people: 0 } })).statusCode).toBe(400);
+    expect((await make({ params: { countMode: "below", people: 1 }, minDurationSec: 5 })).statusCode).toBe(400);
+    expect((await admin.post(`/api/tenant/cameras/${cam2}/rules`, { name: "x", detectionType: "person", params: { people: 2 } })).statusCode).toBe(400);
+    const desk = (await admin.post(`/api/tenant/cameras/${cam2}/zones`, { name: "Desk", polygon })).json().zone.id;
+    const r = await make({ zoneId: desk, params: { countMode: "below", people: 1 } });
+    expect(r.statusCode, r.body).toBe(200);
+    const id = r.json().rule.id;
+    const sent = (await internal("/assignments")).json().cameras.find((c: { id: string }) => c.id === cam2).rules[0];
+    expect(sent).toMatchObject({ type: "people_count", minDurationSec: 300, params: { countMode: "below", people: 1 } });
+    frames = { [cam2]: { ageSec: 0.4, looksForPeople: true, detections: [], zones: [{ ruleId: id, zoneId: desk, holding: true, people: 0, boxes: [] }] } };
+    expect((await live(admin, cam2))[cam2].zones).toMatchObject([{ name: "Desk", alert: true, people: 0, countMode: "below" }]);
+    frames = {};
+    const ev = await t.app.inject({ method: "POST", url: "/api/internal/ai/events", headers: { authorization: `Bearer ${TOKEN}` }, payload: { eventId: "7b1c1a52-3c55-4d52-9a55-0f2f6f1a0001", cameraId: cam2, ruleId: id,
+      detectionType: "people_count", label: "people_low", confidence: 1, objectCount: 0, message: "No one seen at Desk for 5 min", frameTs: new Date().toISOString() } });
+    expect(ev.statusCode, ev.body).toBe(200);
+    const alert = (await admin.get(`/api/tenant/alerts/${ev.json().alertId}`)).json().alert;
+    expect(alert).toMatchObject({ title: "Staff missing: Store", max_confidence: null });
+    await admin.del(`/api/tenant/rules/${id}`);
+    expect((await admin.del(`/api/tenant/zones/${desk}`)).statusCode).toBe(200);
+  });
+
   it("takes the approved photo only when nobody is in the area", async () => {
     people = [{ label: "person", confidence: 0.6, box: [0.5, 0.3, 0.6, 0.9] }];
     const no = await admin.post(`/api/tenant/zones/${zone}/reference`);

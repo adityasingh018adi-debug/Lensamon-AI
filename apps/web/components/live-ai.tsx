@@ -9,7 +9,7 @@ import type { Point } from "@/components/ai";
 type Box = [number, number, number, number];
 export type LiveZone = {
   ruleId: string; rule: string; type: string; mode: "items" | "clean" | null; name: string; polygon: Point[]; alert: boolean;
-  state: "no_photo" | "waiting" | "clear" | "changed" | "hidden" | "cannot_compare" | null; changed: number | null; boxes: Box[];
+  state: "no_photo" | "waiting" | "clear" | "changed" | "hidden" | "cannot_compare" | null; changed: number | null; people?: number | null; countMode?: "above" | "below" | null; boxes: Box[];
 };
 export type LiveAi = {
   state: "on" | "off" | "no_rules" | "starting" | "problem"; looksForPeople: boolean;
@@ -44,6 +44,11 @@ const RED = "#ef4444", GREEN = "#22c55e", BLUE = "#3b9eff", AMBER = "#f59e0b";
 const zoneColour = (z: LiveZone) => z.alert ? RED : z.type !== "area_check" ? BLUE : z.state === "clear" ? GREEN : AMBER;
 
 export function zoneText(z: LiveZone): string {
+  if (z.type === "people_count") {
+    if (z.people == null) return "";
+    if (z.alert && z.countMode === "below" && z.people === 0) return "Nobody seen";
+    return `${z.alert ? (z.countMode === "below" ? "Only " : z.people === 1 ? "Too long: " : "Too many: ") : ""}${z.people} ${z.people === 1 ? "person" : "people"}`;
+  }
   if (z.type !== "area_check") return z.alert ? (z.type === "intrusion" ? "Person inside" : "Alert") : "";
   switch (z.state) {
     case "changed": return `${z.mode === "clean" ? "Check cleaning" : "Not clear"} ${Math.round((z.changed ?? 0) * 100)}%`;

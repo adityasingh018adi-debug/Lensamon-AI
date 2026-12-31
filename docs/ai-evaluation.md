@@ -188,6 +188,25 @@ people and cameras looking down. On one real top-down kitchen picture, YOLOX-Tin
 at 82% and 64% in the zone (3 were present). One picture only, so an indication, not a measurement. Each such zone (at most 2 per camera) adds
 one detector run per frame, so CPU use for that camera doubles or triples.
 
+## 5b. People count: staff missing, queue, someone too long (`people_count`)
+
+Counts person boxes in a zone (feet or middle of the body inside it) with the same detector. "Fewer than" rules count anyone seen at 35% or more,
+so an unsure sighting still means somebody is there; "more than" rules use the rule's own confidence. Lost video restarts the clock.
+
+Measured with `eval/evaluate_count.py` on the 128 COCO128 pictures, one frame each. **These are everyday photos from the set the model was
+trained on, so results are optimistic, and no kitchen, hotel or customer camera is included.**
+
+| | YOLOX-Tiny (default) | YOLOX-S |
+|---|---|---|
+| somebody there, seen as nobody | 1 of 51 | 1 of 51 |
+| nobody there, seen as somebody | 3 of 77 | 3 of 77 |
+| 4 or more people: counted too few | 8 of 10 | 5 of 10 |
+| 4 or more people: average real / counted | 6.3 / 4.7 | 6.3 / 5.7 |
+
+- Good at "is anyone there"; **undercounts crowds**, so queue limits should be set lower than the real number.
+- A person hidden by equipment, bending down or seen from straight above can be missed, which gives a false "staff missing". Try it on site first.
+- It cannot tell staff from guests.
+
 ## 6. Known limitations
 
 - **Small or distant people are often missed** (section 2). Zones should cover areas where people

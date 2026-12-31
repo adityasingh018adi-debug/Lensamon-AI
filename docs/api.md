@@ -166,6 +166,7 @@ cameras granted to them, and the checklist and temperatures of those cameras' br
 | PUT | `/schedules` `{cameraIds[], times[], days[]}` | `hygiene.manage` | Same times for several cameras, all or none |
 | PUT, DELETE | `/schedules/:cameraId` `{times[], days[], isActive}` | `hygiene.manage` | Photo times; days 1 = Monday |
 | POST, PUT, DELETE | `/checklist-items[/:id]`, `/temperature-points[/:id]` | `hygiene.manage` | A change retires the old row, so past reports stay the same |
+| POST | `/packs` `{branchId, pack: kitchen_more\|hotel}` | `hygiene.manage` | Adds an extra ready-made list; nothing is removed or added twice |
 | POST | `/starter` `{branchId, replace?}` | `hygiene.manage` | Ready-made list; `replace` retires the current one first |
 
 ### Support (`/tenant/support`, permission `support.manage`)
@@ -222,7 +223,7 @@ cameras granted to them, and the checklist and temperatures of those cameras' br
 | PUT / DELETE | `/cameras/:id/placement` | `{role: entry\|sink\|work_table\|overview, notes?}`: what the camera looks at (site survey). Audited |
 
 **Rule body.**
-`{name, detectionType: person|vehicle|intrusion|loitering|tamper|obstruction|area_check|ppe|hand_hygiene, zoneId?, objectClasses?: [car|motorcycle|bus|truck], confidenceThreshold: 0.2–0.95, minDurationSec: 0–3600, cooldownSec: 10–86400, priority: critical|high|medium|low, notifyChannels: [in_app, email?], schedule?: {tz, windows:[{days:[1–7, Monday = 1], start:"HH:MM", end:"HH:MM"}]} | null, params?: {dwellSec?, ppeItems?: [mask|hairnet|gloves|uniform], minWashSec?: 10–120, windowMin?: 5–240, targetRatePct?: 50–100, entryZoneId?, mode?: items|clean, minChangedPct?: 3–80}, isEnabled}`
+`{name, detectionType: person|vehicle|intrusion|loitering|tamper|obstruction|area_check|people_count|ppe|hand_hygiene, zoneId?, objectClasses?: [car|motorcycle|bus|truck], confidenceThreshold: 0.2–0.95, minDurationSec: 0–3600, cooldownSec: 10–86400, priority: critical|high|medium|low, notifyChannels: [in_app, email?], schedule?: {tz, windows:[{days:[1–7, Monday = 1], start:"HH:MM", end:"HH:MM"}]} | null, params?: {dwellSec?, ppeItems?: [mask|hairnet|gloves|uniform], minWashSec?: 10–120, windowMin?: 5–240, targetRatePct?: 50–100, entryZoneId?, mode?: items|clean, minChangedPct?: 3–80}, isEnabled}`
 
 Rules for these fields:
 - Intrusion and area checks need a zone. An area check also needs its approved photo before it can alert.

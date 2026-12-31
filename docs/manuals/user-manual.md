@@ -137,7 +137,26 @@ Rule types your plan does not include are shown but cannot be chosen.
 - **Keep machine clear**: draw it tightly around the machine top while it is empty. You get an alert when something is left there for about 3 minutes.
 - **Cleanliness check**: draw it around a clean table or floor. You get an alert when it no longer looks like the clean photo.
 
-The last two compare the camera with a photo taken when you press Save, so the area must be clear, clean and with nobody in it. Look at the photo with
+Choose **Kitchen** or **Hotel** first. Each check asks for what it needs: number of people, minutes, or hours of the day.
+
+| Kitchen | Hotel |
+|---|---|
+| Danger zone | Reception without staff |
+| Keep machine clear | Queue at reception (also buffet or lift) |
+| Cleanliness check | Pool closed hours |
+| Station without staff | Staff-only area |
+| Too long in cold room | Fire exit clear |
+| Entry after closing | Table or lobby reset |
+| Too many people | Vehicle blocks entrance |
+| Keep exit clear | |
+
+- **Without staff / too many people / too long** count people. AI does not know who they are or if they are staff or guests, so draw a staff
+  area where guests do not stand. It often counts too few people in a crowd: set a lower number.
+- Lost video never counts as "nobody there"; the camera's offline message covers that.
+- These are extra checks. They do not replace a fire alarm, a cold-room alarm button or a lifeguard.
+- Never put cameras in toilets, changing rooms or guest rooms.
+
+**Keep clear**, **Cleanliness**, **Fire exit** and **Table or lobby reset** compare the camera with a photo taken when you press Save, so the area must be clear, clean and with nobody in it. Look at the photo with
 **See approved photo**, and use **Take again** after moving equipment or the camera. They show that something looks different, not what it is, and
 can miss thin dirt. During normal work a busy table always looks different: set the rule's times to when it should be clean.
 
@@ -226,6 +245,9 @@ Open **Kitchen hygiene** in the menu. Your team marks every result. This section
 temperature limits to match your own food-safety plan. Under **Camera photos**, press **Set many cameras**, tick the
 kitchen cameras and save. Tell your staff that cameras take these photos. To let a supervisor fill in the checks, give them
 the permission **Fill in kitchen hygiene** in **Users & access**, and access to at least one camera in that branch.
+
+**More ready-made lists:** in **Set up**, press **Add this list** for *More kitchen food safety* (receiving, storage, allergens, oil, safety) or *Hotel*
+(lobby, rooms, restrooms, buffet, pool, linen, fire exits). They are added to your own list. Delete tasks you do not need.
 
 **Every day:**
 - **Checklist:** press **Fill in**, choose **Done** or **Problem**, and add a photo if needed.

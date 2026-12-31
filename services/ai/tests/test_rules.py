@@ -26,7 +26,7 @@ def run(engine: CameraRules, frames: list[list[Detection]], fps: float = 2.0, st
     out = []
     for i, dets in enumerate(frames):
         ts = start + i / fps
-        for t in engine.process(ts, NOW, tr.update(dets, ts), tamper[i] if tamper else None):
+        for t in engine.process(ts, NOW, tr.update(dets, ts), tamper[i] if tamper else None, None, dets):
             out.append((ts, t))
     return out
 

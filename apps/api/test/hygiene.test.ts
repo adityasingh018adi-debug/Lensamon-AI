@@ -199,6 +199,19 @@ describe("checklist", () => {
     expect((await adminB.post(`${H}/starter`, { branchId: branch2, replace: true })).statusCode).toBe(404);
   });
 
+  it("extra lists are added without removing or doubling anything", async () => {
+    const count = async () => { const s = (await admin.get(`${H}/setup`)).json(); return [s.items, s.points].map((l: { branch_id: string }[]) => l.filter((x) => x.branch_id === branch2).length); };
+    const before = await count(), pack = (await admin.get(`${H}/setup`)).json().packs.find((p: { id: string }) => p.id === "hotel");
+    const r = await admin.post(`${H}/packs`, { branchId: branch2, pack: "hotel" });
+    expect(r.statusCode, r.body).toBe(201);
+    expect(r.json()).toEqual({ items: pack.items.length, points: pack.points.length });
+    expect(await count()).toEqual([before[0]! + pack.items.length, before[1]! + pack.points.length]);
+    expect((await admin.post(`${H}/packs`, { branchId: branch2, pack: "hotel" })).json()).toEqual({ items: 0, points: 0 });
+    expect((await admin.post(`${H}/packs`, { branchId: branch2, pack: "kitchen_more" })).statusCode).toBe(201);
+    expect((await admin.post(`${H}/packs`, { branchId: branch2, pack: "nope" })).statusCode).toBe(400);
+    expect((await adminB.post(`${H}/packs`, { branchId: branch2, pack: "hotel" })).statusCode).toBe(404);
+  });
+
   it("sets the same photo times on several cameras, all or none", async () => {
     const times = (await admin.get(`${H}/setup`)).json().starter.photoTimes;
     const n = async () => (await sys("SELECT count(*)::int AS n FROM hygiene_photo_schedules WHERE tenant_id = $1", [A.id]))[0].n;

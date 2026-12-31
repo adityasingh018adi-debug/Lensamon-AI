@@ -18,7 +18,7 @@ import { badRequest, conflict, HttpError, notFound } from "../lib/errors.js";
 import { CONTENT_TYPES, render } from "../reports/export.js";
 import { istDay } from "../workers/rollup.js";
 import { CATEGORIES, hygieneDay, hygieneDoc, hygieneRecipients, limitText, notifyInApp, photoDays, POINT_KINDS, PROBLEMS, readPhoto, reportPhotos,
-  STARTER_ITEMS, STARTER_PHOTO_TIMES, STARTER_POINTS, type Scope } from "../hygiene/service.js";
+  PACKS, STARTER_ITEMS, STARTER_PHOTO_TIMES, STARTER_POINTS, type Scope } from "../hygiene/service.js";
 
 const uuid = z.string().uuid();
 const idParam = z.object({ id: uuid });
@@ -276,7 +276,8 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       points: (await c.query(`SELECT t.id, t.branch_id, b.name AS branch, t.name, t.kind, t.min_c, t.max_c,
           coalesce((SELECT array_agg(to_char(x, 'HH24:MI') ORDER BY x) FROM unnest(t.times) x), '{}') AS times
         FROM hygiene_temperature_points t JOIN branches b ON b.id = t.branch_id WHERE t.deleted_at IS NULL ORDER BY b.name, t.name`)).rows,
-      starter: { items: STARTER_ITEMS.length, points: STARTER_POINTS.length, photoTimes: STARTER_PHOTO_TIMES }, categories: CATEGORIES, pointKinds: POINT_KINDS, photoRetentionDays: await photoDays(c, a.tenantId),
+      starter: { items: STARTER_ITEMS.length, points: STARTER_POINTS.length, photoTimes: STARTER_PHOTO_TIMES },
+      packs: Object.entries(PACKS).map(([id, p]) => ({ id, label: p.label, description: p.description, items: p.items.map((i) => i.title), points: p.points.map((i) => i.name) })), categories: CATEGORIES, pointKinds: POINT_KINDS, photoRetentionDays: await photoDays(c, a.tenantId),
       photosAvailable: config.MEDIA_GATEWAY_ENABLED,
     }));
   });
@@ -405,5 +406,26 @@ export default async function hygieneRoutes(app: FastifyInstance) {
       await audit(c, { ...meta(req, a), action: "hygiene.starter_added", targetType: "branch", targetId: branchId, metadata: { replace } });
     });
     return reply.status(201).send({ items: STARTER_ITEMS.length, points: STARTER_POINTS.length });
+  });
+
+  /** Adds an extra ready-made list to a branch. Tasks with the same name are not added twice; nothing is removed. */
+  app.post("/packs", async (req, reply) => {
+    const a = requireTenantPermission(req, "hygiene.manage");
+    const { branchId, pack } = z.object({ branchId: uuid, pack: z.enum(Object.keys(PACKS) as [keyof typeof PACKS]) }).parse(req.body);
+    const added = await db.tx(dbContext(a), async (c) => {
+      await branch(c, a, branchId);
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended('hygiene-starter:' || $1, 0))", [branchId]);
+      const names = async (table: string, col: string) => new Set((await c.query(`SELECT ${col} AS n FROM ${table} WHERE branch_id = $1 AND deleted_at IS NULL`, [branchId])).rows.map((r) => String(r.n).toLowerCase()));
+      const hasItem = await names("hygiene_checklist_items", "title"), hasPoint = await names("hygiene_temperature_points", "name");
+      const items = PACKS[pack].items.filter((i) => !hasItem.has(i.title.toLowerCase()));
+      const points = PACKS[pack].points.filter((p) => !hasPoint.has(p.name.toLowerCase()));
+      await room(c, "hygiene_checklist_items", items.length);
+      await room(c, "hygiene_temperature_points", points.length);
+      for (const i of items) await addItem(c, a, { branchId, category: i.category, title: i.title, dueTime: i.due, days: i.days ?? [1, 2, 3, 4, 5, 6, 7], photoRequired: false });
+      for (const p of points) await addPoint(c, a, { branchId, name: p.name, kind: p.kind, minC: p.min ?? null, maxC: p.max ?? null, times: p.times });
+      if (items.length || points.length) await audit(c, { ...meta(req, a), action: "hygiene.pack_added", targetType: "branch", targetId: branchId, metadata: { pack, items: items.length, points: points.length } });
+      return { items: items.length, points: points.length };
+    });
+    return reply.status(201).send(added);
   });
 }

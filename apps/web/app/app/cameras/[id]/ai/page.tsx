@@ -5,10 +5,11 @@ import { ArrowLeft, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { relative } from "@/lib/format";
-import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, cx } from "@/components/ui";
 import { LivePlayer, NoVideo } from "@/components/camera";
 import { AiBoxes, useLiveAi } from "@/components/live-ai";
 import { AiStatusBadge, CameraFrame, PriorityBadge, TYPE_LABEL, ZoneOverlay, type Point, type ZoneShape } from "@/components/ai";
+import { AI_PRESETS, type AiPreset } from "@/lib/ai-presets";
 import type { Camera, Meta } from "../../types";
 import { RuleEditor, type Rule, type RuleType } from "./RuleEditor";
 
@@ -19,17 +20,13 @@ export type AiSetup = {
   zones: Zone[]; rules: Rule[]; aiAvailable: boolean; emailDelivery: boolean; ruleTypes: RuleType[];
 };
 
-/** One-step set-ups: draw the area, and the zone, rule and (for area checks) approved photo are made together. */
-const PRESETS = {
-  danger: { label: "Danger zone", zone: "Danger zone", rule: "Person in danger zone", type: "intrusion", params: {}, priority: "high",
-    help: "Alert when a person steps into it. Draw it on the floor: AI looks at where the feet are." },
-  items: { label: "Keep machine clear", zone: "Machine", rule: "Item left on machine", type: "area_check", params: { mode: "items", minChangedPct: 10 }, priority: "high",
-    help: "Alert when something is left there. Draw it around the machine top only." },
-  clean: { label: "Cleanliness check", zone: "Table", rule: "Area needs cleaning", type: "area_check", params: { mode: "clean", minChangedPct: 10 }, priority: "medium",
-    help: "Alert when it does not look like its clean photo. Draw it around the table or floor to check." },
-} as const;
-type Preset = keyof typeof PRESETS;
-type Draft = { id?: string; name: string; kind: "include" | "exclude"; points: Point[]; preset?: Preset };
+type Draft = { id?: string; name: string; kind: "include" | "exclude"; points: Point[]; preset?: AiPreset; people: number; minutes: number; limited: boolean; start: string; end: string };
+const EMPTY: Draft = { name: "", kind: "include", points: [], people: 1, minutes: 5, limited: false, start: "09:00", end: "23:00" };
+
+const whole = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
+/** The numbers and hours of a ready-made check are filled in sensibly. */
+const valid = (d: Draft) => !d.preset || ((!d.preset.ask.some((a) => a === "people" || a === "peopleNeeded") || whole(d.people, 1, 50))
+  && (!d.preset.ask.includes("minutes") || whole(d.minutes, 1, 60)) && (!d.preset.ask.includes("hours") || !d.limited || (!!d.start && !!d.end && d.start !== d.end)));
 
 export default function CameraAiPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -43,6 +40,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
   const [editing, setEditing] = useState<Rule | "new" | null>(null);
 
   const liveAi = useLiveAi([id], !draft)[id];
+  const [group, setGroup] = useState<AiPreset["group"]>("kitchen");
   const [photo, setPhoto] = useState<{ name: string; url: string } | null>(null);
 
   if (setup.error) return <Alert tone="critical">{setup.error}</Alert>;
@@ -59,7 +57,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
   };
 
   const takePhoto = (zoneId: string) => run(() => api(`/tenant/zones/${zoneId}/reference`, { method: "POST" }), "Photo approved. The area is compared with it from now on; the first result takes about 2 minutes.");
-  const savePreset = async (d: Draft, p: (typeof PRESETS)[Preset]) => {
+  const savePreset = async (d: Draft, p: AiPreset) => {
     setBusy(true); setMsg(null);
     let made = false;
     try {
@@ -67,18 +65,20 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
       made = true;
       setDraft(null);
       const def = s.ruleTypes.find((t) => t.type === p.type)?.defaults ?? {};
-      await api(`/tenant/cameras/${id}/rules`, { method: "POST", body: { name: `${p.rule}: ${d.name.trim()}`.slice(0, 120), detectionType: p.type, zoneId: zone.id, params: p.params,
-        minDurationSec: def.minDurationSec ?? 0, cooldownSec: def.cooldownSec ?? 300, priority: p.priority } });
+      await api(`/tenant/cameras/${id}/rules`, { method: "POST", body: { name: `${p.rule}: ${d.name.trim()}`.slice(0, 120), detectionType: p.type, zoneId: zone.id,
+        params: p.type === "people_count" ? { ...p.params, people: d.people } : p.params ?? {},
+        schedule: p.ask.includes("hours") && d.limited ? { tz: "Asia/Kolkata", windows: [{ days: [1, 2, 3, 4, 5, 6, 7], start: d.start, end: d.end }] } : null,
+        minDurationSec: p.ask.includes("minutes") ? d.minutes * 60 : def.minDurationSec ?? 0, cooldownSec: def.cooldownSec ?? 300, priority: p.priority } });
       if (!c.ai_enabled && s.aiAvailable) await api(`/tenant/cameras/${id}/ai`, { method: "PUT", body: { enabled: true } });
       if (p.type === "area_check") await api(`/tenant/zones/${zone.id}/reference`, { method: "POST" });
-      setMsg({ tone: "good", text: p.type === "area_check" ? "Saved, and its photo was taken. Look at the photo below: it must show the area clear and clean. The first result takes about 2 minutes." : "Danger zone saved. It starts within about a minute." });
+      setMsg({ tone: "good", text: p.type === "area_check" ? "Saved, and its photo was taken. Look at the photo below: it must show the area clear and clean. The first result takes about 2 minutes." : `${p.label} saved. It starts within about a minute.` });
     } catch (e) { setMsg({ tone: "critical", text: made && p.type === "area_check" ? `The area was saved, but it is not being checked yet: ${errorMessage(e)} Finish it in the Zones list below.` : errorMessage(e) }); }
     finally { setBusy(false); await setup.reload(); }
   };
 
   const saveZone = async () => {
     if (!draft) return;
-    if (draft.preset && !draft.id) return savePreset(draft, PRESETS[draft.preset]);
+    if (draft.preset && !draft.id) return savePreset(draft, draft.preset);
     const body = { name: draft.name.trim(), kind: draft.kind, polygon: draft.points };
     const ok = await run(() => draft.id ? api(`/tenant/zones/${draft.id}`, { method: "PATCH", body }) : api(`/tenant/cameras/${id}/zones`, { method: "POST", body }),
       draft.id ? "Zone updated." : "Zone saved.");
@@ -123,11 +123,16 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
       {!draft && (
         <Card className="mb-4">
           <CardHeader title="Quick set-up" description="Choose one, then draw the area on the picture." />
-          <div className="grid gap-3 p-5 sm:grid-cols-3">
-            {(Object.keys(PRESETS) as Preset[]).map((k) => {
-              const p = PRESETS[k], ok = s.plan.types.includes(p.type) && s.zones.length < 20 && s.rules.length < 20;
+          <div className="flex gap-2 px-5 pt-4" role="group" aria-label="Type of place">
+            {([["kitchen", "Kitchen"], ["hotel", "Hotel"]] as const).map(([g, label]) => (
+              <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)} className={cx("rounded-full border px-4 py-1.5 text-sm font-medium", group === g ? "border-accent-400 bg-accent-500/20 text-white" : "border-ink-600 text-ink-300 hover:text-white")}>{label}</button>
+            ))}
+          </div>
+          <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
+            {AI_PRESETS.filter((p) => p.group === group).map((p) => {
+              const ok = s.plan.types.includes(p.type) && s.zones.length < 20 && s.rules.length < 20;
               return (
-                <button key={k} disabled={!ok} onClick={() => { setMsg(null); setDraft({ name: p.zone, kind: "include", points: [], preset: k }); document.getElementById("draw-area")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+                <button key={p.key} disabled={!ok} onClick={() => { setMsg(null); setDraft({ ...EMPTY, name: p.zone, preset: p, people: p.people ?? 1, minutes: p.minutes ?? 5, limited: !!p.hours, ...p.hours }); document.getElementById("draw-area")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
                   className="rounded-lg border border-ink-600 p-3 text-left hover:border-accent-400 disabled:opacity-50">
                   <span className="block text-sm font-semibold text-white">{p.label}</span>
                   <span className="mt-1 block text-xs text-ink-300">{s.plan.types.includes(p.type) ? p.help : "Not in your plan."}</span>
@@ -135,7 +140,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
               );
             })}
           </div>
-          <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">The two area checks compare the picture with a photo you approve. They tell you something looks different, not what it is. Try them for a few days before you rely on them.</p>
+          <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">Checks that take a photo compare the picture with it. They tell you something looks different, not what it is. AI can miss people who are hidden or far away. Try every check for a few days before you rely on it. Never put cameras in toilets, changing rooms or guest rooms.</p>
         </Card>
       )}
 
@@ -148,7 +153,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
           </CameraFrame>
           {draft ? (
             <div className="space-y-3 border-t border-ink-700 px-4 py-3">
-              {draft.preset && <p className="text-sm text-ink-100"><strong>{PRESETS[draft.preset].label}.</strong> {PRESETS[draft.preset].help}{PRESETS[draft.preset].type === "area_check" ? " When you press Save, a photo is taken: the area must be clear, clean and with nobody in it." : ""}</p>}
+              {draft.preset && <p className="text-sm text-ink-100"><strong>{draft.preset.label}.</strong> {draft.preset.help}{draft.preset.type === "area_check" ? " When you press Save, a photo is taken: the area must be clear, clean and with nobody in it." : ""}</p>}
               <p className="text-xs text-ink-300">Click on the picture to place the corners of the area ({draft.points.length} placed; at least 3). The zone closes automatically.</p>
               <div className="grid gap-3 sm:grid-cols-[1fr,auto]">
                 <Field label="Zone name"><Input value={draft.name} maxLength={80} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. Loading bay" /></Field>
@@ -159,8 +164,24 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
                   </Select>
                 </Field>}
               </div>
+              {draft.preset && draft.preset.ask.length > 0 && (
+                <div className="flex flex-wrap items-end gap-3">
+                  {(draft.preset.ask.includes("people") || draft.preset.ask.includes("peopleNeeded")) && (
+                    <Field label={draft.preset.ask.includes("people") ? "Alert when more people than" : "Staff needed"}>
+                      <Input type="number" className="w-28" min={1} max={50} value={draft.people || ""} onChange={(e) => setDraft({ ...draft, people: Number(e.target.value) })} /></Field>)}
+                  {draft.preset.ask.includes("minutes") && (
+                    <Field label="For how many minutes"><Input type="number" className="w-28" min={1} max={60} value={draft.minutes || ""} onChange={(e) => setDraft({ ...draft, minutes: Number(e.target.value) })} /></Field>)}
+                  {draft.preset.ask.includes("hours") && <>
+                    <Field label="Check"><Select className="w-auto" value={draft.limited ? "hours" : "always"} onChange={(e) => setDraft({ ...draft, limited: e.target.value === "hours" })}>
+                      <option value="always">All day</option><option value="hours">Only at these hours</option></Select></Field>
+                    {draft.limited && <>
+                      <Field label="From"><Input type="time" className="w-auto" required value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} /></Field>
+                      <Field label="To"><Input type="time" className="w-auto" required value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} /></Field></>}
+                  </>}
+                </div>
+              )}
               <div className="flex flex-wrap gap-2">
-                <Button disabled={busy || draft.points.length < 3 || !draft.name.trim()} onClick={saveZone}>{busy ? "Saving…" : draft.preset && PRESETS[draft.preset].type === "area_check" ? "Save and take photo" : "Save zone"}</Button>
+                <Button disabled={busy || draft.points.length < 3 || !draft.name.trim() || !valid(draft)} onClick={saveZone}>{busy ? "Saving…" : draft.preset?.type === "area_check" ? "Save and take photo" : "Save zone"}</Button>
                 <Button variant="secondary" disabled={!draft.points.length} onClick={() => setDraft({ ...draft, points: draft.points.slice(0, -1) })}><Undo2 className="size-4" /> Undo point</Button>
                 <Button variant="ghost" disabled={!draft.points.length} onClick={() => setDraft({ ...draft, points: [] })}>Clear</Button>
                 <Button variant="ghost" onClick={() => setDraft(null)}>Cancel</Button>
@@ -169,7 +190,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
           ) : (
             <div className="flex items-center justify-between gap-2 border-t border-ink-700 px-4 py-2.5 text-xs text-ink-300">
               <span>Blue: watched zones · Grey dashed: ignored areas (no alerts from there, for any rule).</span>
-              <Button variant="secondary" className="shrink-0 whitespace-nowrap" disabled={s.zones.length >= 20} onClick={() => setDraft({ name: "", kind: "include", points: [] })}><Plus className="size-4" /> Draw zone</Button>
+              <Button variant="secondary" className="shrink-0 whitespace-nowrap" disabled={s.zones.length >= 20} onClick={() => setDraft(EMPTY)}><Plus className="size-4" /> Draw zone</Button>
             </div>
           )}
         </Card>
@@ -192,7 +213,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
                     )}
                   </div>
                   <button className="rounded p-1.5 text-ink-300 hover:bg-ink-750 hover:text-white" aria-label={`Redraw ${z.name}`} title="Redraw"
-                    onClick={() => setDraft({ id: z.id, name: z.name, kind: z.kind, points: z.polygon })}><Pencil className="size-4" /></button>
+                    onClick={() => setDraft({ ...EMPTY, id: z.id, name: z.name, kind: z.kind, points: z.polygon })}><Pencil className="size-4" /></button>
                   <button className="rounded p-1.5 text-ink-300 hover:bg-ink-750 hover:text-critical" aria-label={`Delete ${z.name}`} title="Delete"
                     onClick={() => { if (confirm(`Delete zone "${z.name}"?`)) void run(() => api(`/tenant/zones/${z.id}`, { method: "DELETE" }), "Zone deleted."); }}><Trash2 className="size-4" /></button>
                 </li>
@@ -222,7 +243,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
                     </div>
                     <div className="mt-0.5 text-xs text-ink-400">
                       {[TYPE_LABEL[r.detection_type], r.zone_id ? `in ${zoneName(r.zone_id) ?? "zone"}` : "whole picture",
-                        r.detection_type === "loitering" ? `after ${r.params.dwellSec ?? 60}s` : r.min_duration_sec ? `for ${r.min_duration_sec}s` : null, r.detection_type === "area_check" ? `when ${r.params.minChangedPct ?? 10}% looks different` : null,
+                        r.detection_type === "loitering" ? `after ${r.params.dwellSec ?? 60}s` : r.min_duration_sec ? `for ${r.min_duration_sec}s` : null, r.detection_type === "people_count" ? `${r.params.countMode === "below" ? "fewer" : "more"} than ${r.params.people} ${r.params.people === 1 ? "person" : "people"}` : null, r.detection_type === "area_check" ? `when ${r.params.minChangedPct ?? 10}% looks different` : null,
                         r.schedule ? "on a schedule" : "always", r.notify_channels.includes("email") ? "app + email" : "in app"].filter(Boolean).join(" · ")}
                     </div>
                   </div>

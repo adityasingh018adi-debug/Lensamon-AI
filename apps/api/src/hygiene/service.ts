@@ -9,7 +9,7 @@ import type { ReportDoc } from "../reports/export.js";
 export const PROBLEMS = {
   no_hairnet: "No hairnet", no_mask: "No mask", no_gloves: "No gloves", no_apron: "No apron", dirty_area: "Dirty area", other: "Other",
 } as const;
-export const CATEGORIES = { opening: "Opening", cleaning: "Cleaning", closing: "Closing", pest_control: "Pest control", waste: "Waste" } as const;
+export const CATEGORIES = { opening: "Opening", cleaning: "Cleaning", closing: "Closing", pest_control: "Pest control", waste: "Waste", receiving: "Receiving and storage", food_safety: "Food safety", guest_areas: "Guest areas", rooms: "Rooms", safety: "Safety" } as const;
 export const POINT_KINDS = { fridge: "Fridge", freezer: "Freezer", cold_room: "Cold room", cooking: "Cooking", hot_holding: "Hot holding", other: "Other" } as const;
 
 /** Minutes after the planned time before something counts as late or missed. */
@@ -191,5 +191,53 @@ export const STARTER_POINTS: { name: string; kind: keyof typeof POINT_KINDS; min
   { name: "Cooked food (centre)", kind: "cooking", min: 75, times: [] },
   { name: "Hot holding", kind: "hot_holding", min: 65, times: ["13:30", "17:00", "20:30"] },
 ];
+type Pack = { label: string; description: string; items: typeof STARTER_ITEMS; points: typeof STARTER_POINTS };
+/** Extra lists that can be added to a branch at any time. Common good practice, not a legal checklist: the owner adapts them. */
+export const PACKS: Record<"kitchen_more" | "hotel", Pack> = {
+  kitchen_more: { label: "More kitchen food safety", description: "Receiving goods, storage, allergens, oil, staff health and safety.",
+    items: [
+      { category: "receiving", title: "Deliveries checked: temperature, expiry dates and packaging", due: "11:00" },
+      { category: "receiving", title: "Older stock moved to the front (first in, first out)", due: "11:15" },
+      { category: "receiving", title: "Expired and damaged food removed and recorded", due: "11:30" },
+      { category: "food_safety", title: "Staff fit for work: no fever, vomiting or open cuts", due: "09:10" },
+      { category: "food_safety", title: "Raw and cooked food stored and prepared separately", due: "10:30" },
+      { category: "food_safety", title: "Vegetables and fruit washed and sanitised", due: "10:45" },
+      { category: "food_safety", title: "Allergen list up to date for today's menu", due: "12:30" },
+      { category: "food_safety", title: "Frying oil checked and changed if needed", due: "16:00" },
+      { category: "food_safety", title: "Prepared food labelled with date and time", due: "17:00" },
+      { category: "safety", title: "Fire extinguishers in place, exits clear", due: "09:30" },
+      { category: "safety", title: "First-aid box complete", due: "10:00", days: [1] },
+      { category: "cleaning", title: "Exhaust hood and filters cleaned", due: "17:00", days: [1] },
+      { category: "cleaning", title: "Fridges and cold room cleaned inside", due: "16:30", days: [4] },
+    ],
+    points: [
+      { name: "Chilled goods on delivery", kind: "other", max: 5, times: [] },
+      { name: "Reheated food (centre)", kind: "cooking", min: 75, times: [] },
+    ] },
+  hotel: { label: "Hotel", description: "Lobby, rooms, restrooms, breakfast buffet, pool, linen and safety rounds.",
+    items: [
+      { category: "guest_areas", title: "Lobby, reception and lifts clean and tidy", due: "08:00" },
+      { category: "guest_areas", title: "Public restrooms clean and stocked: morning round", due: "09:00" },
+      { category: "guest_areas", title: "Public restrooms clean and stocked: afternoon round", due: "14:00" },
+      { category: "guest_areas", title: "Public restrooms clean and stocked: evening round", due: "19:00" },
+      { category: "guest_areas", title: "Breakfast buffet covered, labelled and allergen cards in place", due: "07:00" },
+      { category: "guest_areas", title: "Pool water tested and result written in the note", due: "07:30" },
+      { category: "guest_areas", title: "Pool rescue equipment in place, pool closed at night", due: "21:00" },
+      { category: "rooms", title: "Checked-out rooms cleaned and inspected", due: "14:30" },
+      { category: "rooms", title: "Occupied rooms serviced", due: "16:00" },
+      { category: "rooms", title: "Clean linen stored covered, used linen kept apart", due: "16:30" },
+      { category: "rooms", title: "Room repairs reported to maintenance", due: "17:00" },
+      { category: "safety", title: "Fire exits and corridors clear: morning round", due: "09:30" },
+      { category: "safety", title: "Fire exits and corridors clear: night round", due: "22:00" },
+      { category: "safety", title: "Fire alarm panel shows no fault", due: "10:00" },
+      { category: "safety", title: "Lost and found items recorded", due: "18:00" },
+      { category: "pest_control", title: "Rooms and corridors checked for signs of pests", due: "11:00", days: [1] },
+    ],
+    points: [
+      { name: "Breakfast buffet: hot food", kind: "hot_holding", min: 65, times: ["07:30", "09:30"] },
+      { name: "Breakfast buffet: cold food", kind: "other", max: 5, times: ["07:30", "09:30"] },
+    ] },
+};
+
 /** Suggested photo times: staff arrive at 9 am, the kitchen closes between 10 and 11 pm. */
 export const STARTER_PHOTO_TIMES = ["09:30", "10:30", "11:30", "12:30", "13:30", "14:30", "16:00", "17:30", "19:00", "20:30", "21:30", "22:30"];

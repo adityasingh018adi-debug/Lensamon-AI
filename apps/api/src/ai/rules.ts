@@ -45,6 +45,9 @@ export const ruleSchema = z.object({
     // Area check: "items" = keep the area clear, "clean" = should look like the clean photo.
     mode: z.enum(["items", "clean"]).optional(),
     minChangedPct: z.number().int().min(3).max(80).optional(),
+    // People count: alert when more than, or fewer than, this many people are in the area.
+    countMode: z.enum(["above", "below"]).optional(),
+    people: z.number().int().min(0).max(50).optional(),
   }).default({}),
   isEnabled: z.boolean().default(true),
 }).superRefine((r, ctx) => {
@@ -52,6 +55,12 @@ export const ruleSchema = z.object({
   if (["tamper", "obstruction"].includes(r.detectionType) && r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Tamper rules watch the whole picture and cannot use a zone" });
   if (r.detectionType === "area_check" && !r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Draw the area to check first" });
   if (r.detectionType !== "area_check" && (r.params.mode || r.params.minChangedPct !== undefined)) ctx.addIssue({ code: "custom", path: ["params"], message: "Area settings apply only to area checks" });
+  if (r.detectionType === "people_count") {
+    if (!r.params.countMode || r.params.people === undefined) ctx.addIssue({ code: "custom", path: ["params", "people"], message: "Choose how many people" });
+    else if (r.params.countMode === "below" && r.params.people < 1) ctx.addIssue({ code: "custom", path: ["params", "people"], message: "At least 1 person must be needed" });
+    // The detector misses people for a moment now and then; a very short time would alert on that.
+    if (r.params.countMode === "below" && r.minDurationSec < 30) ctx.addIssue({ code: "custom", path: ["minDurationSec"], message: "Use at least 30 seconds for a missing-staff rule" });
+  } else if (r.params.countMode || r.params.people !== undefined) ctx.addIssue({ code: "custom", path: ["params"], message: "People settings apply only to people-count rules" });
   if (r.detectionType === "ppe" && !r.params.ppeItems?.length) ctx.addIssue({ code: "custom", path: ["params", "ppeItems"], message: "Choose at least one required item" });
   if (r.detectionType !== "ppe" && r.params.ppeItems) ctx.addIssue({ code: "custom", path: ["params", "ppeItems"], message: "Required items apply only to PPE rules" });
   if (r.detectionType === "hand_hygiene" && !r.zoneId) ctx.addIssue({ code: "custom", path: ["zoneId"], message: "Hand-hygiene rules need a zone around the sink" });
@@ -71,13 +80,18 @@ export const RULE_DEFAULTS: Record<string, Partial<RuleInput>> = {
   tamper: { minDurationSec: 10, cooldownSec: 1800, priority: "high" },
   obstruction: { minDurationSec: 15, cooldownSec: 1800, priority: "medium" },
   area_check: { minDurationSec: 120, cooldownSec: 1800, priority: "medium", params: { mode: "items", minChangedPct: 10 } },
+  people_count: { minDurationSec: 300, cooldownSec: 1800, priority: "medium", params: { countMode: "below", people: 1 } },
   ppe: { minDurationSec: 3, cooldownSec: 600, priority: "medium", params: { ppeItems: ["mask", "hairnet"] } },
   hand_hygiene: { cooldownSec: 900, priority: "medium", params: { minWashSec: 20, windowMin: 30, targetRatePct: 90 } },
 };
 
+/** What a people-count alert is about, from the label the AI service sends. */
+const COUNT_LABEL: Record<string, string> = { people_low: "Staff missing", people_many: "Too many people", people_long: "Someone there too long" };
+export const alertLabel = (type: string, label: string | null): string | undefined => (type === "people_count" && label && COUNT_LABEL[label]) || TYPE_LABEL[type as keyof typeof TYPE_LABEL];
+
 export const TYPE_LABEL: Record<string, string> = {
   person: "Person detected", vehicle: "Vehicle detected", intrusion: "Intrusion", loitering: "Loitering",
   tamper: "Camera tampering", obstruction: "Camera view blocked",
-  area_check: "Area not clear or clean",
+  area_check: "Area not clear or clean", people_count: "Staff missing or crowd",
   ppe: "PPE missing", hand_hygiene: "Hand hygiene",
 };

@@ -12,7 +12,7 @@ export type Point = [number, number];
 
 export const TYPE_LABEL: Record<string, string> = {
   person: "Person detected", vehicle: "Vehicle detected", intrusion: "Intrusion", loitering: "Loitering",
-  tamper: "Camera tampering", obstruction: "Camera view blocked", area_check: "Area not clear or clean", ppe: "PPE missing", hand_hygiene: "Hand hygiene",
+  tamper: "Camera tampering", obstruction: "Camera view blocked", area_check: "Area not clear or clean", people_count: "Staff missing or crowd", ppe: "PPE missing", hand_hygiene: "Hand hygiene",
 };
 export const TYPE_HELP: Record<string, string> = {
   person: "Alerts when a person is seen (optionally only inside a zone).",
@@ -22,6 +22,7 @@ export const TYPE_HELP: Record<string, string> = {
   tamper: "Alerts when the camera is covered, turned away, or loses focus.",
   obstruction: "Alerts when part of the view is blocked by an object.",
   area_check: "Alerts when a marked area looks different from the photo you approved, for example items left on a machine or a table not cleaned. It sees that something changed, not what it is.",
+  people_count: "Counts people in an area. Alerts when there are too few (a desk or station without staff) or too many (a queue) for the time you set. People hidden behind others or equipment can be missed.",
   ppe: "Alerts when someone in the area is missing a required item, such as a hairnet or mask. Not available yet.",
   hand_hygiene: "Recognises handwashing at a sink and checks people washed within the time you set. Not available yet.",
 };

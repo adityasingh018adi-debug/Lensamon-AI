@@ -16,7 +16,7 @@ from .api_client import ApiClient
 from .area import AreaCheck, AreaResult
 from .detector import Detection, Detector, detect_zoomed, zoom_boxes
 from .labels import PERSON
-from .rules import AREA_TYPE, OBJECT_TYPES, SUPPORTED_TYPES, CameraRules, Rule, Trigger
+from .rules import AREA_TYPE, COUNT_TYPE, OBJECT_TYPES, SUPPORTED_TYPES, CameraRules, Rule, Trigger
 from .sampler import FrameReader
 from .tamper import TamperAnalyzer
 from .tracker import Tracker
@@ -161,7 +161,7 @@ class CameraWorker:
                     dets, _ = self.detector.detect(frame, min_conf=0.3)
                 check.add(frame, [d.box for d in dets if d.label == "person" and d.confidence >= 0.3], ts)
             areas[rid] = check.result
-        triggers = self.rules.process(ts, now, tracks, tamper, areas)
+        triggers = self.rules.process(ts, now, tracks, tamper, areas, dets)
         self._show(ts, dets if self.rules.needs_detector else None, areas)
         for t in triggers:
             self._emit(t, frame, now)
@@ -176,6 +176,8 @@ class CameraWorker:
             if not r.zone_id:
                 continue
             z = {"ruleId": r.id, "zoneId": r.zone_id, "holding": r.id in self.rules.holding}
+            if r.type == COUNT_TYPE:
+                z["people"] = self.rules.counts.get(r.id)  # None while the rule rests
             if r.type == AREA_TYPE:
                 a = areas.get(r.id)
                 state = "no_photo" if not r.reference else a.state if a else "waiting"

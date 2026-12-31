@@ -21,7 +21,7 @@ type Day = {
   cameras: { id: string; name: string; branch_id: string; status: string }[]; branches: { id: string; name: string }[];
   isSetUp: boolean; photoCameras: number; photoRetentionDays: number; photosAvailable: boolean; canRecord: boolean; canManage: boolean;
 };
-const CATEGORY: Record<string, string> = { opening: "Opening", cleaning: "Cleaning", closing: "Closing", pest_control: "Pest control", waste: "Waste" };
+const CATEGORY: Record<string, string> = { opening: "Opening", cleaning: "Cleaning", closing: "Closing", pest_control: "Pest control", waste: "Waste", receiving: "Receiving and storage", food_safety: "Food safety", guest_areas: "Guest areas", rooms: "Rooms", safety: "Safety" };
 const clock = (d: string | null) => (d ? new Date(d).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }) : "");
 const TABS = [{ key: "checklist", label: "Checklist" }, { key: "temperatures", label: "Temperatures" }, { key: "photos", label: "Photo checks" }] as const;
 

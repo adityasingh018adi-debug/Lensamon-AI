@@ -10,7 +10,7 @@ import { ALL_DAYS, DayPicker, daysText, limitText, parseTimes } from "@/componen
 type Cam = { id: string; name: string; branch: string; status: string; days: number[] | null; is_active: boolean | null; times: string[] | null };
 type Item = { id: string; branch_id: string; branch: string; category: string; title: string; due_time: string; days: number[]; photo_required: boolean };
 type Point = { id: string; branch_id: string; branch: string; name: string; kind: string; min_c: number | null; max_c: number | null; times: string[] };
-type Setup = { branches: { id: string; name: string }[]; cameras: Cam[]; items: Item[]; points: Point[]; categories: Record<string, string>; pointKinds: Record<string, string>; photoRetentionDays: number; photosAvailable: boolean; starter: { items: number; points: number; photoTimes: string[] } };
+type Setup = { branches: { id: string; name: string }[]; cameras: Cam[]; items: Item[]; points: Point[]; categories: Record<string, string>; pointKinds: Record<string, string>; photoRetentionDays: number; photosAvailable: boolean; starter: { items: number; points: number; photoTimes: string[] }; packs?: { id: string; label: string; description: string; items: string[]; points: string[] }[] };
 type Dialog = { kind: "cameras" } | { kind: "camera"; row: Cam } | { kind: "item"; row: Item | null } | { kind: "point"; row: Point | null };
 
 export default function HygieneSetupPage() {
@@ -18,12 +18,14 @@ export default function HygieneSetupPage() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [remove, setRemove] = useState<{ url: string; what: string } | null>(null);
   const [starter, setStarter] = useState("");
+  const [packBranch, setPackBranch] = useState("");
+  const [note, setNote] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   if (!d) return error ? <Alert tone="critical">{error}</Alert> : <Spinner />;
   const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true); setMsg(null);
+    setBusy(true); setMsg(null); setNote(null);
     try { await fn(); await reload(); setRemove(null); setReplacing(null); } catch (e) { setMsg(errorMessage(e)); } finally { setBusy(false); }
   };
   const done = async () => { await reload(); setDialog(null); };
@@ -44,6 +46,29 @@ export default function HygieneSetupPage() {
             {free.length > 1 && <Select aria-label="Branch" className="w-auto" value={starterBranch} onChange={(e) => setStarter(e.target.value)}>{free.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>}
             <Button disabled={busy} onClick={() => void run(() => api("/tenant/hygiene/starter", { method: "POST", body: { branchId: starterBranch } }))}>Add ready-made list</Button>
           </div></Card>
+        )}
+
+        {d.branches.length > 0 && !!d.packs?.length && (
+          <Card>
+            <CardHeader title="Add more ready-made lists" description="They are added to your list; nothing is removed. Change or delete any task afterwards to match your own rules."
+              action={d.branches.length > 1 ? <Select aria-label="Branch for the new list" className="w-auto" value={packBranch || d.branches[0]!.id} onChange={(e) => setPackBranch(e.target.value)}>{d.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select> : undefined} />
+            {note && <div className="px-5 pt-4"><Alert tone="good">{note}</Alert></div>}
+            <div className="grid gap-4 p-5 sm:grid-cols-2">{d.packs.map((p) => {
+              const b = packBranch || d.branches[0]!.id;
+              const left = p.items.filter((t) => !d.items.some((i) => i.branch_id === b && i.title.toLowerCase() === t.toLowerCase())).length
+                + p.points.filter((t) => !d.points.some((i) => i.branch_id === b && i.name.toLowerCase() === t.toLowerCase())).length;
+              return (
+                <div key={p.id} className="flex flex-col gap-3 rounded-lg border border-ink-600 p-4">
+                  <div><div className="text-sm font-semibold text-white">{p.label}</div><p className="mt-1 text-sm text-ink-300">{p.description}</p></div>
+                  <details className="text-xs text-ink-300"><summary className="cursor-pointer text-accent-300">See {p.items.length} tasks and {p.points.length} temperature points</summary>
+                    <ul className="mt-2 list-disc space-y-1 pl-5">{[...p.items, ...p.points].map((t) => <li key={t}>{t}</li>)}</ul></details>
+                  <Button variant="secondary" className="mt-auto self-start" disabled={busy || !left} onClick={() => void run(async () => {
+                    const r = await api<{ items: number; points: number }>("/tenant/hygiene/packs", { method: "POST", body: { branchId: b, pack: p.id } });
+                    setNote(`${p.label}: ${r.items} tasks and ${r.points} temperature points added.`);
+                  })}>{!left ? "Added" : "Add this list"}</Button>
+                </div>);
+            })}</div>
+          </Card>
         )}
 
         <Card>

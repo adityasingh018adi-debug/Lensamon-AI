@@ -12,7 +12,7 @@ export type Rule = {
   confidence_threshold: number; schedule: Schedule; min_duration_sec: number; cooldown_sec: number; priority: string;
   notify_channels: string[]; params: RuleParams; is_enabled: boolean;
 };
-type RuleParams = { dwellSec?: number; minHits?: number; ppeItems?: string[]; minWashSec?: number; windowMin?: number; targetRatePct?: number; entryZoneId?: string; mode?: "items" | "clean"; minChangedPct?: number };
+type RuleParams = { dwellSec?: number; minHits?: number; ppeItems?: string[]; minWashSec?: number; windowMin?: number; targetRatePct?: number; entryZoneId?: string; mode?: "items" | "clean"; minChangedPct?: number; countMode?: "above" | "below"; people?: number };
 export type RuleType = { type: string; label: string; allowed: boolean; module?: boolean; released?: boolean;
   defaults: Partial<{ minDurationSec: number; cooldownSec: number; priority: string; params: RuleParams }> };
 
@@ -25,7 +25,7 @@ const PPE = [["mask", "Face mask"], ["hairnet", "Hairnet or cap"], ["gloves", "G
 type Form = {
   name: string; type: string; zoneId: string; classes: string[]; confidence: number; minDuration: number; dwell: number;
   cooldown: number; priority: string; email: boolean; scheduled: boolean; windows: { days: number[]; start: string; end: string }[]; enabled: boolean;
-  ppeItems: string[]; minWash: number; windowMin: number; targetRate: number; entryZoneId: string; mode: "items" | "clean"; minChanged: number;
+  ppeItems: string[]; minWash: number; windowMin: number; targetRate: number; entryZoneId: string; mode: "items" | "clean"; minChanged: number; countMode: "above" | "below"; people: number;
 };
 
 export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
@@ -35,7 +35,8 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
   const fromType = (type: string): Partial<Form> => {
     const d = setup.ruleTypes.find((t) => t.type === type)?.defaults ?? {};
     return { minDuration: d.minDurationSec ?? 0, cooldown: d.cooldownSec ?? 300, priority: d.priority ?? "medium", dwell: d.params?.dwellSec ?? 60,
-      ppeItems: d.params?.ppeItems ?? [], minWash: d.params?.minWashSec ?? 20, windowMin: d.params?.windowMin ?? 30, targetRate: d.params?.targetRatePct ?? 90, mode: d.params?.mode ?? "items", minChanged: d.params?.minChangedPct ?? 10 };
+      ppeItems: d.params?.ppeItems ?? [], minWash: d.params?.minWashSec ?? 20, windowMin: d.params?.windowMin ?? 30, targetRate: d.params?.targetRatePct ?? 90, mode: d.params?.mode ?? "items", minChanged: d.params?.minChangedPct ?? 10,
+      countMode: d.params?.countMode ?? "below", people: d.params?.people ?? 1 };
   };
   const [f, setF] = useState<Form>(() => rule ? {
     name: rule.name, type: rule.detection_type, zoneId: rule.zone_id ?? "", classes: rule.object_classes, confidence: rule.confidence_threshold,
@@ -43,11 +44,11 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
     email: rule.notify_channels.includes("email"), scheduled: !!rule.schedule, windows: rule.schedule?.windows ?? [{ days: [1, 2, 3, 4, 5, 6, 7], start: "22:00", end: "06:00" }],
     enabled: rule.is_enabled, ppeItems: rule.params.ppeItems ?? [], minWash: rule.params.minWashSec ?? 20, windowMin: rule.params.windowMin ?? 30,
     targetRate: rule.params.targetRatePct ?? 90, entryZoneId: rule.params.entryZoneId ?? "",
-    mode: rule.params.mode ?? "items", minChanged: rule.params.minChangedPct ?? 10,
+    mode: rule.params.mode ?? "items", minChanged: rule.params.minChangedPct ?? 10, countMode: rule.params.countMode ?? "below", people: rule.params.people ?? 1,
   } : {
     name: "", type: firstType, zoneId: "", classes: [], confidence: 0.5, minDuration: 0, dwell: 60, cooldown: 300, priority: "medium", email: false,
     scheduled: false, windows: [{ days: [1, 2, 3, 4, 5, 6, 7], start: "22:00", end: "06:00" }], enabled: true,
-    ppeItems: [], minWash: 20, windowMin: 30, targetRate: 90, entryZoneId: "", mode: "items", minChanged: 10, ...fromType(firstType),
+    ppeItems: [], minWash: 20, windowMin: 30, targetRate: 90, entryZoneId: "", mode: "items", minChanged: 10, countMode: "below", people: 1, ...fromType(firstType),
   });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,6 +69,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
       schedule: f.scheduled ? { tz: "Asia/Kolkata", windows: f.windows } : null,
       params: f.type === "loitering" ? { dwellSec: f.dwell }
         : f.type === "area_check" ? { mode: f.mode, minChangedPct: f.minChanged }
+        : f.type === "people_count" ? { countMode: f.countMode, people: f.people }
         : f.type === "ppe" ? { ppeItems: f.ppeItems }
         : f.type === "hand_hygiene" ? { minWashSec: f.minWash, windowMin: f.windowMin, targetRatePct: f.targetRate, ...(f.entryZoneId ? { entryZoneId: f.entryZoneId } : {}) }
         : {},
@@ -116,6 +118,20 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
             </Field>
             <Field label="Alert when this much looks different (%)" hint="Lower finds smaller things but gives more false alarms.">
               <Input type="number" min={3} max={80} required value={f.minChanged} onChange={(e) => set({ minChanged: Number(e.target.value) })} />
+            </Field>
+          </div>
+        )}
+
+        {f.type === "people_count" && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Alert when there are">
+              <Select value={f.countMode} onChange={(e) => set({ countMode: e.target.value as Form["countMode"], people: e.target.value === "below" ? Math.max(1, f.people) : f.people })}>
+                <option value="below">Fewer people than</option>
+                <option value="above">More people than</option>
+              </Select>
+            </Field>
+            <Field label="People" hint={f.countMode === "below" ? "1 = alert when nobody is there" : "0 = alert when anyone stays for the time below"}>
+              <Input type="number" min={f.countMode === "below" ? 1 : 0} max={50} required value={f.people} onChange={(e) => set({ people: Number(e.target.value) })} />
             </Field>
           </div>
         )}
@@ -169,7 +185,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
           {f.type === "loitering" ? (
             <Field label="Alert after staying (seconds)"><Input type="number" min={5} max={3600} required value={f.dwell} onChange={(e) => set({ dwell: Number(e.target.value) })} /></Field>
           ) : (
-            <Field label="Must last (seconds)" hint="0 = alert at once"><Input type="number" min={0} max={3600} required value={f.minDuration} onChange={(e) => set({ minDuration: Number(e.target.value) })} /></Field>
+            <Field label="Must last (seconds)" hint={f.type === "people_count" && f.countMode === "below" ? "At least 30" : "0 = alert at once"}><Input type="number" min={f.type === "people_count" && f.countMode === "below" ? 30 : 0} max={3600} required value={f.minDuration} onChange={(e) => set({ minDuration: Number(e.target.value) })} /></Field>
           )}
           <Field label="Quiet time after an alert (s)" hint="No new alert from this rule during this time">
             <Input type="number" min={10} max={86400} required value={f.cooldown} onChange={(e) => set({ cooldown: Number(e.target.value) })} />
