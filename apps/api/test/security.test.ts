@@ -125,7 +125,7 @@ describe("turning on two-factor sign-in", () => {
     // 5th wrong code locks the account (max_failed_logins = 5).
     expect((await agent.post("/api/auth/login/2fa", { challenge, code: "000000" })).statusCode).toBe(401);
     expect((await agent.post("/api/auth/login/2fa", { challenge, code: "000000" })).json().error.code).toBe("mfa_challenge_expired");
-    expect((await new Agent(t.app).post("/api/auth/login", { email: T.adminEmail, password: PASSWORD })).json().error.code).toBe("account_locked");
+    expect((await new Agent(t.app).post("/api/auth/login", { email: T.adminEmail, password: PASSWORD })).json().error.code).toBe("invalid_credentials");
   });
 
   it("an expired challenge, or one for a user disabled meanwhile, does not sign in", async () => {

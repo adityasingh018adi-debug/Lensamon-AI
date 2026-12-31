@@ -40,8 +40,10 @@ describe("login / logout", () => {
       expect((await agent.post("/api/auth/login", { email: tenant.adminEmail, password: "Wrong-password-1" })).statusCode).toBe(401);
     }
     const res = await agent.post("/api/auth/login", { email: tenant.adminEmail, password: PASSWORD });
-    expect(res.statusCode).toBe(429);
-    expect(res.json().error.code).toBe("account_locked");
+    expect(res.statusCode).toBe(401);
+    // A locked account must look the same as an unknown email, or a stranger could find out who has an account.
+    const unknown = await agent.post("/api/auth/login", { email: "nobody2@nowhere.test", password: PASSWORD });
+    expect(res.json()).toEqual(unknown.json());
   });
 
   it("rate-limits login attempts per IP", async () => {

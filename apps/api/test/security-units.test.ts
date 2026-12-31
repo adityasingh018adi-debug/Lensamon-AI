@@ -38,6 +38,8 @@ describe("SSRF guard for camera endpoints", () => {
   it.each(["127.0.0.1", "10.1.2.3", "192.168.1.64", "172.20.0.5", "169.254.169.254", "100.64.1.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:192.168.1.1"])(
     "blocks %s", (ip) => expect(isBlockedAddress(ip)).toBe(true));
 
+  it.each(["::ffff:7f00:1", "::ffff:ac12:5", "0:0:0:0:0:0:0:1", "0:0:0:0:0:ffff:7f00:1", "2002:7f00:1::", "2001::1", "fec0::1", "64:ff9b::a00:1", "fe80::1%eth0"])(
+    "blocks other spellings of private addresses: %s", (ip) => expect(isBlockedAddress(ip)).toBe(true));
   it.each(["8.8.8.8", "49.36.10.20", "2405:200::1"])("allows public %s", (ip) => expect(isBlockedAddress(ip)).toBe(false));
 
   it("blocks host names that resolve to private addresses (DNS tricks)", async () => {

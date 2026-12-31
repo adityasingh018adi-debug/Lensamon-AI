@@ -25,14 +25,14 @@ export function isBlockedAddress(ip: string): boolean {
     });
   }
   if (net.isIPv6(ip)) {
-    const lower = ip.toLowerCase();
-    const mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (mapped) return isBlockedAddress(mapped[1]!);
-    return (
-      lower === "::" || lower === "::1" || lower.startsWith("fc") || lower.startsWith("fd") ||
-      lower.startsWith("fe8") || lower.startsWith("fe9") || lower.startsWith("fea") || lower.startsWith("feb") ||
-      lower.startsWith("ff") || lower.startsWith("2001:db8") || lower.startsWith("64:ff9b")
-    );
+    // The same address can be written many ways (::1, 0:0:0:0:0:0:0:1, ::ffff:7f00:1), so compare the canonical form.
+    let canonical: string;
+    try { canonical = new URL(`http://[${ip}]/`).hostname.slice(1, -1); } catch { return true; }
+    const [g0, g1] = canonical.split(":").map((g) => parseInt(g || "0", 16)) as [number, number];
+    // Only global unicast (2000::/3) is public. This leaves out loopback, IPv4-mapped, NAT64, unique-local, link-local, multicast.
+    if (g0 < 0x2000 || g0 > 0x3fff) return true;
+    if (g0 === 0x2002) return true; // 6to4 carries an IPv4 address
+    return g0 === 0x2001 && (g1 < 0x200 || g1 === 0xdb8); // Teredo and other special-purpose ranges, documentation
   }
   return true;
 }

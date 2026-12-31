@@ -1,0 +1,4 @@
+Contact: https://app.lensmonai.com/contact
+Expires: 2027-12-31T00:00:00Z
+Preferred-Languages: en, hi
+Canonical: https://app.lensmonai.com/.well-known/security.txt

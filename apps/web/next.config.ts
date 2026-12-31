@@ -24,7 +24,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/api/:path((?!internal(?:/|$)).*)", destination: `${API_INTERNAL_URL}/api/:path` }];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const noindex = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      ...["/app/:path*", "/admin/:path*", "/login", "/forgot-password", "/reset-password", "/accept-invite"].map((source) => ({ source, headers: noindex })),
+    ];
   },
 };
 

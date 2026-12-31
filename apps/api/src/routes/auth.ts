@@ -15,7 +15,8 @@ import mfaRoutes from "./mfa.js";
 const MAX_CHALLENGE_ATTEMPTS = 5;
 
 const email = z.string().trim().toLowerCase().email().max(254);
-const INVALID = "Invalid email or password.";
+// One answer for a wrong password, an unknown email and a locked account, so nobody can find out who has an account.
+const INVALID = "Invalid email or password. After several wrong tries, sign-in is paused for a while: wait, or reset your password.";
 
 export default async function authRoutes(app: FastifyInstance) {
   const { config, db, settings, mailer, vault } = app.deps;
@@ -43,9 +44,9 @@ export default async function authRoutes(app: FastifyInstance) {
     const ctx: DbContext = { tenantId: user.tenant_id, userId: user.id, isPlatformAdmin: user.tenant_id === null };
 
     if (user.locked_until && new Date(user.locked_until) > new Date()) {
+      await verifyPassword(null, body.password); // equalise timing
       await recordAttempt(body.email, req.ip, false, "locked");
-      throw new HttpError(429, "account_locked",
-        "Too many failed attempts. This account is temporarily locked. Try again later or reset your password.");
+      throw unauthorized(INVALID, "invalid_credentials");
     }
 
     const ok = await verifyPassword(user.password_hash, body.password);
@@ -227,11 +228,12 @@ export default async function authRoutes(app: FastifyInstance) {
         await audit(c, { tenantId: user.tenant_id, actorUserId: user.id, actorRole: user.role, action: "auth.password_reset_requested", ...reqMeta(req) });
         return t;
       });
-      await mailer.send({
+      // Not awaited: the response time must not show whether the account exists.
+      void mailer.send({
         to: body.email,
         subject: "Reset your Lensmon AI password",
         text: `Hello ${user.full_name},\n\nUse this link within 30 minutes to set a new password:\n${resetLink(config.APP_ORIGIN, token)}\n\nIf you did not request this, you can ignore this email.\n\nLensmon AI`,
-      });
+      }).catch((err) => req.log.error({ err }, "password reset email failed"));
     }
     // Same response whether or not the account exists.
     reply.status(202);

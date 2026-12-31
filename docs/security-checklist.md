@@ -61,7 +61,7 @@
 - ✅ Edge enrolment codes single-use, 24 h, stored hashed; device tokens hashed; revocation immediate
 - ✅ `/api/internal/*` not proxied by the web app
 - ✅ Camera limit enforced in the database transaction with a per-tenant lock (no race to exceed the plan)
-- 🟡 RTSPS for Edge → gateway ingest and HTTPS/TURN for WebRTC in production (config and runbook in `operations/deployment.md`; verify on the real server)
+- 🟡 Encrypted Edge video: run `deploy/secure-video.sh` once on the server (public port 8554 then accepts only encrypted video). RTSPS for Edge → gateway ingest and HTTPS/TURN for WebRTC in production (config and runbook in `operations/deployment.md`; verify on the real server)
 - ⬜ Option for Edge devices to keep camera passwords on site only (future)
 
 ## AI analysis & evidence (Phase 4)

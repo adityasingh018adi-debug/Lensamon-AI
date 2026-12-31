@@ -169,14 +169,19 @@ services:
   mediamtx:
     <<: *hardening
     image: bluenviron/mediamtx:1.22.1
-    volumes: ["../infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro"]
+    # caddy_data: the video domain's certificate, renewed by Caddy, for encrypted camera video (deploy/secure-video.sh).
+    volumes: ["../infra/mediamtx/mediamtx.yml:/mediamtx.yml:ro", "caddy_data:/caddy:ro"]
     environment:
       MTX_AUTHHTTPADDRESS: http://api:4000/api/internal/media/auth?key=${MEDIA_HOOK_SECRET}
       MTX_WEBRTCALLOWORIGINS: https://${LENSMON_DOMAIN}
       MTX_WEBRTCADDITIONALHOSTS: ${MEDIA_PUBLIC_HOST:-}
-    # 8554 RTSP ingest from Edge devices (switch to RTSPS 8322 when a certificate is configured),
+      MTX_RTSPENCRYPTION: "${MEDIA_RTSP_ENCRYPTION:-no}"
+      MTX_RTSPSERVERCERT: ${MEDIA_RTSP_CERT:-/certs/server.crt}
+      MTX_RTSPSERVERKEY: ${MEDIA_RTSP_KEY:-/certs/server.key}
+    # Camera video from Edge devices arrives on public port 8554. Inside the container 8554 is unencrypted and 8322 is
+    # encrypted; secure-video.sh points the public port at 8322. The AI service and the worker always use the private network.
     # 8189/udp WebRTC media. 8889 (WHEP) is reached through Caddy; 9997 (control API) never published.
-    ports: ["8554:8554", "8189:8189/udp"]
+    ports: ["8554:${MEDIA_RTSP_PUBLIC_TARGET:-8554}", "8189:8189/udp"]
     networks: [public, backend]
     depends_on: [api]
     deploy: { resources: { limits: { memory: 1g } } }
