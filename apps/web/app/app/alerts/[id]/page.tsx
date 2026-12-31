@@ -63,6 +63,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
               : <div className="flex size-full flex-col items-center justify-center gap-2 text-xs text-ink-400"><ImageOff className="size-5" />
                   {a.snapshot_expired ? "The snapshot was deleted after the retention period." : "No snapshot for this alert."}</div>}
           </div>
+          {a.description && <p className="border-b border-ink-700 px-4 py-3 text-sm text-ink-100"><span className="font-semibold">Reason:</span> {a.description}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-300">
             <span>{shown ? "Showing a selected detection." : "Snapshot from the first detection."} The box marks what the AI detected{a.zone_name ? "; the shaded area is the zone" : ""}.</span>
             <ButtonLink variant="ghost" href={`/app/cameras/${a.camera_id}`}>Open live camera</ButtonLink>
@@ -83,7 +84,6 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
               {a.resolved_at && <><dt className="text-ink-400">Closed</dt><dd className="text-ink-100">{a.resolved_by_name ?? "—"}, {dateTime(a.resolved_at)}</dd></>}
               {a.resolution_note && <><dt className="text-ink-400">Note</dt><dd className="text-ink-100">{a.resolution_note}</dd></>}
             </dl>
-            {a.description && <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-300">{a.description}</p>}
           </Card>
 
           {canManage && (

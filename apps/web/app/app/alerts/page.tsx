@@ -98,14 +98,14 @@ export default function AlertsPage() {
       <Card>
         {rows.length === 0 ? (
           <EmptyState icon={<Bell className="size-6" />} title={filtered ? "No alerts match these filters" : "No open alerts"}>
-            {filtered ? "Try other filters." : "Alerts appear here when an AI rule is triggered on one of your cameras."}
+            {filtered ? "Try other filters." : <>Alerts appear here with a photo and the reason.{can("cameras.manage") && <> If you expected one, open <Link href="/app/ai" className="underline">AI set-up</Link> and press &ldquo;Check all cameras&rdquo;.</>}</>}
           </EmptyState>
         ) : (
           <ul className="divide-y divide-ink-700/60">
             {rows.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-4 px-4 py-3 hover:bg-ink-800/50">
                 <Link href={`/app/alerts/${a.id}`} className="flex min-w-0 flex-1 items-center gap-4">
-                  <div className="aspect-video w-28 shrink-0 overflow-hidden rounded-md bg-ink-900">
+                  <div className="aspect-video w-36 shrink-0 sm:w-48 overflow-hidden rounded-md bg-ink-900">
                     {a.snapshot_url ? <img src={a.snapshot_url} alt={`Snapshot: ${a.title}`} loading="lazy" className="size-full object-cover" />
                       : <div className="flex size-full items-center justify-center text-ink-500"><ImageOff className="size-4" aria-label="No snapshot" /></div>}
                   </div>
@@ -114,6 +114,7 @@ export default function AlertsPage() {
                       <PriorityBadge priority={a.priority} /><AlertStatusBadge status={a.status} /><VerificationBadge verification={a.verification} />
                     </div>
                     <div className="mt-1 truncate text-sm font-medium text-ink-100">{a.title}</div>
+                    {a.description && <div className="mt-0.5 line-clamp-2 text-xs text-ink-200"><span className="font-medium">Reason:</span> {a.description}</div>}
                     <div className="mt-0.5 truncate text-xs text-ink-400">
                       {a.camera_name}{a.branch_name ? ` · ${a.branch_name}` : ""} · {dateTime(a.first_seen_at)}
                       {a.event_count > 1 ? ` · ${a.event_count} detections, last ${relative(a.last_seen_at)}` : ""}

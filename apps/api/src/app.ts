@@ -32,6 +32,8 @@ import { probeCamera, type ProbeInput, type ProbeOptions, type ProbeReport } fro
 import type { Registry } from "prom-client";
 import { createMetrics, instrumentFastify } from "./observability/metrics.js";
 import { reportError } from "./observability/errors.js";
+import { createDetect, type Detect } from "./ai/check.js";
+import { grabFrame, type Grab } from "./hygiene/capture.js";
 import { createObjectStore, type ObjectStore } from "./storage/objects.js";
 import { checkCameraEndpoint, type EndpointCheck } from "./security/ssrf.js";
 
@@ -55,6 +57,10 @@ export type Deps = {
   razorpay: RazorpayClient | null;
   /** Null when evidence is stored in PostgreSQL (STORAGE_DRIVER=db). */
   objects: ObjectStore | null;
+  /** Takes one still picture from the media gateway. */
+  grab: Grab;
+  /** Runs the AI detector on one picture. Null when the AI service is not configured. */
+  detect: Detect | null;
 };
 
 declare module "fastify" {
@@ -95,6 +101,8 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
     razorpay: overrides.razorpay !== undefined ? overrides.razorpay
       : config.RAZORPAY_KEY_ID ? new HttpRazorpay(config.RAZORPAY_KEY_ID, config.RAZORPAY_KEY_SECRET!, config.RAZORPAY_API_URL) : null,
     objects: overrides.objects !== undefined ? overrides.objects : createObjectStore(config),
+    grab: overrides.grab ?? grabFrame,
+    detect: overrides.detect !== undefined ? overrides.detect : createDetect(config.AI_SERVICE_URL, config.AI_SERVICE_TOKEN),
     cameraNet: overrides.cameraNet ?? {
       probe: (input, opts) => probeCamera(input, opts),
       checkEndpoint: (host, port) => checkCameraEndpoint(host, port),

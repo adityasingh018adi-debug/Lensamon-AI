@@ -194,6 +194,7 @@ services:
       args: { LENSMON_MODELS: "${AI_MODELS:-yolox_tiny}", ORT_PACKAGE: "${AI_ORT_PACKAGE:-onnxruntime==1.32.0}" }
     image: ${LENSMON_REGISTRY:-lensmon}/ai:${LENSMON_VERSION:-latest}
     environment:
+      TZ: IST-5:30 # time printed on alert photos: India time (POSIX form, needs no time zone files)
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?set AI_SERVICE_TOKEN to run the AI service}
       LENSMON_API_URL: http://api:4000
       MEDIA_RTSP_READ_URL: rtsp://mediamtx:8554

@@ -13,12 +13,17 @@ import { z } from "zod";
 import { dbContext, requireAuth, requireTenantPermission, type Auth } from "../auth/context.js";
 import { RULE_TYPES, tenantAiPlan } from "../ai/plan.js";
 import { RULE_DEFAULTS, ruleSchema, TYPE_LABEL, zoneSchema, type RuleInput } from "../ai/rules.js";
+import { seenText, verdict } from "../ai/check.js";
+import { streamPath } from "../media/gateway.js";
 import { isModuleType, moduleStatuses, MODULE_TYPES, parseResolution, PLACEMENT_ROLES, suitability } from "../ai/modules.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, forbidden, HttpError, notFound } from "../lib/errors.js";
 
 const uuid = z.string().uuid();
 const idParam = z.object({ id: uuid });
+/** Names of the rules made by "Start AI on all cameras"; pressing it again updates these and leaves other rules alone. */
+const STARTER_PERSON = "Person seen (all cameras)";
+const STARTER_TAMPER = "Camera covered or moved (all cameras)";
 const ACTIVE = ["open", "notified", "acknowledged"];
 
 const RULE_COLS = `r.id, r.camera_id, r.zone_id, r.name, r.detection_type, r.object_classes, r.confidence_threshold::float AS confidence_threshold,
@@ -60,7 +65,92 @@ export default async function aiRoutes(app: FastifyInstance) {
                (SELECT count(*)::int FROM alerts al WHERE al.camera_id = cam.id AND al.first_seen_at > now() - interval '7 days') AS alerts_7d
         FROM cameras cam JOIN branches b ON b.id = cam.branch_id WHERE cam.deleted_at IS NULL ORDER BY b.name, cam.name`)).rows;
       const model = (await c.query(`SELECT name, version, licence FROM ai_models WHERE task = 'detection' AND is_active ORDER BY created_at DESC LIMIT 1`)).rows[0] ?? null;
-      return { plan, aiAvailable: !!config.AI_SERVICE_TOKEN, model, cameras };
+      const s = (await c.query(`SELECT schedule, notify_channels FROM ai_rules WHERE name = $1 AND detection_type = 'person' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1`, [STARTER_PERSON])).rows[0];
+      const w = s?.schedule?.windows?.[0];
+      const starter = s ? { hours: w ? { start: w.start, end: w.end } : null, email: s.notify_channels.includes("email") } : null;
+      return { plan, starter, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers, model, cameras };
+    });
+  });
+
+  /** One live picture, what AI sees in it, and why this camera does or does not alert. Nothing is stored. */
+  app.post("/cameras/:id/ai/check", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const s = await db.tx(dbContext(a), async (c) => {
+      const cam = await camera(c, id);
+      const status = (await c.query("SELECT status FROM cameras WHERE id = $1", [id])).rows[0].status as string;
+      const plan = await tenantAiPlan(c);
+      const rules = (await c.query(`
+        SELECT r.id, r.name, r.detection_type, r.object_classes, r.confidence_threshold::float AS confidence_threshold, r.schedule, z.name AS zone_name, z.polygon AS zone_polygon
+        FROM ai_rules r LEFT JOIN detection_zones z ON z.id = r.zone_id
+        WHERE r.camera_id = $1 AND r.is_enabled AND r.deleted_at IS NULL ORDER BY r.created_at`, [id])).rows.filter((r) => plan.types.includes(r.detection_type));
+      const exclude = (await c.query("SELECT polygon FROM detection_zones WHERE camera_id = $1 AND kind = 'exclude'", [id])).rows.map((z) => z.polygon);
+      if (plan.active) await audit(c, { ...meta(req, a), action: "camera.ai_checked", targetType: "camera", targetId: id });
+      return { cam, status, plan, rules, exclude };
+    });
+    let photo: Buffer | null = null;
+    if (s.plan.active && config.MEDIA_GATEWAY_ENABLED) {
+      // The same stream the AI service reads. The address holds the gateway login, so it is never logged or returned.
+      const url = `${config.MEDIA_RTSP_READ_URL.replace("://", `://${encodeURIComponent(config.MEDIAMTX_API_USER)}:${encodeURIComponent(config.MEDIAMTX_API_PASSWORD ?? "")}@`).replace(/\/$/, "")}/${streamPath(id, s.cam.has_sub ? "sub" : "main")}`;
+      photo = await app.deps.grab(url, 20_000).catch((e) => { req.log.warn({ camera: id, err: (e as Error).message }, "AI check: no picture"); return null; });
+    }
+    const detections = photo && app.deps.detect && s.plan.types.length
+      ? await app.deps.detect(photo).catch((e) => { req.log.warn({ camera: id, err: (e as Error).message }, "AI check: detector failed"); return null; }) : null;
+    const now = new Date();
+    return reply.header("cache-control", "no-store").send({
+      checkedAt: now.toISOString(), photo: photo ? `data:image/jpeg;base64,${photo.toString("base64")}` : null,
+      detections: detections ?? [], seen: detections ? seenText(detections) : null,
+      zones: s.rules.filter((r) => r.zone_polygon).map((r) => ({ name: r.zone_name, polygon: r.zone_polygon })),
+      result: verdict({ cameraStatus: s.status, aiEnabled: s.cam.ai_enabled, aiStatus: s.cam.ai_status, aiMessage: s.cam.ai_status_message,
+        aiLastSeen: s.cam.ai_last_seen_at, planActive: s.plan.active, planTypes: s.plan.types, rules: s.rules, exclude: s.exclude, detections, hasPhoto: !!photo, now }),
+    });
+  });
+
+  /** One press: AI on and starter rules for every camera. Rules people made themselves are never changed. */
+  app.post("/ai/start-all", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM (24-hour)");
+    const b = z.object({ hours: z.object({ start: hhmm, end: hhmm }).refine((h) => h.start !== h.end, "The two times must be different").nullable(), email: z.boolean().default(false) }).parse(req.body);
+    if (!config.AI_SERVICE_TOKEN) throw new HttpError(503, "ai_unavailable", "AI analysis is not set up on this Lensmon AI installation yet.");
+    return db.tx(dbContext(a), async (c) => {
+      const plan = await tenantAiPlan(c);
+      if (!plan.active) throw forbidden(`Your subscription is ${plan.status ?? "missing"}. Renew it to use AI analysis.`, "subscription_inactive");
+      if (!plan.types.length) throw forbidden("Your plan does not include AI analysis. Upgrade your plan to turn it on.", "plan_no_ai");
+      if (b.email && !plan.email) throw forbidden("Email alerts are not included in your plan.", "email_not_in_plan");
+      // Two presses at once must not create the starter rules twice.
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended('ai-start-all:' || $1, 0))", [a.tenantId]);
+      const cams = (await c.query("SELECT id, ai_enabled FROM cameras WHERE deleted_at IS NULL ORDER BY created_at")).rows;
+      if (!cams.length) throw badRequest("Add a camera first.", "no_cameras");
+      const existing = (await c.query("SELECT id, camera_id, name, detection_type, is_enabled FROM ai_rules WHERE deleted_at IS NULL")).rows;
+      const channels = b.email ? ["in_app", "email"] : ["in_app"];
+      const starters: RuleInput[] = [];
+      if (plan.types.includes("person")) starters.push(ruleSchema.parse({ ...RULE_DEFAULTS.person, name: STARTER_PERSON, detectionType: "person", cooldownSec: 600, priority: b.hours ? "high" : "medium", notifyChannels: channels,
+        schedule: b.hours ? { tz: "Asia/Kolkata", windows: [{ days: [1, 2, 3, 4, 5, 6, 7], ...b.hours }] } : null }));
+      if (plan.types.includes("tamper")) starters.push(ruleSchema.parse({ ...RULE_DEFAULTS.tamper, name: STARTER_TAMPER, detectionType: "tamper", notifyChannels: channels }));
+      let added = 0, updated = 0, kept = 0;
+      for (const cam of cams) {
+        const mine = existing.filter((r) => r.camera_id === cam.id);
+        let count = mine.length;
+        for (const s of starters) {
+          const starter = mine.find((r) => r.name === s.name && r.detection_type === s.detectionType);
+          if (starter) {
+            await c.query("UPDATE ai_rules SET schedule = $2, priority = $3, notify_channels = $4, is_enabled = true WHERE id = $1",
+              [starter.id, s.schedule ? JSON.stringify(s.schedule) : null, s.priority, s.notifyChannels]);
+            updated++;
+          } else if (mine.some((r) => r.detection_type === s.detectionType && r.is_enabled) || count >= 20) kept++;
+          else {
+            await c.query(
+              `INSERT INTO ai_rules (tenant_id, camera_id, name, detection_type, zone_id, object_classes, confidence_threshold, schedule,
+                                     min_duration_sec, cooldown_sec, priority, notify_channels, params, is_enabled)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`, [a.tenantId, cam.id, ...ruleValues(s)]);
+            added++; count++;
+          }
+        }
+      }
+      const turnedOn = (await c.query(`UPDATE cameras SET ai_enabled = true, ai_status = 'pending', ai_status_message = NULL, ai_fps = NULL
+        WHERE deleted_at IS NULL AND NOT ai_enabled`)).rowCount ?? 0;
+      await audit(c, { ...meta(req, a), action: "ai.started_all", targetType: "tenant", targetId: a.tenantId!, metadata: { cameras: cams.length, turnedOn, added, updated, kept, hours: b.hours, email: b.email } });
+      return { cameras: cams.length, turnedOn, rulesAdded: added, rulesUpdated: updated, rulesKept: kept };
     });
   });
 

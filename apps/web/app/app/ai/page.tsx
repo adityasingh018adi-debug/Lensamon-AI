@@ -6,8 +6,11 @@ import { relative } from "@/lib/format";
 import { Alert, ButtonLink, Card, CardHeader, EmptyState, PageHeader, Spinner, Table, Td, Th } from "@/components/ui";
 import { CameraStatusBadge } from "@/components/camera";
 import { AiStatusBadge, TYPE_LABEL } from "@/components/ai";
+import { AiCheck, StartAll, type Starter } from "./AiCheck";
 
 type Overview = {
+  emailDelivery: boolean;
+  starter: Starter;
   plan: { active: boolean; status: string | null; types: string[]; email: boolean };
   aiAvailable: boolean;
   model: { name: string; version: string; licence: string } | null;
@@ -16,7 +19,7 @@ type Overview = {
 };
 
 export default function AiOverviewPage() {
-  const { data, error } = useApi<Overview>("/tenant/ai/overview");
+  const { data, error, reload } = useApi<Overview>("/tenant/ai/overview");
   if (error) return <Alert tone="critical">{error}</Alert>;
   if (!data) return <Spinner />;
   const { plan } = data;
@@ -29,6 +32,12 @@ export default function AiOverviewPage() {
         {!plan.active && <Alert tone="warning">Your subscription is {plan.status ?? "missing"}. AI analysis runs only on an active subscription.</Alert>}
         {plan.active && plan.types.length === 0 && <Alert tone="warning">Your plan does not include AI analysis. <Link className="underline" href="/app/subscription">Upgrade your plan</Link> to use it.</Alert>}
       </div>
+      {data.cameras.length > 0 && data.aiAvailable && plan.active && plan.types.length > 0 && (
+        <>
+          <StartAll cameras={data.cameras} types={plan.types} saved={data.starter} email={plan.email && data.emailDelivery} onDone={reload} />
+          <AiCheck cameras={data.cameras} onDone={reload} />
+        </>
+      )}
       <div className="mb-4 grid gap-4 md:grid-cols-2">
         <Card className="px-5 py-4">
           <div className="text-xs font-medium text-ink-300">Included in your plan</div>
