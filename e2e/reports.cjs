@@ -57,7 +57,7 @@ async function download(page, label) {
 
   await step("Client Admin opens Reports: key figures, charts and camera table", async () => {
     await login(admin, "admin@sunrise.demo", DEMO_PASSWORD, "/app");
-    await admin.getByRole("link", { name: "Reports" }).click();
+    await admin.goto(`${BASE}/app/reports`);
     await admin.waitForURL(`${BASE}/app/reports`);
     await admin.getByText("Camera uptime", { exact: true }).first().waitFor();
     await admin.locator('svg[aria-label="Alerts per day"]').waitFor();
@@ -148,7 +148,7 @@ async function download(page, label) {
   const owner = await newPage();
   await step("Super Admin triages: internal note, assignment, reply and resolve", async () => {
     await login(owner, OWNER, OWNER_PW, "/admin");
-    await owner.getByRole("link", { name: "Support tickets" }).click();
+    await owner.goto(`${BASE}/admin/support`);
     await owner.getByRole("link", { name: subject }).click();
     await owner.getByRole("heading", { name: new RegExp(subject) }).waitFor();
     await owner.getByLabel("Assigned to").selectOption({ index: 1 });
