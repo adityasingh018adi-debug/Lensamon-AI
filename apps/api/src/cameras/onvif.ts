@@ -47,7 +47,7 @@ function post(t: OnvifTarget, path: string, body: string, authorization?: string
   });
 }
 
-function find(node: unknown, key: string): any {
+export function find(node: unknown, key: string): any {
   if (!node || typeof node !== "object") return undefined;
   if (key in (node as Record<string, unknown>)) return (node as Record<string, unknown>)[key];
   for (const v of Object.values(node as Record<string, unknown>)) {
@@ -56,9 +56,9 @@ function find(node: unknown, key: string): any {
   }
   return undefined;
 }
-const text = (v: unknown): string | null => (v === undefined || v === null ? null : typeof v === "object" ? ((v as any)["#text"] ?? null) : String(v));
+export const text = (v: unknown): string | null => (v === undefined || v === null ? null : typeof v === "object" ? ((v as any)["#text"] ?? null) : String(v));
 const num = (v: unknown): number | null => { const n = Number(text(v)); return Number.isFinite(n) && n > 0 ? n : null; };
-const xmlEscape = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" }[c]!));
+export const xmlEscape = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" }[c]!));
 
 export class OnvifClient {
   private clockOffsetMs = 0;
@@ -80,7 +80,7 @@ export class OnvifClient {
   }
 
   async call(path: string, bodyXml: string, withAuth = true): Promise<{ ok: true; doc: any } | { ok: false; kind: "auth" | "http" | "fault"; detail: string }> {
-    const envelope = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" xmlns:tt="http://www.onvif.org/ver10/schema">${withAuth ? this.security() : ""}<s:Body>${bodyXml}</s:Body></s:Envelope>`;
+    const envelope = `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:timg="http://www.onvif.org/ver20/imaging/wsdl">${withAuth ? this.security() : ""}<s:Body>${bodyXml}</s:Body></s:Envelope>`;
     let res = await post(this.t, path, envelope, this.httpAuth?.header("POST", path));
     if (res.status === 401 && this.t.username && !this.httpAuth) {
       const ch = parseChallenges([res.headers["www-authenticate"]].flat().filter((v): v is string => !!v))[0];

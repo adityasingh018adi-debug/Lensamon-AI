@@ -18,6 +18,7 @@ from .detector import Detection, Detector, detect_zoomed, zoom_boxes
 from .clothing import WINDOW, Check, busy, cut, decide
 from .labels import PERSON
 from .rules import AREA_TYPE, CLOTHING_TYPE, COUNT_TYPE, OBJECT_TYPES, SUPPORTED_TYPES, CameraRules, Rule, Trigger
+from .quality import QualityMonitor
 from .sampler import FrameReader
 from .schedule import is_active
 from .tamper import TamperAnalyzer
@@ -52,6 +53,8 @@ class CameraWorker:
         self._load_checks()
         self._load_areas()
         self.reader = FrameReader(stream_url(settings.rtsp_read_url, self.stream_path, settings.token), settings.sample_fps, self.cam_id[:8])
+        self.reader.record(bool(cam.get("clips")))
+        self.quality = QualityMonitor(settings.sample_fps)
         self.frames = 0
         self.reported_frames = 0
         self.events = 0
@@ -90,6 +93,7 @@ class CameraWorker:
         self.rules.update_rules(*self._parse(cam))
         self._load_checks()
         self.name = cam.get("name", self.name)
+        self.reader.record(bool(cam.get("clips")))
         self._zoom = self._zoom_parts()
         self._load_areas()
 
@@ -152,7 +156,7 @@ class CameraWorker:
         if self.error:
             return {"id": self.cam_id, "status": "error", "message": self.error, "fps": 0, "inferenceMs": None}
         up = max(1.0, now - self.started)
-        return {"id": self.cam_id, "status": "active", "message": None, "fps": round(self.frames / up, 2),
+        return {"id": self.cam_id, "status": "active", "message": None, "fps": round(self.frames / up, 2), "quality": self.quality.report(now),
                 "inferenceMs": round(self.infer_ms, 1) if self.infer_ms else None}
 
     def _run(self) -> None:
@@ -173,6 +177,7 @@ class CameraWorker:
 
     def process(self, frame: np.ndarray, ts: float) -> list[Trigger]:
         self.frames += 1
+        self.quality.add(frame, ts, self.reader.received, self.reader.restarts)
         tracks = []
         dets: list[Detection] | None = None
         if self.rules.needs_detector:
@@ -180,6 +185,10 @@ class CameraWorker:
             dets, ms = detect_zoomed(self.detector, frame, self._zoom, max(0.2, min(floor, LIVE_MIN_CONF)))
             self.infer_ms = ms if not self.infer_ms else 0.9 * self.infer_ms + 0.1 * ms
             tracks = self.tracker.update(dets, ts)
+            for d in dets:
+                # Whole people only: someone cut off by the edge of the picture says nothing about size.
+                if d.label == "person" and d.confidence >= 0.5 and d.box[1] > 0.01 and d.box[3] < 0.985:
+                    self.quality.person((d.box[3] - d.box[1]) * frame.shape[0])
             self._look_at_clothes(frame, tracks, ts)
         tamper = None
         if self.rules.needs_tamper:

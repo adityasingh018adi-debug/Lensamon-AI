@@ -17,6 +17,7 @@ import { toCsv } from "../reports/export.js";
 import { RULE_TYPES, tenantAiPlan } from "../ai/plan.js";
 import { RULE_DEFAULTS, ruleSchema, TYPE_LABEL, zoneSchema, type RuleInput } from "../ai/rules.js";
 import { seenText, verdict } from "../ai/check.js";
+import { CLIP_JOIN, CLIP_SQL } from "../alerts/clips.js";
 import { MIN_MARKS, ruleAccuracy } from "../ai/accuracy.js";
 import { ownClothingRule, passedClothing } from "../ai/clothing.js";
 import { SYSTEM_CONTEXT } from "../db.js";
@@ -666,10 +667,11 @@ export default async function aiRoutes(app: FastifyInstance) {
       const actions = (await c.query(`
         SELECT x.id, x.action, x.note, x.created_at, u.full_name AS actor_name FROM alert_actions x LEFT JOIN tenant_users u ON u.id = x.actor_user_id
         WHERE x.alert_id = $1 ORDER BY x.created_at`, [id])).rows;
+      const clip = (await c.query(`SELECT ${CLIP_SQL} AS clip FROM alerts al ${CLIP_JOIN} WHERE al.id = $1`, [id])).rows[0]?.clip ?? null;
       const snapOk = al.snapshot_object_key ? !!(await c.query("SELECT 1 FROM media_objects WHERE key = $1", [al.snapshot_object_key])).rowCount : false;
       await c.query("UPDATE notifications SET status = 'read', read_at = now() WHERE alert_id = $1 AND user_id = $2 AND channel = 'in_app' AND read_at IS NULL", [id, a.userId]);
       const { snapshot_object_key, dedup_key: _d, ...rest } = al;
-      return { alert: { ...rest, snapshot_url: snapOk ? snapUrl(snapshot_object_key) : null, snapshot_expired: !!snapshot_object_key && !snapOk },
+      return { alert: { ...rest, clip, snapshot_url: snapOk ? snapUrl(snapshot_object_key) : null, snapshot_expired: !!snapshot_object_key && !snapOk },
                events, actions, canManage: a.permissions.has("alerts.manage"),
                people: a.permissions.has("alerts.manage") ? (await assignablePeople(c, al.camera_id)).map((p) => ({ id: p.id, name: p.full_name })) : [] };
     });

@@ -20,6 +20,7 @@ from fastapi.responses import PlainTextResponse
 from .clothing import DIM, ITEMS, train
 from .config import Settings
 from .manager import Manager
+from .quality import one_picture
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 state: dict = {}
@@ -86,6 +87,19 @@ async def detect(request: Request):
         raise HTTPException(400, "not an image")
     dets, ms = state["manager"].detector.detect(img)
     return {"inferenceMs": round(ms, 1), "detections": [{"label": d.label, "confidence": round(d.confidence, 4), "box": d.box} for d in dets]}
+
+
+@app.post("/v1/quality")
+async def quality(request: Request):
+    """Picture quality of one photo, for cameras that AI does not watch."""
+    _authorise(request)
+    body = await request.body()
+    if len(body) > 8 << 20:
+        raise HTTPException(413, "image too large")
+    img = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        raise HTTPException(400, "not an image")
+    return await run_in_threadpool(one_picture, img)
 
 
 def _features():

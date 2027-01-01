@@ -15,9 +15,10 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { homedir, hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { probeCamera, type ProbeReport } from "../../api/src/cameras/probe.js";
+import { cameraImaging, type ImagingChange, type ImagingResult } from "../../api/src/cameras/imaging.js";
 import { Relay } from "./relay.js";
 
-export const AGENT_VERSION = "1.0.0";
+export const AGENT_VERSION = "1.1.0";
 
 type State = { apiUrl: string; deviceId: string; deviceToken: string; name: string };
 type CameraCfg = {
@@ -136,13 +137,27 @@ export class Agent {
   }
 
   async demand() {
-    if (!this.cfg?.liveVideo) return;
-    const d = await api<{ main: string[] }>(this.state, "GET", "/demand");
+    if (!this.cfg) return;
+    const d = await api<{ main: string[]; commands?: { id: string; cameraId: string; change: ImagingChange | null }[] }>(this.state, "GET", "/demand");
+    for (const k of d.commands ?? []) void this.pictureSettings(k).catch((e) => this.onError(e));
+    if (!this.cfg.liveVideo) return;
     const next = new Set(d.main);
     if ([...next].some((x) => !this.wantedMain.has(x)) || [...this.wantedMain].some((x) => !next.has(x))) {
       this.wantedMain = next;
       this.applyRelays();
     }
+  }
+
+  /** Reads or changes a camera's own picture settings (ONVIF) and reports the result. */
+  async pictureSettings(k: { id: string; cameraId: string; change: ImagingChange | null }) {
+    const c = this.cfg?.cameras.find((x) => x.id === k.cameraId);
+    if (!c) return;
+    const found = this.discovered.get(c.id);
+    const r: ImagingResult = this.authBackoff.has(c.id)
+      ? { ok: false, code: "auth_failed", message: "The recorder rejected this camera's login, so its settings were not opened." }
+      : await cameraImaging({ protocol: c.protocol, host: c.host, onvifPort: c.onvifPort, path: c.rtspPath ?? found?.main ?? null, subPath: c.rtspSubPath ?? found?.sub ?? null, username: c.username, password: c.password }, k.change, { allowPrivate: true });
+    log.info(`picture settings of ${c.name}: ${r.ok ? (k.change ? "changed" : "read") : r.code}`);
+    await api(this.state, "POST", `/commands/${k.id}`, r);
   }
 
   /** Starts/stops relays so they match config + demand. Sub-streams always; main on demand (or if no sub). */

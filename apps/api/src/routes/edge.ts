@@ -11,11 +11,13 @@ import { z } from "zod";
 import type { DbContext } from "../db.js";
 import { ANON_CONTEXT } from "../db.js";
 import { audit } from "../lib/audit.js";
-import { unauthorized, forbidden, badRequest } from "../lib/errors.js";
+import { unauthorized, forbidden, badRequest, notFound } from "../lib/errors.js";
 import { randomToken, sha256 } from "../security/tokens.js";
 import { loadCredentials, recordHealth, syncCameraToGateway, type CameraRow } from "../cameras/service.js";
 import { normaliseRtspPath } from "../cameras/templates.js";
 import { streamPath } from "../media/gateway.js";
+import type { ImagingResult } from "../cameras/imaging.js";
+import { agentCanControl, finishCommand } from "./monitoring.js";
 import { normaliseCode } from "./cameras.js";
 
 type Device = { deviceId: string; tenantId: string; branchId: string };
@@ -95,7 +97,29 @@ export default async function edgeRoutes(app: FastifyInstance) {
       const rt = await gateway.getPath(streamPath(r.id, "main")).catch(() => null);
       if (rt && rt.readerCount > 0) main.push(r.id);
     }
-    return { main };
+    // Picture settings someone asked to read or change; each is handed out once, and an old one is never run late.
+    const commands = agentCanControl(agentVersion(req)) ? await db.tx(ctx(d), async (c) => (await c.query(`UPDATE camera_commands k SET status = 'sent' FROM cameras cam
+      WHERE cam.id = k.camera_id AND cam.edge_device_id = $1 AND cam.deleted_at IS NULL AND k.edge_device_id = $1 AND k.status = 'pending' AND k.created_at > now() - interval '45 seconds'
+      RETURNING k.id, k.camera_id AS "cameraId", k.change`, [d.deviceId])).rows) : [];
+    return { main, commands };
+  });
+
+  const range = z.object({ min: z.number(), max: z.number() }), words = z.array(z.string().max(20)).max(10);
+  const values = z.object({ brightness: z.number(), contrast: z.number(), exposure: z.string().max(20), exposureTime: z.number(), wdr: z.string().max(20), wdrLevel: z.number(), irCut: z.string().max(20) }).partial();
+  const resultBody = z.union([
+    z.object({ ok: z.literal(true), before: values, after: values.nullable(), options: z.object({ brightness: range, contrast: range, exposure: words, exposureTime: range, wdr: words, wdrLevel: range, irCut: words }).partial() }),
+    z.object({ ok: z.literal(false), code: z.enum(["auth_failed", "not_supported", "not_found", "out_of_range", "unreachable", "refused"]), message: z.string().max(300) }),
+  ]);
+  app.post("/commands/:id", async (req) => {
+    const d = await authDevice(req);
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const r = resultBody.parse(req.body);
+    return db.tx(ctx(d), async (c) => {
+      const mine = await c.query("SELECT 1 FROM camera_commands WHERE id = $1 AND edge_device_id = $2", [id, d.deviceId]);
+      if (!mine.rowCount) throw notFound("Not found");
+      await finishCommand(c, id, r as ImagingResult);
+      return { ok: true };
+    });
   });
 
   const healthBody = z.object({

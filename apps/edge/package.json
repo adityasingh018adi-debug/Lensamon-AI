@@ -1,7 +1,7 @@
 {
   "name": "@lensmon/edge",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Lensmon Edge agent: connects on-site cameras to Lensmon AI without opening inbound ports",
   "type": "module",
   "bin": { "lensmon-edge": "dist/lensmon-edge.mjs" },

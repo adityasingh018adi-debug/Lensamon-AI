@@ -6,6 +6,7 @@ import collections
 import logging
 import threading
 import time
+from datetime import datetime
 
 import httpx
 
@@ -20,6 +21,7 @@ class ApiClient:
         self.sent = 0
         self.dropped = 0
         self.rejected = 0
+        self.on_clip = None   # called with (clip id, camera id, time) when the API wants a clip of an alert
         self._stop = threading.Event()
         threading.Thread(target=self._sender, name="event-sender", daemon=True).start()
 
@@ -55,6 +57,21 @@ class ApiClient:
             self.queue.append(event)
             self._cond.notify()
 
+    def send_clip(self, clip_id: str, clip) -> None:
+        for wait in (2, 5, 15, 0):
+            try:
+                r = self.http.post(f"/api/internal/ai/clips/{clip_id}", content=clip.video, timeout=60, headers={"content-type": "video/mp4"},
+                                   params={"startedAt": f"{clip.started_at:.3f}", "seconds": f"{clip.seconds:.3f}"})
+                if r.status_code < 500:
+                    return   # saved, or the alert is gone: nothing more to do
+            except httpx.HTTPError:
+                pass
+            time.sleep(wait)
+        raise RuntimeError("the API did not take the clip")
+
+    def clip_failed(self, clip_id: str, reason: str) -> None:
+        self.http.post(f"/api/internal/ai/clips/{clip_id}/failed", json={"reason": reason[:200]})
+
     def _sender(self) -> None:
         backoff = 1.0
         while not self._stop.is_set():
@@ -76,6 +93,9 @@ class ApiClient:
                     log.info("event rejected by API: %s %s", r.status_code, r.text[:200])
                 else:
                     self.sent += 1
+                    clip = r.json().get("clipId")
+                    if clip and self.on_clip:
+                        self.on_clip(clip, ev["cameraId"], datetime.fromisoformat(ev["frameTs"]).timestamp())
                 backoff = 1.0
             except httpx.HTTPError as e:
                 log.warning("event delivery failed (%s); retrying in %.0fs", e, backoff)

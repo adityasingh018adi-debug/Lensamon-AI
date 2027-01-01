@@ -7,6 +7,7 @@ import time
 
 from . import __version__
 from .api_client import ApiClient
+from .clips import MAX_BYTES, MAX_TOTAL, ClipMaker
 from .clothing import Features
 from .detector import Detector
 
@@ -34,16 +35,24 @@ class Manager:
         self.area_model_id: str | None = None
         self.last_sync_ok = False
         self.last_error: str | None = None
+        self.clips = ClipMaker(self.api)
+        self.api.on_clip = self._clip
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, name="manager", daemon=True)
 
     def start(self) -> None:
+        self.clips.start()
         self._thread.start()
+
+    def _clip(self, clip_id: str, camera_id: str, at: float) -> None:
+        w = self.workers.get(camera_id)
+        self.clips.request(clip_id, at, w.reader.buffer if w else None)
 
     def stop(self) -> None:
         self._stop.set()
         for w in self.workers.values():
             w.stop()
+        self.clips.stop()
         self.api.close()
 
     def _register(self) -> None:
@@ -107,6 +116,10 @@ class Manager:
                 self.workers[cid] = self._Worker(cam, detector, self.api, model_id, self.s, self.cv_model_id, self.area_model_id, clothing, clothing_id).start()
         if len(data.get("cameras", [])) > self.s.max_cameras:
             log.warning("%d cameras assigned, this instance analyses at most %d", len(data["cameras"]), self.s.max_cameras)
+        for w in self.workers.values():
+            buf = getattr(getattr(w, "reader", None), "buffer", None)
+            if buf:
+                buf.max_bytes = min(MAX_BYTES, MAX_TOTAL // max(1, len(self.workers)))
         # Frames analysed since the last successful report (usage metering).
         reports = [(w, w.frames - w.reported_frames) for w in self.workers.values()]
         statuses = [{**w.status(), "frames": d} for w, d in reports]
@@ -145,5 +158,6 @@ class Manager:
             "cameras": len(st), "camerasActive": sum(1 for s in st if s["status"] == "active"),
             "avgInferenceMs": round(sum(ms) / len(ms), 1) if ms else None,
             "events": {"sent": self.api.sent, "queued": len(self.api.queue), "dropped": self.api.dropped, "rejected": self.api.rejected},
+            "clips": {"made": self.clips.made, "failed": self.clips.failed, "waiting": len(self.clips.jobs)},
             "lastError": self.last_error,
         }

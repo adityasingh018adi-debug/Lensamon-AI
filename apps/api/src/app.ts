@@ -20,6 +20,7 @@ import cameraRoutes from "./routes/cameras.js";
 import edgeRoutes from "./routes/edge.js";
 import mediaHookRoutes from "./routes/media-hook.js";
 import aiRoutes from "./routes/ai.js";
+import monitoringRoutes from "./routes/monitoring.js";
 import aiInternalRoutes from "./routes/ai-internal.js";
 import { billingTenantRoutes, billingPlatformRoutes, razorpayWebhookRoutes } from "./routes/billing.js";
 import { tenantReportRoutes, platformReportRoutes } from "./routes/reports.js";
@@ -185,6 +186,7 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
   await app.register(edgeRoutes, { prefix: "/api/edge/v1" });
   await app.register(mediaHookRoutes, { prefix: "/api/internal/media" });
   await app.register(aiRoutes, { prefix: "/api/tenant" });
+  await app.register(monitoringRoutes, { prefix: "/api/tenant" });
   await app.register(aiInternalRoutes, { prefix: "/api/internal/ai" });
   await app.register(billingTenantRoutes, { prefix: "/api/tenant/billing" });
   await app.register(billingPlatformRoutes, { prefix: "/api/platform/billing" });

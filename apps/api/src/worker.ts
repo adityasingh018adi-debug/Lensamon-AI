@@ -16,6 +16,8 @@ import { checkCameraEndpoint } from "./security/ssrf.js";
 import { createMailer } from "./lib/mailer.js";
 import { SettingsStore } from "./lib/settings.js";
 import { escalateDue, pruneAiData, sendDueEmails } from "./workers/notifications.js";
+import { giveUpClips } from "./alerts/clips.js";
+import { createJudgeQuality, measureQuality } from "./cameras/quality.js";
 import { watchOutages } from "./workers/outages.js";
 import { sendMorningSummaries } from "./workers/summary.js";
 import { remindOverdueTasks } from "./workers/tasks.js";
@@ -98,6 +100,7 @@ const nqueue = new Queue(NQUEUE, { connection });
 let nCount = 0;
 const nworker = new Worker(NQUEUE, async (job) => {
   if (job.name !== "deliver") return;
+  await giveUpClips(deps.db);
   const escalated = await escalateDue(deps.db, config.APP_ORIGIN, log);
   if (escalated) log.info({ escalated }, "alerts escalated");
   const late = await remindOverdueTasks(deps.db, config.APP_ORIGIN, log);
@@ -197,14 +200,17 @@ hworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }
 const TQUEUE = "training";
 const tqueue = new Queue(TQUEUE, { connection });
 const detect = createDetect(config.AI_SERVICE_URL, config.AI_SERVICE_TOKEN);
+const judge = createJudgeQuality(config.AI_SERVICE_URL, config.AI_SERVICE_TOKEN);
 const clothingAi = createClothingAi(config.AI_SERVICE_URL, config.AI_SERVICE_TOKEN);
 const tworker = new Worker(TQUEUE, async (job) => {
   if (job.name !== "collect") return;
   const t = await trainClothing({ db: deps.db, objects, ai: clothingAi, log });
   if (t.photos || t.tested) log.info(t, "clothing checks tested");
   if (!config.MEDIA_GATEWAY_ENABLED) return;
-  const r = await collectTraining({ db: deps.db, gateway: deps.gateway, objects, grab: grabFrame, log, rtspUrl: config.MEDIA_RTSP_READ_URL,
-    user: config.MEDIAMTX_API_USER, password: config.MEDIAMTX_API_PASSWORD!, detect });
+  const capture = { db: deps.db, gateway: deps.gateway, objects, grab: grabFrame, log, rtspUrl: config.MEDIA_RTSP_READ_URL, user: config.MEDIAMTX_API_USER, password: config.MEDIAMTX_API_PASSWORD! };
+  const q = await measureQuality({ ...capture, judge });
+  if (q.measured || q.failed) log.info(q, "picture quality measured");
+  const r = await collectTraining({ ...capture, detect });
   if (r.cameras) log.info(r, "training photos");
 }, { connection, concurrency: 1, lockDuration: 300_000 });
 tworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }, "training job failed"));

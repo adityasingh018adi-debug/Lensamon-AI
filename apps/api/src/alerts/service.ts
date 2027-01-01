@@ -11,6 +11,7 @@
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import { alertLabel } from "../ai/rules.js";
+import { requestClip, waitingClip } from "./clips.js";
 import { snapshotObjectKey, type ObjectStore } from "../storage/objects.js";
 
 export const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -36,7 +37,7 @@ export type EventInput = {
 export type RuleRow = { id: string; name: string; detection_type: string; priority: string; notify_channels: string[] };
 export type CameraRow = { id: string; tenant_id: string; name: string; branch_id: string; branch_name: string };
 
-export type IngestResult = { duplicate: boolean; alertId: string | null; newAlert: boolean; notified: number };
+export type IngestResult = { duplicate: boolean; alertId: string | null; newAlert: boolean; notified: number; /** Set when a clip of this new alert is wanted. */ clipId: string | null };
 
 /**
  * Stores an evidence snapshot: in the row (no object store) or in the object store under the
@@ -78,7 +79,7 @@ export async function ingestEvent(
     [cam.tenant_id, cam.id, rule.id, ev.modelId, rule.detection_type, ev.label, ev.confidence, ev.bbox ? JSON.stringify(ev.bbox) : null,
      ev.frameTs, ev.inferenceMs, ev.eventId, ev.trackId, ev.objectCount, ev.message.slice(0, 500)]);
   const confidence = ev.label === "people_low" ? null : ev.confidence; // "nobody there" has no confidence score
-  if (!ins.rowCount) return { duplicate: true, alertId: null, newAlert: false, notified: 0 };
+  if (!ins.rowCount) return { duplicate: true, alertId: null, newAlert: false, notified: 0, clipId: await waitingClip(c, ev.eventId) };
   const eventDbId = ins.rows[0].id as string;
 
   const snapKey = ev.snapshot ? await storeSnapshot(c, cam.tenant_id, cam.id, ev.snapshot, opts.snapshotDays, opts.objects ?? null) : null;
@@ -116,9 +117,10 @@ export async function ingestEvent(
   }
   await c.query("UPDATE ai_events SET alert_id = $2 WHERE id = $1", [eventDbId, alertId]);
 
+  const clip = created ? await requestClip(c, { tenantId: cam.tenant_id, alertId, eventId: eventDbId }) : null;
   const notified = created ? await notify(c, cam, rule, alertId, ev, opts) : 0;
   if (notified) await c.query("UPDATE alerts SET status = 'notified' WHERE id = $1 AND status = 'open'", [alertId]);
-  return { duplicate: false, alertId, newAlert: created, notified };
+  return { duplicate: false, alertId, newAlert: created, notified, clipId: clip?.id ?? null };
 }
 
 async function notify(c: pg.PoolClient, cam: CameraRow, rule: RuleRow, alertId: string, ev: EventInput,

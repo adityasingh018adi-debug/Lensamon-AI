@@ -6,6 +6,7 @@
  *   GET  /assignments   AI-enabled cameras with their active, plan-allowed rules and zones
  *   GET  /references/:zoneId   the approved photo of an area-check zone
  *   POST /status        per-camera analysis status
+ *   POST /clips/:id, /clips/:id/failed   the ten-second clip of a new alert, or why there is none
  *   POST /events        a rule trigger, with an evidence snapshot -> alert grouping + notifications
  */
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -13,6 +14,8 @@ import { z } from "zod";
 import { SYSTEM_CONTEXT, type DbContext } from "../db.js";
 import { allowedRuleTypes, emailAlertsAllowed } from "../ai/plan.js";
 import { ownClothingRule, passedClothing } from "../ai/clothing.js";
+import { failClip, isMp4, MAX_CLIP_BYTES, saveClip } from "../alerts/clips.js";
+import { qualitySchema, saveQuality } from "../cameras/quality.js";
 import { ingestEvent } from "../alerts/service.js";
 import { HttpError } from "../lib/errors.js";
 import { safeEqual } from "../security/tokens.js";
@@ -37,6 +40,7 @@ const statusBody = z.object({
     message: z.string().max(300).nullable().optional(),
     fps: z.number().min(0).max(100).nullable().optional(),
     inferenceMs: z.number().min(0).max(100000).nullable().optional(),
+    quality: qualitySchema.nullable().optional(),
     frames: z.number().int().min(0).max(10_000_000).optional(), // frames analysed since the last report
   })).max(2000),
 });
@@ -84,8 +88,8 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
   app.get("/assignments", { config: { rateLimit: false } }, async () => {
     return db.tx(SYSTEM_CONTEXT, async (c) => {
       const cams = (await c.query(`
-        SELECT cam.id, cam.tenant_id, cam.name, cam.rtsp_sub_path, cam.ai_quality, p.features
-        FROM cameras cam
+        SELECT cam.id, cam.tenant_id, cam.name, cam.rtsp_sub_path, cam.ai_quality, p.features, coalesce(ev.clips_on, true) AS clips
+        FROM cameras cam LEFT JOIN evidence_settings ev ON ev.tenant_id = cam.tenant_id
         JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
         JOIN current_subscriptions s ON s.tenant_id = cam.tenant_id
         JOIN subscription_plans p ON p.id = s.plan_id
@@ -119,7 +123,7 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
           return {
             id: cam.id, tenantId: cam.tenant_id, name: cam.name,
             streamPath: streamPath(cam.id, cam.rtsp_sub_path ? "sub" : "main"),
-            quality: cam.ai_quality,
+            quality: cam.ai_quality, clips: cam.clips,
             excludeZones: excl.filter((z) => z.camera_id === cam.id).map((z) => z.polygon),
             rules: rules.filter((r) => r.camera_id === cam.id && (mine(r) || (r.released && allowed.has(r.detection_type)))).map((r) => ({
               id: r.id, name: r.name, type: r.detection_type, classes: r.object_classes.length ? r.object_classes : undefined,
@@ -153,6 +157,7 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
           `UPDATE cameras SET ai_status = $2, ai_status_message = $3, ai_fps = $4, ai_last_seen_at = now()
            WHERE id = $1 AND ai_enabled AND deleted_at IS NULL`,
           [s.id, s.status, s.status === "error" ? (s.message ?? "Analysis error") : null, s.fps ?? null]);
+        if (s.quality) await saveQuality(c, s.id, s.quality, "video");
         if (s.frames) {
           // Daily usage rollup (India day), shown on dashboards; real counts from the AI service only.
           await c.query(
@@ -162,6 +167,20 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
         }
       }
     });
+    return { ok: true };
+  });
+
+  app.addContentTypeParser("video/mp4", { parseAs: "buffer", bodyLimit: MAX_CLIP_BYTES }, (_req, body, done) => done(null, body));
+  app.post("/clips/:id", { config: { rateLimit: false }, bodyLimit: MAX_CLIP_BYTES }, async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    const q = z.object({ startedAt: z.coerce.number().min(1.6e9).max(1e11), seconds: z.coerce.number().min(1).max(20) }).parse(req.query);
+    if (!Buffer.isBuffer(req.body) || !isMp4(req.body)) throw new HttpError(400, "bad_clip", "The clip must be an MP4 video");
+    if ((await saveClip(db, app.deps.objects, id, req.body, { startedAt: new Date(q.startedAt * 1000), seconds: q.seconds })) === "gone") throw new HttpError(404, "not_found", "This alert no longer exists");
+    return { ok: true };
+  });
+  app.post("/clips/:id/failed", { config: { rateLimit: false } }, async (req) => {
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    await failClip(db, id, z.object({ reason: z.string().min(1).max(200) }).parse(req.body).reason);
     return { ok: true };
   });
 
