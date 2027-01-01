@@ -19,7 +19,8 @@ RUN grep -v '^onnxruntime' requirements.txt > /tmp/req.txt \
 ARG LENSMON_MODELS="yolox_tiny"
 COPY models/models.json models/models.json
 COPY scripts scripts
-RUN sh scripts/fetch_models.sh ${LENSMON_MODELS}
+# Always included: the closer model for chosen cameras, and the picture model behind clothing checks.
+RUN sh scripts/fetch_models.sh ${LENSMON_MODELS} yolox_s siglip2_vision
 
 COPY lensmon_ai lensmon_ai
 RUN useradd --system --uid 10001 lensmon && chown -R lensmon /app

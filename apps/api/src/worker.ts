@@ -16,12 +16,15 @@ import { checkCameraEndpoint } from "./security/ssrf.js";
 import { createMailer } from "./lib/mailer.js";
 import { SettingsStore } from "./lib/settings.js";
 import { escalateDue, pruneAiData, sendDueEmails } from "./workers/notifications.js";
+import { watchOutages } from "./workers/outages.js";
 import { sendMorningSummaries } from "./workers/summary.js";
 import { remindOverdueTasks } from "./workers/tasks.js";
 import { deliverPushes } from "./push/service.js";
 import { backfillDays, backfillMissing, runRollup } from "./workers/rollup.js";
 import { captureDue, planPhotos, remindMissedTemperatures } from "./workers/hygiene.js";
 import { createDetect } from "./ai/check.js";
+import { createClothingAi } from "./ai/clothing.js";
+import { trainClothing } from "./workers/clothing.js";
 import { collectTraining } from "./workers/training.js";
 import { grabFrame } from "./hygiene/capture.js";
 import { runRetention } from "./privacy/retention.js";
@@ -74,6 +77,8 @@ const worker = new Worker(QUEUE, async (job) => {
       opts: { jobId: `check-${id}-${minute}`, removeOnComplete: 1000, removeOnFail: 1000, attempts: 1 },
     })));
     const silent = await markSilentEdgeCameras(deps.db);
+    const outages = await watchOutages(deps.db, config.APP_ORIGIN, log);
+    if (outages.stopped || outages.reminded || outages.back) log.info(outages, "camera outages told");
     let reconcile = null;
     if (n % 5 === 0) reconcile = await reconcileGateway(deps).catch((err) => { log.warn({ err }, "gateway reconcile failed"); return null; });
     let pruned = 0;
@@ -192,8 +197,12 @@ hworker.on("failed", (job, err) => log.warn({ job: job?.name, err: err.message }
 const TQUEUE = "training";
 const tqueue = new Queue(TQUEUE, { connection });
 const detect = createDetect(config.AI_SERVICE_URL, config.AI_SERVICE_TOKEN);
+const clothingAi = createClothingAi(config.AI_SERVICE_URL, config.AI_SERVICE_TOKEN);
 const tworker = new Worker(TQUEUE, async (job) => {
-  if (job.name !== "collect" || !config.MEDIA_GATEWAY_ENABLED) return;
+  if (job.name !== "collect") return;
+  const t = await trainClothing({ db: deps.db, objects, ai: clothingAi, log });
+  if (t.photos || t.tested) log.info(t, "clothing checks tested");
+  if (!config.MEDIA_GATEWAY_ENABLED) return;
   const r = await collectTraining({ db: deps.db, gateway: deps.gateway, objects, grab: grabFrame, log, rtspUrl: config.MEDIA_RTSP_READ_URL,
     user: config.MEDIAMTX_API_USER, password: config.MEDIAMTX_API_PASSWORD!, detect });
   if (r.cameras) log.info(r, "training photos");

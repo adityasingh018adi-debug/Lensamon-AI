@@ -21,7 +21,7 @@ import type { PlatformSettings } from "../lib/settings.js";
 
 /** Operational tables deleted when a company is purged, children first. */
 const PURGE_TABLES = [
-  "training_samples", "training_cameras", "training_settings",
+  "training_samples", "training_cameras", "training_settings", "clothing_models", "camera_outages", "outage_settings",
   "hygiene_temperature_logs", "hygiene_temperature_points", "hygiene_checklist_entries", "hygiene_checklist_items",
   "hygiene_photos", "hygiene_photo_schedules", "hygiene_settings", "hygiene_events", "camera_placements",
   "ai_events", "alert_actions", "notifications", "push_subscriptions", "camera_reviews", "camera_standards", "task_events", "tasks", "media_objects", "recordings_metadata", "alerts",

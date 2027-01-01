@@ -7,6 +7,7 @@ import time
 
 from . import __version__
 from .api_client import ApiClient
+from .clothing import Features
 from .detector import Detector
 
 log = logging.getLogger("lensmon.manager")
@@ -23,7 +24,12 @@ class Manager:
         self.detector = detector or Detector(settings.model_path, threads=settings.threads)
         self.api = api or ApiClient(settings.api_url, settings.token)
         self.workers: dict[str, CameraWorker] = {}
+        self.high: Detector | None = None       # closer model, loaded when a camera first needs it
+        self.clothing: Features | None = None   # picture model behind clothing checks, loaded when first needed
+        self._load_lock = threading.Lock()
         self.model_id: str | None = None
+        self.high_model_id: str | None = None
+        self.clothing_model_id: str | None = None
         self.cv_model_id: str | None = None
         self.area_model_id: str | None = None
         self.last_sync_ok = False
@@ -47,6 +53,37 @@ class Manager:
         self.cv_model_id = self.api.register_model(CV_MODEL)
         self.area_model_id = self.api.register_model(AREA_MODEL)
 
+    def features(self) -> Features | None:
+        """The picture model, or None when it is not installed. Also used while teaching, so it may come from another thread."""
+        path = self.s.model_path.parent / "siglip2_vision.onnx"
+        with self._load_lock:
+            if self.clothing is None and path.exists():
+                self.clothing = Features(path)
+        return self.clothing
+
+    def _for(self, cam: dict, n_high: int) -> tuple[Detector, str | None]:
+        """The detector a camera uses: the closer one for chosen cameras, as many as this server may run."""
+        path = self.s.model_path.parent / "yolox_s.onnx"
+        if cam.get("quality") != "high" or n_high > self.s.high_max or path == self.s.model_path or not path.exists():
+            return self.detector, self.model_id
+        if self.high is None:
+            self.high = Detector(path, threads=self.s.threads)
+        if self.high_model_id is None:
+            i = self.high.info
+            self.high_model_id = self.api.register_model({"name": i.name, "version": i.version, "licence": i.licence, "task": "detection",
+                                                          "sha256": i.sha256, "sourceUrl": i.source_url, "labels": ["person", "bicycle", "car", "motorcycle", "bus", "truck"]})
+        return self.high, self.high_model_id
+
+    def _dress(self, cam: dict) -> tuple[Features | None, str | None]:
+        if not any(r.get("clothing") for r in cam.get("rules", [])):
+            return None, None
+        f = self.features()
+        if f and self.clothing_model_id is None:
+            i = f.info
+            self.clothing_model_id = self.api.register_model({"name": i.name, "version": i.version, "licence": i.licence, "task": "classification",
+                                                              "sha256": i.sha256, "sourceUrl": i.source_url, "labels": ["head", "uniform", "shoes", "mask", "gloves"]})
+        return f, self.clothing_model_id
+
     def sync(self) -> None:
         if self.model_id is None:
             self._register()
@@ -57,12 +94,17 @@ class Manager:
             if cid not in wanted or wanted[cid]["streamPath"] != w.stream_path:
                 w.stop()
                 del self.workers[cid]
+        n_high = 0
         for cid, cam in wanted.items():
+            n_high += cam.get("quality") == "high"
+            (detector, model_id), (clothing, clothing_id) = self._for(cam, n_high), self._dress(cam)
             if cid in self.workers:
-                self.workers[cid].update(cam)
+                w = self.workers[cid]
+                w.detector, w.model_id, w.clothing, w.clothing_model_id = detector, model_id, clothing, clothing_id
+                w.update(cam)
             else:
                 log.info("starting analysis for camera %s", cid)
-                self.workers[cid] = self._Worker(cam, self.detector, self.api, self.model_id, self.s, self.cv_model_id, self.area_model_id).start()
+                self.workers[cid] = self._Worker(cam, detector, self.api, model_id, self.s, self.cv_model_id, self.area_model_id, clothing, clothing_id).start()
         if len(data.get("cameras", [])) > self.s.max_cameras:
             log.warning("%d cameras assigned, this instance analyses at most %d", len(data["cameras"]), self.s.max_cameras)
         # Frames analysed since the last successful report (usage metering).

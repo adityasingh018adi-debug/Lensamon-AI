@@ -18,6 +18,9 @@ class Track:
     last_seen: float
     hits: int = 1
     zone_enter: dict[str, float] = field(default_factory=dict)  # zone id -> time it entered
+    votes: dict[str, list[bool]] = field(default_factory=dict)  # clothing item -> newest looks, True = missing
+    missing: frozenset[str] = frozenset()  # clothing items judged missing
+    looked_at: float = 0.0
 
 
 class Tracker:

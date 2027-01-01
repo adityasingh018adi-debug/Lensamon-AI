@@ -17,6 +17,9 @@ import { toCsv } from "../reports/export.js";
 import { RULE_TYPES, tenantAiPlan } from "../ai/plan.js";
 import { RULE_DEFAULTS, ruleSchema, TYPE_LABEL, zoneSchema, type RuleInput } from "../ai/rules.js";
 import { seenText, verdict } from "../ai/check.js";
+import { MIN_MARKS, ruleAccuracy } from "../ai/accuracy.js";
+import { ownClothingRule, passedClothing } from "../ai/clothing.js";
+import { SYSTEM_CONTEXT } from "../db.js";
 import { streamPath } from "../media/gateway.js";
 import { isModuleType, moduleStatuses, MODULE_TYPES, parseResolution, PLACEMENT_ROLES, suitability } from "../ai/modules.js";
 import { notificationHref } from "../push/service.js";
@@ -52,7 +55,7 @@ export default async function aiRoutes(app: FastifyInstance) {
 
   async function camera(c: pg.PoolClient, id: string) {
     const cam = (await c.query(
-      `SELECT id, name, branch_id, ai_enabled, ai_status, ai_status_message, ai_last_seen_at, ai_fps::float AS ai_fps, rtsp_sub_path IS NOT NULL AS has_sub
+      `SELECT id, name, branch_id, ai_enabled, ai_status, ai_status_message, ai_last_seen_at, ai_fps::float AS ai_fps, ai_quality, rtsp_sub_path IS NOT NULL AS has_sub
        FROM cameras WHERE id = $1 AND deleted_at IS NULL`, [id])).rows[0];
     if (!cam) throw notFound("Camera not found");
     return cam;
@@ -160,7 +163,8 @@ export default async function aiRoutes(app: FastifyInstance) {
       const w = s?.schedule?.windows?.[0];
       const starter = s ? { hours: w ? { start: w.start, end: w.end } : null, email: s.notify_channels.includes("email") } : null;
       const clothingPhotos = (await c.query("SELECT count(*)::int AS n FROM training_samples WHERE cap IS NOT NULL")).rows[0].n;
-      return { plan, starter, clothingPhotos, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers, model, cameras };
+      const clothing = (await c.query(`SELECT m.item, m.passed, EXISTS (SELECT 1 FROM ai_rules r WHERE r.detection_type = 'ppe' AND r.is_enabled AND r.deleted_at IS NULL AND r.params->'ppeItems' ? m.item) AS used FROM clothing_models m`)).rows;
+      return { plan, starter, clothingPhotos, clothing, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers, model, cameras };
     });
   });
 
@@ -175,7 +179,7 @@ export default async function aiRoutes(app: FastifyInstance) {
       const rules = (await c.query(`
         SELECT r.id, r.name, r.detection_type, r.object_classes, r.confidence_threshold::float AS confidence_threshold, r.schedule, r.params, z.name AS zone_name, z.polygon AS zone_polygon
         FROM ai_rules r LEFT JOIN detection_zones z ON z.id = r.zone_id
-        WHERE r.camera_id = $1 AND r.is_enabled AND r.deleted_at IS NULL ORDER BY r.created_at`, [id])).rows.filter((r) => plan.types.includes(r.detection_type));
+        WHERE r.camera_id = $1 AND r.is_enabled AND r.deleted_at IS NULL ORDER BY r.created_at`, [id])).rows.filter((r) => plan.types.includes(r.detection_type) || r.detection_type === "ppe");
       const exclude = (await c.query("SELECT polygon FROM detection_zones WHERE camera_id = $1 AND kind = 'exclude'", [id])).rows.map((z) => z.polygon);
       if (plan.active) await audit(c, { ...meta(req, a), action: "camera.ai_checked", targetType: "camera", targetId: id });
       return { cam, status, plan, rules, exclude };
@@ -251,14 +255,16 @@ export default async function aiRoutes(app: FastifyInstance) {
       const cam = await camera(c, id);
       const plan = await tenantAiPlan(c);
       const modules = await moduleStatuses(c);
+      const taught = [...(await passedClothing(c))];
       const zones = (await c.query(`SELECT z.id, z.name, z.kind, z.polygon, z.created_at, ref.taken_at AS reference_at
         FROM detection_zones z LEFT JOIN zone_references ref ON ref.zone_id = z.id WHERE z.camera_id = $1 ORDER BY z.created_at`, [id])).rows;
       const rules = (await c.query(`SELECT ${RULE_COLS} FROM ai_rules r WHERE r.camera_id = $1 AND r.deleted_at IS NULL ORDER BY r.created_at`, [id])).rows;
       return {
-        camera: cam, plan, zones, rules, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers,
+        camera: cam, plan, zones, rules, taught, aiAvailable: !!config.AI_SERVICE_TOKEN, emailDelivery: mailer.delivers,
         ruleTypes: RULE_TYPES.map((t) => {
-          const released = !isModuleType(t) || modules[t].status === "released";
-          return { type: t, label: TYPE_LABEL[t], module: isModuleType(t), released, allowed: released && plan.types.includes(t), defaults: RULE_DEFAULTS[t] };
+          const own = t === "ppe" && taught.length > 0 && plan.types.includes("person");
+          const released = own || !isModuleType(t) || modules[t].status === "released";
+          return { type: t, label: TYPE_LABEL[t], module: isModuleType(t), released, allowed: own || (released && plan.types.includes(t)), defaults: RULE_DEFAULTS[t] };
         }),
       };
     });
@@ -281,6 +287,71 @@ export default async function aiRoutes(app: FastifyInstance) {
          WHERE id = $1 RETURNING id, ai_enabled, ai_status`, [id, enabled])).rows[0];
       await audit(c, { ...meta(req, a), action: enabled ? "camera.ai_enabled" : "camera.ai_disabled", targetType: "camera", targetId: id });
       return { camera: cam };
+    });
+  });
+
+  /** Closer AI for an important camera: finds smaller and farther people, and uses about four times the computer power. */
+  app.put("/cameras/:id/ai/quality", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const { quality } = z.object({ quality: z.enum(["standard", "high"]) }).parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      const cam = await camera(c, id);
+      if (quality === "high" && cam.ai_quality !== "high") {
+        if (!(await tenantAiPlan(c)).types.length) throw forbidden("Your plan does not include AI analysis.", "plan_no_ai");
+        await c.query("SELECT pg_advisory_xact_lock(hashtextextended('ai-high', 0))");
+        // The limit is the server's, shared by all companies; only the number is read.
+        const used = (await db.tx(SYSTEM_CONTEXT, (s) => s.query("SELECT count(*)::int AS n FROM cameras WHERE ai_quality = 'high' AND deleted_at IS NULL"))).rows[0].n as number;
+        if (used >= config.AI_HIGH_MAX) throw conflict(`This server can run closer AI on ${config.AI_HIGH_MAX} ${config.AI_HIGH_MAX === 1 ? "camera" : "cameras"} at a time. Set another camera back to standard first.`, "high_limit");
+      }
+      await c.query("UPDATE cameras SET ai_quality = $2 WHERE id = $1", [id, quality]);
+      await audit(c, { ...meta(req, a), action: "camera.ai_quality_changed", targetType: "camera", targetId: id, metadata: { quality } });
+      return { quality };
+    });
+  });
+
+  /** How right each rule is, from your marks. */
+  app.get("/ai/accuracy", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    return db.tx(dbContext(a), async (c) => {
+      const rules = await ruleAccuracy(c);
+      const t = rules.reduce((s, r) => ({ alerts: s.alerts + r.alerts, real: s.real + r.real, wrong: s.wrong + r.wrong }), { alerts: 0, real: 0, wrong: 0 });
+      return { rules, minMarks: MIN_MARKS, total: { ...t, unmarked: t.alerts - t.real - t.wrong, rightPct: t.real + t.wrong >= MIN_MARKS ? Math.round((100 * t.real) / (t.real + t.wrong)) : null } };
+    });
+  });
+
+  /** Applies the suggestion shown. Worked out again here, so a stale page cannot set something else. */
+  app.post("/rules/:id/suggestion", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const { id } = idParam.parse(req.params);
+    const b = z.object({ field: z.enum(["confidenceThreshold", "minDurationSec", "minChangedPct"]), to: z.number() }).parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      const s = (await ruleAccuracy(c, id))[0]?.suggestion;
+      if (!s || s.field !== b.field || s.to !== b.to) throw conflict("This suggestion is out of date. Reload the page.", "suggestion_changed");
+      await c.query(s.field === "confidenceThreshold" ? "UPDATE ai_rules SET confidence_threshold = $2 WHERE id = $1" : s.field === "minDurationSec" ? "UPDATE ai_rules SET min_duration_sec = $2 WHERE id = $1"
+        : "UPDATE ai_rules SET params = jsonb_set(params, '{minChangedPct}', to_jsonb($2::int)) WHERE id = $1", [id, s.to]);
+      await audit(c, { ...meta(req, a), action: "ai_rule.suggestion_applied", targetType: "ai_rule", targetId: id, metadata: { field: s.field, from: s.from, to: s.to } });
+      return { ok: true };
+    });
+  });
+
+  /** Each step from camera to phone, with its real state now. */
+  app.get("/ai/flow", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    return db.tx(dbContext(a), async (c) => {
+      const plan = await tenantAiPlan(c);
+      const f = (await c.query(`SELECT
+        (SELECT count(*)::int FROM cameras WHERE deleted_at IS NULL) AS cameras,
+        (SELECT count(*)::int FROM cameras WHERE deleted_at IS NULL AND status = 'online') AS cameras_online,
+        (SELECT count(*)::int FROM edge_devices WHERE status NOT IN ('revoked', 'pending')) AS devices,
+        (SELECT count(*)::int FROM edge_devices WHERE status NOT IN ('revoked', 'pending') AND last_seen_at > now() - interval '3 minutes') AS devices_online,
+        (SELECT count(*)::int FROM cameras WHERE deleted_at IS NULL AND ai_enabled) AS ai_on,
+        (SELECT count(*)::int FROM cameras WHERE deleted_at IS NULL AND ai_enabled AND ai_status = 'active' AND ai_last_seen_at > now() - interval '5 minutes') AS ai_working,
+        (SELECT count(*)::int FROM ai_rules r JOIN cameras cam ON cam.id = r.camera_id AND cam.deleted_at IS NULL WHERE r.is_enabled AND r.deleted_at IS NULL) AS rules,
+        (SELECT count(*)::int FROM alerts WHERE first_seen_at > now() - interval '24 hours') AS alerts_24h,
+        (SELECT count(*)::int FROM push_subscriptions) AS phones,
+        (SELECT count(*)::int FROM push_subscriptions WHERE user_id = $1) AS my_phones`, [a.userId])).rows[0];
+      return { ...f, planActive: plan.active && plan.types.length > 0, aiAvailable: !!config.AI_SERVICE_TOKEN, checkedAt: new Date().toISOString() };
     });
   });
 
@@ -402,11 +473,13 @@ export default async function aiRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------------ rules
   async function checkRule(c: pg.PoolClient, cameraId: string, r: RuleInput) {
-    if (isModuleType(r.detectionType) && (await moduleStatuses(c))[r.detectionType].status !== "released") {
+    const plan = await tenantAiPlan(c);
+    // A clothing check this company taught and tested itself comes with person detection.
+    const own = plan.types.includes("person") && ownClothingRule(r.detectionType, r.params, await passedClothing(c));
+    if (!own && isModuleType(r.detectionType) && (await moduleStatuses(c))[r.detectionType].status !== "released") {
       throw conflict(`${TYPE_LABEL[r.detectionType]} is not available yet. It is switched on only after its model passes evaluation.`, "module_not_released");
     }
-    const plan = await tenantAiPlan(c);
-    if (!plan.types.includes(r.detectionType)) {
+    if (!own && !plan.types.includes(r.detectionType)) {
       throw forbidden(`${TYPE_LABEL[r.detectionType]} is not included in your plan.`, "rule_type_not_in_plan");
     }
     if (r.zoneId) {

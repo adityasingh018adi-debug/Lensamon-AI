@@ -20,6 +20,7 @@ class Settings:
     sync_interval: float
     stale_after: float
     snapshot_width: int
+    high_max: int = 2  # cameras that may use the closer, slower model
 
     @staticmethod
     def from_env() -> "Settings":
@@ -38,4 +39,5 @@ class Settings:
             sync_interval=float(os.environ.get("AI_SYNC_INTERVAL", "30")),
             stale_after=float(os.environ.get("AI_STALE_AFTER", "15")),
             snapshot_width=int(os.environ.get("AI_SNAPSHOT_WIDTH", "960")),
+            high_max=int(os.environ.get("AI_HIGH_MAX", "2")),
         )

@@ -43,6 +43,7 @@ export function notificationHref(n: { template: string; alert_id: string | null;
   if (n.task_id) return `/app/tasks/${n.task_id}`;
   if (n.alert_id) return `/app/alerts/${n.alert_id}`;
   if (n.template === "summary.morning") return "/app/summary";
+  if (n.template.startsWith("camera.")) return "/app/health";
   if (n.template.startsWith("hygiene.")) return "/app/hygiene";
   return n.template === "push.test" ? "/app/settings" : "/app/alerts";
 }

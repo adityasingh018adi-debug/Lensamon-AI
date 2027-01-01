@@ -1,4 +1,5 @@
 """Manager: follows assignments and meters frames only after a successful status report."""
+from pathlib import Path
 from types import SimpleNamespace
 
 from lensmon_ai.manager import Manager
@@ -40,7 +41,7 @@ class FakeApi:
 def make():
     det = SimpleNamespace(info=SimpleNamespace(name="m", version="1", licence="Apache-2.0", sha256=None, source_url=None))
     api = FakeApi()
-    m = Manager(SimpleNamespace(max_cameras=10), detector=det, api=api)
+    m = Manager(SimpleNamespace(max_cameras=10, high_max=1, threads=1, model_path=Path("/nowhere/yolox_tiny.onnx")), detector=det, api=api)
     m._Worker = FakeWorker
     return m, api
 
@@ -75,3 +76,16 @@ def test_workers_follow_assignments():
     m.sync()
     assert a.stopped and "a" not in m.workers
     assert m.workers["b"].stream_path == "cam/b/main"
+
+
+def test_closer_ai_is_used_only_for_chosen_cameras_and_up_to_the_limit(tmp_path):
+    m, api = make()
+    (tmp_path / "yolox_s.onnx").write_bytes(b"x")
+    m.s.model_path = tmp_path / "yolox_tiny.onnx"
+    m.high = SimpleNamespace(info=SimpleNamespace(name="S", version="1", licence="Apache-2.0", sha256=None, source_url=None))
+    cam = lambda q: {"id": "a", "streamPath": "x", "quality": q}
+    assert m._for(cam("standard"), 0)[0] is m.detector
+    assert m._for(cam("high"), 1)[0] is m.high
+    assert m._for(cam("high"), 2)[0] is m.detector   # over this server's limit
+    (tmp_path / "yolox_s.onnx").unlink()
+    assert m._for(cam("high"), 1)[0] is m.detector   # not installed

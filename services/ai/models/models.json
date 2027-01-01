@@ -15,6 +15,11 @@
       "name": "YOLOX-S", "version": "0.1.1rc0", "licence": "Apache-2.0", "task": "detection",
       "source_url": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx",
       "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063", "input": 640, "coco_ap": 40.5
+    },
+    "siglip2_vision": {
+      "name": "SigLIP 2 base (vision, int8)", "version": "patch16-224", "licence": "Apache-2.0", "task": "features",
+      "source_url": "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/main/onnx/vision_model_int8.onnx",
+      "sha256": "0dd31785a2713f1113ef2272472165c69d580473dae38d7b47568ac587795e70", "input": 224
     }
   }
 }

@@ -4,7 +4,7 @@
  */
 import { VEHICLE_CLASSES } from "./rules.js";
 
-export type Detection = { label: string; confidence: number; box: [number, number, number, number] };
+export type Detection = { label: string; confidence: number; box: [number, number, number, number]; /** Live view only: clothing judged missing. */ missing?: string[] };
 export type Detect = (jpeg: Buffer) => Promise<Detection[]>;
 
 /** Calls the AI service's detector on one picture (private network). */
@@ -84,6 +84,7 @@ export function ruleResult(r: CheckRule, dets: Detection[], exclude: Point[][], 
     }).length;
     return { match: false, reason: `${n} ${n === 1 ? "person" : "people"} seen${r.zone_name ? ` in "${r.zone_name}"` : ""}. An alert comes only if there are ${below ? `fewer than ${limit}` : `more than ${limit}`} for the time you set.` };
   }
+  if (r.detection_type === "ppe") return { match: false, reason: "Checking what people wear. AI looks at each person several times before an alert, so one photo is not enough." };
   const classes = CLASSES[r.detection_type];
   if (!classes) return { match: false, reason: "Watching the camera for covering, turning or blur. This needs video over time, so one photo cannot show it." };
   const what = r.detection_type === "vehicle" ? "vehicle" : "person";

@@ -201,6 +201,7 @@ services:
       LENSMON_MODEL: /app/models/${AI_MODEL:-yolox_tiny}.onnx
       AI_SAMPLE_FPS: ${AI_SAMPLE_FPS:-2}
       AI_MAX_CAMERAS: ${AI_MAX_CAMERAS:-32}
+      AI_HIGH_MAX: ${AI_HIGH_MAX:-2}
     read_only: true
     tmpfs: ["/tmp"]
     networks: [backend]

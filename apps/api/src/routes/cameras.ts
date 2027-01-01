@@ -616,7 +616,27 @@ export default async function cameraRoutes(app: FastifyInstance) {
         ? (await c.query(`SELECT d.id, d.name, b.name AS branch_name, d.status, d.last_seen_at, d.agent_version,
              (SELECT count(*)::int FROM cameras c WHERE c.edge_device_id = d.id AND c.deleted_at IS NULL) AS cameras
            FROM edge_devices d JOIN branches b ON b.id = d.branch_id WHERE d.status <> 'revoked' ORDER BY d.name`)).rows : [];
-      return { cameras, edgeDevices };
+      // Recent stops people could see: what stopped, when and for how long.
+      const outages = (await c.query(`
+        SELECT b.name AS branch, o.kind, date_trunc('minute', o.started_at) AS started_at, CASE WHEN bool_or(o.ended_at IS NULL) THEN NULL ELSE max(o.ended_at) END AS ended_at,
+               count(*)::int AS cameras, (array_agg(c.name ORDER BY c.name))[1:4] AS names
+        FROM camera_outages o JOIN cameras c ON c.id = o.camera_id AND c.deleted_at IS NULL JOIN branches b ON b.id = c.branch_id
+        WHERE o.started_at > now() - interval '30 days' AND (o.told_at IS NOT NULL OR o.ended_at IS NULL OR o.ended_at > o.started_at + interval '5 minutes') ${viewerScope(a)}
+        GROUP BY b.name, o.kind, date_trunc('minute', o.started_at) ORDER BY 3 DESC LIMIT 20`)).rows;
+      const s = (await c.query("SELECT is_active, after_min FROM outage_settings")).rows[0];
+      const devices = (await c.query("SELECT count(*)::int AS n FROM push_subscriptions WHERE user_id = $1", [a.userId])).rows[0].n;
+      return { cameras, edgeDevices, outages, outageAlert: { active: s?.is_active ?? true, afterMin: s?.after_min ?? 5, myPhones: devices, canChange: a.permissions.has("cameras.manage") } };
+    });
+  });
+
+  app.put("/camera-health/alert", async (req) => {
+    const a = requireTenantPermission(req, "cameras.manage");
+    const b = z.object({ active: z.boolean(), afterMin: z.union([z.literal(3), z.literal(5), z.literal(10), z.literal(30)]) }).parse(req.body);
+    return db.tx(dbContext(a), async (c) => {
+      await c.query(`INSERT INTO outage_settings (tenant_id, is_active, after_min) VALUES ($1, $2, $3)
+        ON CONFLICT (tenant_id) DO UPDATE SET is_active = $2, after_min = $3, updated_at = now()`, [a.tenantId, b.active, b.afterMin]);
+      await audit(c, { ...meta(req, a), action: "outage_alert.updated", targetType: "tenant", targetId: a.tenantId!, metadata: b });
+      return { ok: true };
     });
   });
 

@@ -19,7 +19,9 @@ from .tamper import MESSAGES as TAMPER_MESSAGES, TamperResult
 from .tracker import Track
 
 COUNT_TYPE = "people_count"
-OBJECT_TYPES = {"person", "vehicle", "object", "intrusion", "loitering", COUNT_TYPE}
+CLOTHING_TYPE = "ppe"
+OBJECT_TYPES = {"person", "vehicle", "object", "intrusion", "loitering", COUNT_TYPE, CLOTHING_TYPE}
+NOT_SEEN = {"head": "cap or hairnet", "uniform": "uniform", "shoes": "kitchen shoes", "mask": "mask", "gloves": "gloves"}
 ABSENT_CONF = 0.35  # "nobody there" counts even people the detector is less sure about
 TAMPER_TYPES = {"tamper": {"covered", "defocused", "moved"}, "obstruction": {"obstructed"}}
 # Rule types this service can evaluate. Others (e.g. add-on modules whose models are not installed) are skipped.
@@ -49,6 +51,8 @@ class Rule:
     min_changed: float = 0.1      # area_check: share of the area that must look different
     count_mode: str = "above"     # people_count: alert "above" or "below" this many people
     people: int = 0
+    items: tuple[str, ...] = ()   # ppe: clothing items that must be worn
+    clothing: dict = field(default_factory=dict)  # ppe: item -> this company's classifier
     reference: str | None = None  # area_check: version of the approved photo, None when not taken yet
 
     @staticmethod
@@ -68,6 +72,7 @@ class Rule:
             min_hits=int(p.get("minHits", 2)),
             mode=str(p.get("mode", "items")), min_changed=float(p.get("minChangedPct", 10)) / 100,
             count_mode=str(p.get("countMode", "above")), people=int(p.get("people", 0)),
+            items=tuple(i for i in p.get("ppeItems", []) if i in (d.get("clothing") or {})), clothing=d.get("clothing") or {},
             reference=d.get("reference"),
         )
 
@@ -124,7 +129,7 @@ class CameraRules:
         self.state = {r.id: (self.state[r.id] if r.id in self.state and old.get(r.id) == r else _State()) for r in rules}
         self.rules, self.exclude = rules, exclude_zones
 
-    def _matches(self, r: Rule, tracks: list[Track]) -> list[Track]:
+    def matching(self, r: Rule, tracks: list[Track]) -> list[Track]:
         out = []
         for t in tracks:
             d = t.det
@@ -190,7 +195,7 @@ class CameraRules:
                     st.since = st.last_true = None
                     continue
             elif r.type in OBJECT_TYPES:
-                m = self._matches(r, tracks)
+                m = self.matching(r, tracks)
                 if r.type == "loitering":
                     ids = {t.id for t in m}
                     for tid in list(st.enter):
@@ -199,11 +204,17 @@ class CameraRules:
                     for t in m:
                         st.enter.setdefault(t.id, ts)
                     m = [t for t in m if ts - st.enter[t.id] >= r.dwell]
+                elif r.type == CLOTHING_TYPE:
+                    m = [t for t in m if t.missing.intersection(r.items)]
                 if m:
                     best = max(m, key=lambda t: t.det.confidence)
                     label = best.det.label
                     where = f" in {r.zone_name}" if r.zone_name else ""
-                    if r.type == "loitering":
+                    if r.type == CLOTHING_TYPE:
+                        gone = [i for i in r.items if i in best.missing]
+                        label = gone[0]
+                        msg = f"No {' and no '.join(NOT_SEEN[i] for i in gone)} seen on a person{where}"
+                    elif r.type == "loitering":
                         msg = f"{_plural(label, 1)} has stayed{where} for {int(ts - st.enter[best.id])} s"
                     elif r.type == "intrusion":
                         msg = f"Intrusion: {_plural(label, len(m)).lower() if len(m) > 1 else _plural(label, 1).lower()} entered {r.zone_name or 'the restricted area'}"

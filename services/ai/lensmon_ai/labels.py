@@ -21,6 +21,7 @@ DEFAULT_CLASSES = {
     "intrusion": PERSON,
     "loitering": PERSON,
     "people_count": PERSON,
+    "ppe": PERSON,
     "vehicle": VEHICLE,
     "object": TRACKED,
 }

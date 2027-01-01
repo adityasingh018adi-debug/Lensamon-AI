@@ -15,7 +15,7 @@ export const isModuleType = (t: string): t is ModuleType => (MODULE_TYPES as rea
 export const PLACEMENT_ROLES = ["entry", "sink", "work_table", "overview"] as const;
 export type PlacementRole = (typeof PLACEMENT_ROLES)[number];
 
-export const PPE_ITEMS = ["mask", "hairnet", "gloves", "uniform"] as const;
+export const PPE_ITEMS = ["mask", "hairnet", "gloves", "uniform", "head", "shoes"] as const;
 
 /** The model tasks a module may be released with. */
 export const MODULE_MODEL_TASKS: Record<ModuleType, string[]> = {

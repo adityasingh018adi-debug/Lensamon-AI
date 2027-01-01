@@ -36,7 +36,7 @@ export const ruleSchema = z.object({
     dwellSec: z.number().int().min(5).max(3600).optional(),
     minHits: z.number().int().min(1).max(10).optional(),
     // PPE: the items required in the zone (or the whole picture).
-    ppeItems: z.array(z.enum(PPE_ITEMS)).min(1).max(4).optional(),
+    ppeItems: z.array(z.enum(PPE_ITEMS)).min(1).max(5).optional(),
     // Hand hygiene: a wash counts after minWashSec of washing; entering the area needs a wash within windowMin.
     minWashSec: z.number().int().min(10).max(120).optional(),
     windowMin: z.number().int().min(5).max(240).optional(),

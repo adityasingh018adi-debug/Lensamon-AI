@@ -61,7 +61,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt -r requirements-dev.txt pip-audit
       - name: Fetch the pinned detector model (checksum verified)
-        run: sh scripts/fetch_models.sh yolox_tiny
+        run: sh scripts/fetch_models.sh yolox_tiny siglip2_vision
       - run: python -m pytest -q
       - name: Dependency audit (PyPI advisories)
         run: pip-audit -r requirements.txt

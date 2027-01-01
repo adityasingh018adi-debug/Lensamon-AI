@@ -45,6 +45,8 @@ const schema = z.object({
   AI_SERVICE_TOKEN: z.string().optional(),
   /** Where the API reaches the AI service's /health (internal network), for the status page. */
   AI_SERVICE_URL: z.string().url().optional(),
+  /** Cameras on the whole server that may use the closer, slower AI. Keep the AI service's AI_HIGH_MAX the same. */
+  AI_HIGH_MAX: z.coerce.number().int().min(0).max(200).default(2),
   // --- Razorpay (online payments) ---------------------------------------------------------------
   /** Public key id (rzp_test_… or rzp_live_…). Unset = online payment is off; the UI says so. */
   RAZORPAY_KEY_ID: z.string().regex(/^rzp_(test|live)_[A-Za-z0-9]+$/, "RAZORPAY_KEY_ID must look like rzp_test_… or rzp_live_…").optional(),

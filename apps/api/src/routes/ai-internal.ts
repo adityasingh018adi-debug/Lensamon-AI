@@ -12,6 +12,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { SYSTEM_CONTEXT, type DbContext } from "../db.js";
 import { allowedRuleTypes, emailAlertsAllowed } from "../ai/plan.js";
+import { ownClothingRule, passedClothing } from "../ai/clothing.js";
 import { ingestEvent } from "../alerts/service.js";
 import { HttpError } from "../lib/errors.js";
 import { safeEqual } from "../security/tokens.js";
@@ -83,7 +84,7 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
   app.get("/assignments", { config: { rateLimit: false } }, async () => {
     return db.tx(SYSTEM_CONTEXT, async (c) => {
       const cams = (await c.query(`
-        SELECT cam.id, cam.tenant_id, cam.name, cam.rtsp_sub_path, p.features
+        SELECT cam.id, cam.tenant_id, cam.name, cam.rtsp_sub_path, cam.ai_quality, p.features
         FROM cameras cam
         JOIN tenants t ON t.id = cam.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
         JOIN current_subscriptions s ON s.tenant_id = cam.tenant_id
@@ -94,26 +95,37 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
       const ids = cams.map((x) => x.id);
       const rules = (await c.query(`
         SELECT r.id, r.camera_id, r.name, r.detection_type, r.object_classes, r.confidence_threshold, r.min_duration_sec,
-               r.cooldown_sec, r.schedule, r.params, z.id AS zone_id, z.name AS zone_name, z.polygon AS zone_polygon, ref.version AS reference
+               r.cooldown_sec, r.schedule, r.params, r.tenant_id,
+               NOT EXISTS (SELECT 1 FROM ai_modules m WHERE m.code = r.detection_type AND m.status <> 'released') AS released, z.id AS zone_id, z.name AS zone_name, z.polygon AS zone_polygon, ref.version AS reference
         FROM ai_rules r LEFT JOIN detection_zones z ON z.id = r.zone_id LEFT JOIN zone_references ref ON ref.zone_id = z.id
         WHERE r.camera_id = ANY($1) AND r.is_enabled AND r.deleted_at IS NULL
-          -- Rules of an add-on module that is not released are never sent.
-          AND NOT EXISTS (SELECT 1 FROM ai_modules m WHERE m.code = r.detection_type AND m.status <> 'released')
         ORDER BY r.created_at`, [ids])).rows;
+      // Clothing checks each company taught itself, and only those that passed their test.
+      const taught = new Map<string, Map<string, unknown>>();
+      if (rules.some((r) => r.detection_type === "ppe")) {
+        for (const m of (await c.query("SELECT tenant_id, item, weights FROM clothing_models WHERE passed AND tenant_id = ANY($1)", [[...new Set(cams.map((x) => x.tenant_id))]])).rows) {
+          if (!taught.has(m.tenant_id)) taught.set(m.tenant_id, new Map());
+          taught.get(m.tenant_id)!.set(m.item, m.weights);
+        }
+      }
       const excl = (await c.query(
         "SELECT camera_id, polygon FROM detection_zones WHERE camera_id = ANY($1) AND kind = 'exclude'", [ids])).rows;
       return {
         generatedAt: new Date().toISOString(),
         cameras: cams.map((cam) => {
           const allowed = new Set(allowedRuleTypes(cam.features));
+          const own = taught.get(cam.tenant_id) ?? new Map<string, unknown>();
+          const mine = (r: (typeof rules)[number]) => allowed.has("person") && ownClothingRule(r.detection_type, r.params, own);
           return {
             id: cam.id, tenantId: cam.tenant_id, name: cam.name,
             streamPath: streamPath(cam.id, cam.rtsp_sub_path ? "sub" : "main"),
+            quality: cam.ai_quality,
             excludeZones: excl.filter((z) => z.camera_id === cam.id).map((z) => z.polygon),
-            rules: rules.filter((r) => r.camera_id === cam.id && allowed.has(r.detection_type)).map((r) => ({
+            rules: rules.filter((r) => r.camera_id === cam.id && (mine(r) || (r.released && allowed.has(r.detection_type)))).map((r) => ({
               id: r.id, name: r.name, type: r.detection_type, classes: r.object_classes.length ? r.object_classes : undefined,
               confidence: Number(r.confidence_threshold), minDurationSec: r.min_duration_sec, cooldownSec: r.cooldown_sec,
               schedule: r.schedule, params: r.params, reference: r.detection_type === "area_check" ? r.reference : undefined,
+              clothing: mine(r) ? Object.fromEntries(r.params.ppeItems.map((i: string) => [i, own.get(i)])) : undefined,
               zone: r.zone_id ? { id: r.zone_id, name: r.zone_name, polygon: r.zone_polygon } : null,
             })),
           };
@@ -180,10 +192,12 @@ export default async function aiInternalRoutes(app: FastifyInstance) {
         `SELECT cam.id, cam.tenant_id, cam.name, cam.branch_id, br.name AS branch_name
          FROM cameras cam JOIN branches br ON br.id = cam.branch_id WHERE cam.id = $1`, [b.cameraId])).rows[0];
       const rule = (await c.query(
-        `SELECT id, name, detection_type, priority, notify_channels FROM ai_rules
+        `SELECT id, name, detection_type, priority, notify_channels, params FROM ai_rules
          WHERE id = $1 AND camera_id = $2 AND is_enabled AND deleted_at IS NULL`, [b.ruleId, b.cameraId])).rows[0];
       if (!cam || !rule) return null;
-      if (!allowedRuleTypes(owner.features).includes(rule.detection_type)) return null;
+      const types = allowedRuleTypes(owner.features);
+      const own = types.includes("person") && ownClothingRule(rule.detection_type, rule.params, await passedClothing(c));
+      if (!own && !types.includes(rule.detection_type)) return null;
       return ingestEvent(c, cam, rule, {
         eventId: b.eventId, cameraId: b.cameraId, ruleId: b.ruleId, detectionType: rule.detection_type, label: b.label ?? null,
         confidence: b.confidence, bbox: b.bbox ?? null, objectCount: b.objectCount, trackId: b.trackId ?? null, message: b.message,
