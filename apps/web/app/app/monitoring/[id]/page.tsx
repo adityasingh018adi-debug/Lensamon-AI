@@ -1,14 +1,16 @@
 "use client";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, Brain, ShieldCheck } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
-import { dateTime, relative } from "@/lib/format";
+import { dateTime, num, relative } from "@/lib/format";
 import { Alert, Badge, Button, ButtonLink, Card, CardHeader, EmptyState, PageHeader, Spinner } from "@/components/ui";
 import { CapBadge, PROBLEM, PictureControls, settingText, type Capability, type MonCamera, type Violation } from "@/components/monitoring";
 import { ViolationList } from "@/components/ViolationList";
 import { CameraStatusBadge, LivePlayer } from "@/components/camera";
+import { CameraArrows, type Round } from "@/components/camera-round";
 import { AiBoxes, AiChip, useLiveAi } from "@/components/live-ai";
 
 type Change = { id: string; change: object; before: object | null; status: string; message: string | null; created_at: string; by: string | null };
@@ -17,6 +19,7 @@ type Data = { camera: MonCamera; canManage: boolean; violations: Violation[]; ch
 export default function CameraMonitoring({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data, error, reload } = useApi<Data>(`/tenant/monitoring/cameras/${id}`);
+  const router = useRouter(), round = useApi<Round>("/tenant/camera-round");
   const ai = useLiveAi([id])[id];
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ tone: "good" | "critical"; text: string } | null>(null);
   useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") void reload(); }, 15_000); return () => clearInterval(t); }, [reload]);
@@ -28,17 +31,17 @@ export default function CameraMonitoring({ params }: { params: Promise<{ id: str
     try { await api(`/tenant/monitoring/cameras/${id}/tests`, { method: "POST", body: { detection: k.key, correct } }); setMsg({ tone: "good", text: correct ? `Saved: ${k.name} works on this camera.` : `Saved: ${k.name} was wrong here. Adjust its rule, then test again.` }); await reload(); }
     catch (e) { setMsg({ tone: "critical", text: errorMessage(e) }); } finally { setBusy(false); }
   };
-  const fix = (k: Capability) => k.fix === "teach" ? <ButtonLink variant="ghost" href="/app/hygiene/teach">Teach AI</ButtonLink> : k.fix === "rules" ? <ButtonLink variant="ghost" href={`/app/cameras/${id}/ai`}>Open rules</ButtonLink> : k.fix === "picture" ? <a href="#quality" className="px-2 py-1 text-sm text-accent-300 hover:text-white">See picture</a> : null;
+  const fix = (k: Capability) => k.fix === "teach" ? <ButtonLink variant="ghost" href="/app/hygiene/teach">Teach AI</ButtonLink> : k.fix === "rules" ? <ButtonLink variant="ghost" href={`/app/cameras/${id}/ai`}>Open rules</ButtonLink> : k.fix === "picture" ? <a href="#quality" className="inline-flex min-h-10 items-center px-2 text-sm text-accent-300 hover:text-white">See picture</a> : null;
   const facts: [string, string][] = [
     ["Measured", q.measuredAt ? `${relative(q.measuredAt)}, ${q.source === "ai" ? "from live video" : "from one photo"}` : "Not yet"],
     ["Video height", q.height ? `${q.height} lines` : "—"],
-    ["People in view", q.personPx ? `About ${q.personPx} pixels tall` : "Not measured yet"],
+    ["People in view", q.personPx ? `About ${num(q.personPx)} px tall` : "Not measured yet"],
     ["Brightness", q.brightness === null ? "—" : `${Math.round(q.brightness)} of 255`],
     ["Night picture", q.night === null ? "—" : q.night ? "Yes, without colour" : "No"],
   ];
   return (
     <>
-      <Link href="/app/monitoring" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> All-camera monitoring</Link>
+      <Link href="/app/monitoring" className="-mt-2 mb-1 inline-flex min-h-10 items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> All-camera monitoring</Link>
       <PageHeader title={c.name} description={[c.branch, c.location].filter(Boolean).join(" · ")} actions={<><CameraStatusBadge status={c.status} /><Badge tone={c.aiRunning ? "good" : c.aiOn ? "warning" : "neutral"} dot>{c.aiRunning ? "AI running" : c.aiOn ? "AI not running" : "AI off"}</Badge>
         {canManage && <ButtonLink href={`/app/cameras/${id}/ai`}><Brain className="size-4" /> Areas, hours and rules</ButtonLink>}</>} />
       {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
@@ -46,6 +49,7 @@ export default function CameraMonitoring({ params }: { params: Promise<{ id: str
         <div className="space-y-4 lg:col-span-2">
           <Card className="overflow-hidden"><div className="relative aspect-video bg-black">
             <LivePlayer cameraId={id} stream="sub" className="size-full" overlay={(size) => <AiBoxes ai={ai} size={size} />} />
+            <CameraArrows cameras={round.data?.cameras ?? []} id={id} onGo={(next) => router.push(`/app/monitoring/${next}`)} />
             <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex"><AiChip ai={ai} cameraId={id} manage={canManage} status={c.status} /></div></div></Card>
           <Card>
             <CardHeader title="What AI can check here" description={canManage ? "To test a running check, watch the video above: do the boxes and result match what really happens?" : "The result for each check on this camera."} />

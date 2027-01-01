@@ -44,8 +44,11 @@ export function CapBadge({ status }: { status: CapStatus }) {
   const c = CAP[status], I = c.icon;
   return <Badge tone={c.tone}><I className="size-3" aria-hidden />{c.label}</Badge>;
 }
+/** The first two problems; the camera's own page lists all of them with what to do. */
 export function Problems({ cam }: { cam: MonCamera }) {
-  if (cam.quality.problems.length) return <span className="flex flex-wrap gap-1">{cam.quality.problems.map((p) => <Badge key={p} tone="serious">{PROBLEM[p]?.label ?? p}</Badge>)}</span>;
+  const all = cam.quality.problems, rest = all.slice(2);
+  if (all.length) return <span className="flex flex-wrap gap-1">{all.slice(0, 2).map((p) => <Badge key={p} tone="serious">{PROBLEM[p]?.label ?? p}</Badge>)}
+    {rest.length > 0 && <span className="self-center text-xs text-ink-300" title={rest.map((p) => PROBLEM[p]?.label ?? p).join(", ")}>+{rest.length} more</span>}</span>;
   return <span className="text-xs text-ink-300">{!cam.online ? "No video" : cam.quality.known ? "Good" : "Not measured yet"}</span>;
 }
 
@@ -63,7 +66,7 @@ export function ClipPlayer({ clip, poster, reload }: { clip: Clip; poster?: stri
   );
 }
 export function ClipDownload({ clip }: { clip: Clip }) {
-  return clip?.status !== "ready" ? null : <a href={`/api/tenant/clips/${clip.id}/video?download=1`} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-ink-200 hover:text-white"><Download className="size-4" /> Download clip</a>;
+  return clip?.status !== "ready" ? null : <a href={`/api/tenant/clips/${clip.id}/video?download=1`} className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-ink-200 hover:text-white sm:min-h-8"><Download className="size-4" /> Download clip</a>;
 }
 
 type Evidence = { on: boolean; days: number; choices: number[]; canChange: boolean };
