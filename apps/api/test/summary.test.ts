@@ -28,7 +28,7 @@ beforeAll(async () => {
   const item = async (b: string, title: string) => (await sys("INSERT INTO hygiene_checklist_items (tenant_id, branch_id, category, title, due_time, days, created_at) VALUES ($1, $2, 'cleaning', $3, '09:00', '{1,2,3,4,5,6,7}', now() - interval '9 days') RETURNING id", [A.id, b, title]))[0].id;
   const entry = (i: string, r: string) => sys("INSERT INTO hygiene_checklist_entries (tenant_id, item_id, day, result, done_by, done_at, note) VALUES ($1, $2, $3, $4, $5, $6, $7)", [A.id, i, day, r, A.adminId, at("09:00", -1), "Note"]);
   await entry(await item(A.branchId, "Floor"), "done"); await item(A.branchId, "Bins"); await entry(await item(b2, "Secret drain"), "problem");
-  await sys("INSERT INTO tasks (tenant_id, branch_id, source, title, due_at) VALUES ($1, $2, 'manual', 'Late one', now() - interval '1 hour'), ($1, $3, 'manual', 'Secret task', NULL)", [A.id, A.branchId, b2]);
+  await sys("INSERT INTO tasks (tenant_id, branch_id, source, title, due_at) VALUES ($1, $2, 'manual', 'Late one', $4), ($1, $3, 'manual', 'Secret task', NULL)", [A.id, A.branchId, b2, at("12:00", -1)]);
   admin = await new Agent(t.app).login(A.adminEmail); viewer = await new Agent(t.app).login(A.viewerEmail); adminB = await new Agent(t.app).login(B.adminEmail);
 });
 afterAll(async () => { await t.app.close(); await t.db.close(); });
