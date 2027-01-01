@@ -35,7 +35,7 @@ export default function AiModulesPage() {
 
   return (
     <>
-      <PageHeader title="AI modules" description="Add-on modules stay planned until a licensed model passes its field evaluation. See docs/05-ppe-and-hygiene-plan.md." />
+      <PageHeader title="AI modules" description='A module stays "planned" until its AI is tested on real cameras.' />
       {err && !releasing && !withdrawing && <div className="mb-4"><Alert tone="critical">{err}</Alert></div>}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {data.modules.map((m) => (

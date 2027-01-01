@@ -41,7 +41,7 @@ export default function SecurityPage() {
         <Stat label="Locked accounts" value={num(d.locked)} icon={<Lock className="size-4" />} tone={d.locked ? "critical" : undefined} sub="after too many wrong tries" />
       </div>
 
-      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Security checks" description="Read from this server now. This is not a certification." />
           <ul className="divide-y divide-ink-700/60">
@@ -53,7 +53,7 @@ export default function SecurityPage() {
             ))}
           </ul>
         </Card>
-        <div className="space-y-6">
+        <div className="space-y-4">
           <Card>
             <CardHeader title="Super Admin accounts" description="Only the owner can create clients, and each time a phone code is needed." />
             <ul className="divide-y divide-ink-700/60">
@@ -71,7 +71,7 @@ export default function SecurityPage() {
         </div>
       </div>
 
-      <Card className="mt-6">
+      <Card className="mt-4">
         <CardHeader title="Sign-in attempts" description="Every company, newest first (up to 100). Passwords are never stored."
           action={<Select aria-label="Which attempts" className="!w-auto" value={show} onChange={(e) => setShow(e.target.value as "failed" | "all")}><option value="failed">Failed only</option><option value="all">All</option></Select>} />
         {d.attempts.length === 0 ? <EmptyState title="No failed sign-ins" /> : (

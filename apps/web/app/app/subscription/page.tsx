@@ -142,7 +142,7 @@ export default function SubscriptionPage() {
       {!data.online.available && <div className="mb-4"><Alert tone="neutral">{data.online.reason} To renew, upgrade or add cameras now, contact Lensmon AI and we will record your payment and update your plan.</Alert></div>}
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Current plan" />
           {c ? (
@@ -173,7 +173,7 @@ export default function SubscriptionPage() {
                 </div>
               )}
               {c.features.length > 0 && <>
-                <h3 className="mt-6 text-xs font-semibold uppercase tracking-wider text-ink-400">Included</h3>
+                <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-ink-400">Included</h3>
                 <ul className="mt-2 grid grid-cols-1 gap-1.5 text-sm text-ink-200 sm:grid-cols-2">{c.features.map((f) => <PlanFeature key={f} feature={f} iconClass="text-accent-400" />)}</ul>
               </>}
             </div>
@@ -183,7 +183,7 @@ export default function SubscriptionPage() {
         <BillingDetails data={data} onSaved={reload} />
       </div>
 
-      <Card className="mt-6">
+      <Card className="mt-4">
         <CardHeader title={paidLive ? "Renew or change plan" : "Choose a plan"} description={`Your next period starts ${paidLive ? `on ${date(c!.current_period_end)} for renewals, or today for upgrades (with credit for unused days)` : "today"}.`}
           action={<div className="flex rounded-lg border border-ink-600 p-0.5" role="group" aria-label="Billing cycle">{CYCLES.map(([v, l]) => (
             <button key={v} onClick={() => setCycle(v)} className={cx("rounded-md px-3 py-1 text-xs font-medium", cycle === v ? "bg-accent-500 text-white" : "text-ink-300 hover:text-white")}>{l}</button>
@@ -217,7 +217,7 @@ export default function SubscriptionPage() {
         </div>
 
         {selected && (
-          <div className="grid grid-cols-1 gap-6 border-t border-ink-700 p-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 border-t border-ink-700 p-5 lg:grid-cols-2">
             <div className="space-y-4">
               {selected.extra_camera_monthly_paise !== null && (
                 <Field label="Extra cameras" hint={`${selected.camera_limit} included · you use ${data.camerasInUse}`}>
@@ -258,7 +258,7 @@ export default function SubscriptionPage() {
         )}
       </Card>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Invoices" description="GST invoices for your payments. Open one to print or save it as PDF." />
           {data.invoices.length === 0 ? <EmptyState icon={<FileText className="size-6" />} title="No invoices yet" /> : (

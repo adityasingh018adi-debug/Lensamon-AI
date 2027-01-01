@@ -26,7 +26,7 @@ export function Card({ className, ...p }: ComponentProps<"div">) {
 }
 export function CardHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b border-ink-700 px-5 py-4">
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b border-ink-700 px-4 py-3 sm:px-5">
       <div className="min-w-0 flex-1 basis-40">
         <h2 className="text-sm font-semibold text-white">{title}</h2>
         {description && <p className="mt-0.5 text-xs text-ink-300">{description}</p>}
@@ -38,7 +38,7 @@ export function CardHeader({ title, description, action }: { title: ReactNode; d
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="flex min-w-0 flex-1 basis-72 items-center gap-3 sm:gap-4">
         <PageEmblem />
         <div className="min-w-0">
@@ -103,7 +103,7 @@ export function SubscriptionBadge({ status }: { status: string | null | undefine
 /** KPI tile. `value` must come from real data; pass null to show an em dash. With `href` the whole tile opens that page. */
 export function Stat({ label, value, sub, icon, tone, href }: { href?: string; label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; tone?: "good" | "critical" | "warning" }) {
   return (
-    <Card data-tilt className={cx("relative px-4 py-4", href && "lm-lift")}>
+    <Card data-tilt className={cx("relative px-4 py-3.5", href && "lm-lift")}>
       <div className="flex min-h-5 items-center justify-between gap-2 text-xs font-medium text-ink-300">
         {href ? <Link href={href} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-accent-400">{label}</Link> : <span>{label}</span>}
         <span className={cx(!!icon && "lm-tile -my-1.5 size-8", tone === "good" && "text-good", tone === "critical" && "text-critical", tone === "warning" && "text-warning")}>{icon}</span>
@@ -116,7 +116,7 @@ export function Stat({ label, value, sub, icon, tone, href }: { href?: string; l
 
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
+    <div className="flex flex-col items-center justify-center px-6 py-8 text-center">
       {icon && <div className="mb-3 text-ink-400">{icon}</div>}
       <p className="text-sm font-medium text-ink-100">{title}</p>
       {children && <p className="mt-1 max-w-md text-xs leading-relaxed text-ink-300">{children}</p>}

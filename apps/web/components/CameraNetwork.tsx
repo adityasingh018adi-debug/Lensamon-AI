@@ -18,7 +18,7 @@ const flowing = (c: NetCamera, state: string) => (state === "online" || state ==
 export function CameraNetwork({ cameras, total }: { cameras: NetCamera[]; total: number }) {
   const items = cameras.map((c) => { const state = stateOf(c.status); return { id: c.id, name: c.name, href: `/app/cameras/${c.id}`, state, flows: flowing(c, state), about: `${c.branch} · ${STATE[state].label} · AI ${c.ai_enabled ? "on" : "off"}` }; });
   const used = (Object.keys(STATE) as (keyof typeof STATE)[]).filter((k) => items.some((n) => n.state === k));
-  return <World items={items} load={async () => (await import("./three/network")).startNetwork} className="aspect-[4/3] sm:aspect-[16/9]" label={`${total} cameras connected to Lensmon AI`}
+  return <World items={items} load={async () => (await import("./three/network")).startNetwork} className="min-h-64 sm:min-h-80" label={`${total} cameras connected to Lensmon AI`}
     hint={cameras.length < total ? `Showing ${cameras.length} of ${total} cameras` : items.some((i) => i.flows) ? "Moving light: AI is analysing that camera" : "Select a camera to open it"}
     legend={used.map((k) => <Key key={k} colour={STATE[k].colour}>{STATE[k].label}</Key>)} fallback={<FlatNetwork cameras={cameras} total={total} />} />;
 }

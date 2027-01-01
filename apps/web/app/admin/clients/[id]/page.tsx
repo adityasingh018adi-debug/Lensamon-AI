@@ -76,7 +76,7 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
       />
       {formError && !dialog && <div className="mb-4"><Alert tone="critical">{formError}</Alert></div>}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Subscription" action={!deleted && (
             <div className="flex flex-wrap gap-2 sm:justify-end">

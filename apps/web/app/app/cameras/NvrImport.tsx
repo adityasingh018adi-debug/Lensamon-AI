@@ -201,7 +201,7 @@ export function NvrImport({ meta, onClose, onSaved }: { meta: Meta; onClose: () 
         </div>
       )}
 
-      <div className="mt-6 flex justify-between border-t border-ink-700 pt-4">
+      <div className="mt-4 flex justify-between border-t border-ink-700 pt-4">
         {step < 3 ? (
           <Button type="button" variant="ghost" onClick={step === 0 ? onClose : () => setStep(step - 1)} disabled={busy}>{step === 0 ? "Cancel" : "Back"}</Button>
         ) : <Button type="button" variant="ghost" onClick={() => { setResult(null); setStep(1); }}>Import more</Button>}

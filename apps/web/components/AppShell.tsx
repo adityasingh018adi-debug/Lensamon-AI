@@ -10,7 +10,12 @@ import { OtpPrompt } from "./OtpPrompt";
 import { cx } from "./ui";
 import { useSession } from "@/lib/session";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon; group?: string; show?: boolean; /** Name in the phone bar at the bottom; only items with one are shown there. */ tab?: string };
+export type NavItem = {
+  href: string; label: string; icon: LucideIcon; show?: boolean;
+  /** Name in the phone bar at the bottom; only items with one are shown there. */ tab?: string;
+  /** Pages that belong together: one menu entry, with a row of tabs above the page. */ subs?: { href: string; label: string; show?: boolean }[];
+  /** Starts a new block in the menu. */ gap?: boolean;
+};
 
 const initials = (name: string) => name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
@@ -25,9 +30,14 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
   const [search, setSearch] = useState(false);
   const [account, setAccount] = useState(false);
   const accountBox = useRef<HTMLDivElement>(null);
-  const items = nav.filter((n) => n.show !== false);
-  // The most specific entry wins, so /app/ai does not also light up its parent.
-  const active = items.filter((n) => pathname === n.href || (n.href !== "/app" && n.href !== "/admin" && pathname.startsWith(`${n.href}/`))).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  // An entry opens the first of its pages this person may see; with none of them it is not shown.
+  const items = nav.map((n) => { const subs = n.subs?.filter((s) => s.show !== false); return { ...n, subs, href: subs?.[0]?.href ?? n.href, show: n.show !== false && subs?.length !== 0 }; }).filter((n) => n.show);
+  const pages = items.flatMap((n) => n.subs?.map((s) => ({ ...s, icon: n.icon })) ?? [{ href: n.href, label: n.label, icon: n.icon }]);
+  // The most specific page wins, so /app/cameras/edge does not light up something shorter.
+  const here = pages.filter((n) => pathname === n.href || (n.href !== "/app" && n.href !== "/admin" && pathname.startsWith(`${n.href}/`))).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const current = items.find((n) => n.subs ? n.subs.some((s) => s.href === here) : n.href === here), active = current?.href;
+  // Tabs only on the pages themselves, not on one client or one camera inside them.
+  const tabs = current?.subs && current.subs.length > 1 && pathname === here ? current.subs : null;
 
   useEffect(() => { setSlim(localStorage.getItem("lm.sidebar") === "slim"); }, []);
   useEffect(() => { setOpen(false); setAccount(false); }, [pathname]);
@@ -54,11 +64,11 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
         </div>
       )}
       <ul className={cx("flex-1 space-y-0.5 overflow-y-auto pb-3", small ? "px-2" : "px-3")}>
-        {items.map((n, i) => {
-          const Icon = n.icon, on = n.href === active, first = n.group && n.group !== items[i - 1]?.group;
+        {items.map((n) => {
+          const Icon = n.icon, on = n.href === active;
           return (
             <li key={n.href}>
-              {first && (small ? <div className="mx-2 my-2 border-t border-ink-700" /> : <div className="px-3 pb-1.5 pt-4 text-[11px] font-medium text-ink-400">{n.group}</div>)}
+              {n.gap && <div className="mx-2 my-2 border-t border-ink-700" />}
               <Link href={n.href} aria-current={on ? "page" : undefined} title={small ? n.label : undefined} aria-label={small ? n.label : undefined} onClick={() => setOpen(false)}
                 className={cx("group relative flex items-center rounded-lg text-sm transition-colors", small ? "h-10 justify-center" : "gap-3 px-3 py-2",
                   on ? "lm-nav-on font-medium text-white" : "text-ink-200 hover:bg-ink-800 hover:text-white")}>
@@ -129,7 +139,15 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
             </div>
           </div>
         </header>
-        <main id="main" key={pathname} className="lm-page mx-auto max-w-[1440px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-8">{children}</main>
+        {tabs && (
+          <nav aria-label={`${current!.label} pages`} className="border-b border-ink-700 print:hidden">
+            <div className="lm-tabs mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-2 sm:px-4 lg:px-6">
+              {tabs.map((t) => <Link key={t.href} href={t.href} ref={t.href === here ? (el) => { if (el?.parentElement) el.parentElement.scrollLeft = el.offsetLeft - 40; } : undefined} aria-current={t.href === here ? "page" : undefined}
+                className={cx("relative shrink-0 whitespace-nowrap px-3 py-3 text-sm transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full", t.href === here ? "font-medium text-white after:bg-accent-400" : "text-ink-300 after:bg-transparent hover:text-white")}>{t.label}</Link>)}
+            </div>
+          </nav>
+        )}
+        <main id="main" key={pathname} className="lm-page mx-auto max-w-[1440px] px-4 pb-24 pt-4 sm:px-6 lg:px-8 lg:pb-6">{children}</main>
       </div>
       <nav aria-label="Quick" className="lm-glass fixed inset-x-0 bottom-0 z-30 flex border-t border-ink-700 pb-[env(safe-area-inset-bottom)] print:hidden lg:hidden">
         {items.filter((n) => n.tab).map((n) => { const Icon = n.icon, on = n.href === active; return (
@@ -138,7 +156,7 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
         <button onClick={() => setOpen(true)} aria-expanded={open} className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-300"><Menu className="size-5" aria-hidden />Menu</button>
       </nav>
       <OtpPrompt />
-      {search && <CommandSearch pages={items} cameras={!!me.tenant} onClose={() => setSearch(false)} />}
+      {search && <CommandSearch pages={pages} cameras={!!me.tenant} onClose={() => setSearch(false)} />}
     </div>
   );
 }

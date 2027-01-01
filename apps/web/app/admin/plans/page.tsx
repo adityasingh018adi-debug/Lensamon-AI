@@ -56,18 +56,18 @@ export default function PlansPage() {
       <PageHeader title="Plans & pricing" description="Changes apply to new subscriptions and the public pricing page. Existing subscriptions keep their agreed price."
         actions={<Button onClick={() => { setFormError(null); setEditing("new"); }}><Plus className="size-4" /> New plan</Button>} />
       <Card>
-        <Table>
+        <Table stack>
           <thead><tr><Th>Plan</Th><Th className="text-right">Cameras</Th><Th className="text-right">Monthly</Th><Th className="text-right">Quarterly</Th><Th className="text-right">Yearly</Th><Th>Visibility</Th><Th className="text-right">Live subs</Th><Th></Th></tr></thead>
           <tbody>
             {data.plans.map((x) => (
               <tr key={x.id}>
                 <Td><div className="font-medium text-ink-100">{x.name}</div><div className="font-mono text-xs text-ink-400">{x.code}</div></Td>
-                <Td className="text-right tabular-nums">{x.camera_limit ?? "Custom"}</Td>
-                <Td className="text-right tabular-nums">{rupees(x.price_monthly_paise)}</Td>
-                <Td className="text-right tabular-nums">{x.price_quarterly_paise === null ? <span className="text-ink-400">Not offered</span> : rupees(x.price_quarterly_paise)}</Td>
-                <Td className="text-right tabular-nums">{rupees(x.price_yearly_paise)}</Td>
-                <Td><div className="flex gap-1.5">{x.is_active ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>}{x.is_public && <Badge tone="accent">Public</Badge>}</div></Td>
-                <Td className="text-right tabular-nums">{x.live_subscriptions}</Td>
+                <Td label="Cameras" className="text-right tabular-nums">{x.camera_limit ?? "Custom"}</Td>
+                <Td label="Monthly" className="text-right tabular-nums">{rupees(x.price_monthly_paise)}</Td>
+                <Td label="Quarterly" className="text-right tabular-nums">{x.price_quarterly_paise === null ? <span className="text-ink-400">Not offered</span> : rupees(x.price_quarterly_paise)}</Td>
+                <Td label="Yearly" className="text-right tabular-nums">{rupees(x.price_yearly_paise)}</Td>
+                <Td label="Visibility"><div className="flex gap-1.5">{x.is_active ? <Badge tone="good">Active</Badge> : <Badge>Inactive</Badge>}{x.is_public && <Badge tone="accent">Public</Badge>}</div></Td>
+                <Td label="Live subs" className="text-right tabular-nums">{x.live_subscriptions}</Td>
                 <Td className="text-right"><Button variant="ghost" onClick={() => { setFormError(null); setEditing(x); }} aria-label={`Edit ${x.name}`}><Pencil className="size-4" /></Button></Td>
               </tr>
             ))}

@@ -186,7 +186,7 @@ export function SummaryView({ s, cameraLinks = true, branchLinks = true, hideCam
   const uptimeData = s.daily.map((d) => ({ label: shortDay(d.day), value: d.uptime_pct, hint: `${longDay(d.day)} · ${num(d.checks)} checks, ${d.outages} outages` }));
   const table = <DailyTable rows={s.daily} />;
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         <Stat label="Alerts" value={num(t.alerts)} sub={`${num(t.critical)} critical · ${num(t.high)} high`} tone={t.critical ? "critical" : undefined} />
         <Stat label="Camera uptime" value={pct(t.uptime_pct)} sub={t.checks ? `${num(t.checks)} health checks` : "No health checks yet"} />

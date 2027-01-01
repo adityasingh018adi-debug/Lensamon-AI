@@ -42,7 +42,7 @@ export default function StaffTicket({ params }: { params: Promise<{ id: string }
       <PageHeader title={`#${t.ticket_no} ${t.subject}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><TicketStatus status={t.status} staff /><PriorityBadge priority={t.priority} /> {categoryLabel(t.category)} · opened {dateTime(t.created_at)}</span>} />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_300px]">
-        <div className="space-y-5">
+        <div className="space-y-4">
           <Thread messages={data.messages} staffView />
           {t.status === "closed" ? <Alert tone="neutral">This ticket is closed. You can still add internal notes.</Alert> : null}
           <Card className="p-4">
@@ -65,7 +65,7 @@ export default function StaffTicket({ params }: { params: Promise<{ id: string }
             </form>
           </Card>
         </div>
-        <div className="space-y-5">
+        <div className="space-y-4">
           <Card>
             <CardHeader title="Client" />
             <dl className="space-y-2 px-5 py-4 text-sm">

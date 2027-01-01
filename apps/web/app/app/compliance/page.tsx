@@ -41,14 +41,14 @@ export default function CompliancePage() {
           <Card>
             <CardHeader title="Score" description={d.score === null ? undefined : <Change now={d.score} before={d.previousScore} days={d.days} previous={d.previous} />} />
             {d.score === null ? <EmptyState icon={<ClipboardCheck className="size-6" />} title="Nothing to score in this period" action={<ButtonLink variant="secondary" href="/app/hygiene/setup">Set up checks</ButtonLink>}>Add tasks, temperature points or photo times, and let your team fill them in.</EmptyState> : (
-              <div className="flex flex-col items-center gap-6 p-5 sm:flex-row"><ScoreRing score={d.score} />
+              <div className="flex flex-col items-center gap-4 p-5 sm:flex-row"><ScoreRing score={d.score} />
                 <dl className="grid w-full flex-1 grid-cols-3 gap-3 text-center sm:text-left">
                   {[["Total checks", d.passed + d.failed], ["Passed", d.passed], ["Failed or missed", d.failed]].map(([l, v]) => <div key={l}><dt className="text-xs text-ink-300">{l}</dt><dd className="mt-1 text-xl font-semibold tabular-nums text-white">{num(v as number)}</dd></div>)}
                 </dl></div>)}
           </Card>
           <Card>
             <CardHeader title="By type of check" />
-            <div className="space-y-5 p-5">{d.kinds.map((x) => <div key={x.kind}><div className="mb-1.5 flex justify-between text-sm"><span className="text-ink-100">{KIND[x.kind]}</span><span className="tabular-nums text-ink-300">{x.score === null ? "No checks" : `${x.passed} of ${x.passed + x.failed} · ${x.score}%`}</span></div><Bar score={x.score} /></div>)}</div>
+            <div className="space-y-4 p-5">{d.kinds.map((x) => <div key={x.kind}><div className="mb-1.5 flex justify-between text-sm"><span className="text-ink-100">{KIND[x.kind]}</span><span className="tabular-nums text-ink-300">{x.score === null ? "No checks" : `${x.passed} of ${x.passed + x.failed} · ${x.score}%`}</span></div><Bar score={x.score} /></div>)}</div>
           </Card>
           <Card>
             <CardHeader title="Score by day" description="A gap is a day without checks" />

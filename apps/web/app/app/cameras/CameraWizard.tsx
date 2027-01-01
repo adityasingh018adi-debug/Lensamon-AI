@@ -207,7 +207,7 @@ export function CameraWizard({ meta, camera, onClose, onSaved }: { meta: Meta; c
         </div>
       )}
 
-      <div className="mt-6 flex justify-between border-t border-ink-700 pt-4">
+      <div className="mt-4 flex justify-between border-t border-ink-700 pt-4">
         <Button type="button" variant="ghost" onClick={step === 0 ? onClose : () => setStep(step - 1)}>{step === 0 ? "Cancel" : "Back"}</Button>
         {step < 2 ? (
           <Button type="button" disabled={step === 0 ? !step0Valid : !step1Valid}

@@ -17,6 +17,24 @@ type Run = {
 /** Stops the scene when called. redraw() paints once if nothing is moving. */
 export type Running = (() => void) & { redraw: () => void; wake: () => void };
 
+/**
+ * Puts the camera as close as it can be while every point stays in the picture, and centres them, for any shape of box.
+ * `turn` is the angle around the scene, `tilt` the angle above the floor, `margin` the share of the picture left free.
+ */
+export function frame(eye: THREE.PerspectiveCamera, points: THREE.Vector3[], turn: number, tilt: number, margin = 0.06) {
+  const back = new THREE.Vector3(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt));
+  const right = new THREE.Vector3(Math.cos(turn), 0, -Math.sin(turn)), up = back.clone().cross(right);
+  const tall = Math.tan(THREE.MathUtils.degToRad(eye.fov / 2)) * (1 - margin), wide = tall * eye.aspect;
+  const fit = (axis: THREE.Vector3, t: number) => {
+    let a = -Infinity, b = -Infinity;
+    for (const p of points) { const s = p.dot(axis) / t, z = p.dot(back); a = Math.max(a, s + z); b = Math.max(b, z - s); }
+    return { far: (a + b) / 2, shift: (t * (a - b)) / 2 };
+  };
+  const x = fit(right, wide), y = fit(up, tall), far = Math.max(x.far, y.far);
+  eye.position.copy(back).multiplyScalar(far).addScaledVector(right, x.shift).addScaledVector(up, y.shift);
+  eye.up.set(0, 1, 0); eye.lookAt(eye.position.clone().sub(back));
+}
+
 /** Throws when WebGL is not available. `run` returns a stop function. */
 export function openStage(host: HTMLElement, o: Options, shadows = false) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
@@ -34,7 +52,7 @@ export function openStage(host: HTMLElement, o: Options, shadows = false) {
   scene.environment = env.texture;
   scene.environmentIntensity = 0.42;
   room.dispose(); pmrem.dispose();
-  const eye = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
+  const eye = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
 
   function run({ update, labels, fov, fit, stillAt, rest }: Run): Running {
     let raf = 0, woke = 0, last = 0, clock = o.still ? stillAt : 0, visible = true, dead = false, slow = 0;

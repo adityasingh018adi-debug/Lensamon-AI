@@ -29,3 +29,6 @@ export const money = (paise: number | null | undefined) => (paise === null || pa
 
 /** An Edge device counts as online when it reported in the last three minutes. Its stored status is only "active", never "online". */
 export const edgeOnline = (d: { status: string; last_seen_at: string | null }) => d.status === "active" && !!d.last_seen_at && Date.now() - new Date(d.last_seen_at).getTime() < 3 * 60_000;
+
+/** "platform.tenant_created" → "Client created" */
+export const actionWords = (a: string) => { const t = (a.split(".").slice(1).join(" ") || a).replace(/_/g, " ").replace(/\btenant\b/g, "client").replace(/\b2fa\b/g, "two-factor"); return t[0]!.toUpperCase() + t.slice(1); };

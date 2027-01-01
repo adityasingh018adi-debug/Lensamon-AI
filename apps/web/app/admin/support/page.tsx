@@ -42,18 +42,18 @@ export default function SupportQueue() {
         <Card><EmptyState icon={<LifeBuoy className="size-8" />} title="No tickets match">Nothing to do here.</EmptyState></Card>
       ) : (
         <Card>
-          <Table>
+          <Table stack>
             <thead><tr><Th>Ticket</Th><Th>Client</Th><Th>Subject</Th><Th>Priority</Th><Th>Status</Th><Th>Assigned</Th><Th>Last message</Th></tr></thead>
             <tbody>
               {data.tickets.map((t) => (
                 <tr key={t.id} className="border-t border-ink-700/60">
                   <Td className="tabular-nums text-ink-300">#{t.ticket_no}</Td>
-                  <Td><Link className="text-ink-200 hover:underline" href={`/admin/clients/${t.tenant_id}`}>{t.tenant_name}</Link></Td>
-                  <Td><Link className="font-medium text-accent-300 hover:underline" href={`/admin/support/${t.id}`}>{t.subject}</Link><div className="text-xs text-ink-400">{categoryLabel(t.category)}{!t.first_response_at ? " · no reply yet" : ""}</div></Td>
-                  <Td><PriorityBadge priority={t.priority} /></Td>
-                  <Td><TicketStatus status={t.status} staff /></Td>
-                  <Td className="text-ink-300">{t.assigned_to_name ?? "—"}</Td>
-                  <Td className="text-ink-300">{relative(t.last_message_at)} <span className="text-xs text-ink-400">({t.last_message_by === "client" ? "client" : "us"})</span></Td>
+                  <Td label="Client"><Link className="text-ink-200 hover:underline" href={`/admin/clients/${t.tenant_id}`}>{t.tenant_name}</Link></Td>
+                  <Td label="Subject"><Link className="font-medium text-accent-300 hover:underline" href={`/admin/support/${t.id}`}>{t.subject}</Link><div className="text-xs text-ink-400">{categoryLabel(t.category)}{!t.first_response_at ? " · no reply yet" : ""}</div></Td>
+                  <Td label="Priority"><PriorityBadge priority={t.priority} /></Td>
+                  <Td label="Status"><TicketStatus status={t.status} staff /></Td>
+                  <Td label="Assigned" className="text-ink-300">{t.assigned_to_name ?? "—"}</Td>
+                  <Td label="Last message" className="text-ink-300">{relative(t.last_message_at)} <span className="text-xs text-ink-400">({t.last_message_by === "client" ? "client" : "us"})</span></Td>
                 </tr>
               ))}
             </tbody>

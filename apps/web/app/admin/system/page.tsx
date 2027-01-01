@@ -37,7 +37,7 @@ export default function SystemStatusPage() {
   const evidenceObjects = s.evidence.reduce((n, e) => n + e.objects, 0);
   return (
     <>
-      <PageHeader title="System status" description="Live checks, sizes and background jobs, refreshed every 30 seconds. History and alerting are in Grafana (see the monitoring runbook)." />
+      <PageHeader title="System status" description="Live checks, refreshed every 30 seconds." />
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Stat label="Release" value={<span className="font-mono text-base">{s.release}</span>} icon={<Server className="size-4" />} sub={`${s.environment} · Node ${s.node} · up since ${relative(s.startedAt)}`} />
         <Stat label="Database size" value={bytes(Number(s.database.bytes))} icon={<Database className="size-4" />} sub={`PostgreSQL ${s.database.version.split(" ")[0]} · ${s.database.migrations.applied} migrations`} />
@@ -46,7 +46,7 @@ export default function SystemStatusPage() {
           tone={s.metricsEndpoint ? "good" : "warning"} sub={s.errorReporting ? "Error reporting on" : "Error reporting off (no SENTRY_DSN)"} />
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title="Dependencies" description="Checked by this API server when the page loads." />
           <ul className="divide-y divide-ink-700/60 text-sm">
@@ -57,27 +57,27 @@ export default function SystemStatusPage() {
         </Card>
         <Card>
           <CardHeader title="Background jobs" description="When each worker queue last finished a job." />
-          <Table>
+          <Table stack>
             <thead><tr><Th>Queue</Th><Th>Runs every</Th><Th>Last success</Th><Th>Status</Th></tr></thead>
             <tbody>{s.queues.map((q) => (
               <tr key={q.name}>
                 <Td><div className="text-ink-100">{q.label}</div><div className="font-mono text-xs text-ink-400">{q.name}</div></Td>
-                <Td className="tabular-nums">{q.everySec >= 60 ? `${q.everySec / 60} min` : `${q.everySec} s`}</Td>
-                <Td>{q.lastSuccessAt ? <span title={dateTime(q.lastSuccessAt)}>{relative(q.lastSuccessAt)}</span> : "—"}</Td>
-                <Td><Badge tone={q.status === "ok" ? "good" : q.status === "late" ? "critical" : "neutral"} dot>{QUEUE_TEXT[q.status]}</Badge></Td>
+                <Td label="Runs every" className="tabular-nums">{q.everySec >= 60 ? `${q.everySec / 60} min` : `${q.everySec} s`}</Td>
+                <Td label="Last success">{q.lastSuccessAt ? <span title={dateTime(q.lastSuccessAt)}>{relative(q.lastSuccessAt)}</span> : "—"}</Td>
+                <Td label="Status"><Badge tone={q.status === "ok" ? "good" : q.status === "late" ? "critical" : "neutral"} dot>{QUEUE_TEXT[q.status]}</Badge></Td>
               </tr>
             ))}</tbody>
           </Table>
         </Card>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Largest tables" description={`Latest migration: ${s.database.migrations.latest ?? "none"}`} />
-          <Table>
+          <Table stack>
             <thead><tr><Th>Table</Th><Th className="text-right">Rows (approx.)</Th><Th className="text-right">Size incl. indexes</Th></tr></thead>
             <tbody>{s.database.largestTables.map((t) => (
-              <tr key={t.name}><Td className="font-mono text-xs">{t.name}</Td><Td className="text-right tabular-nums">{num(Number(t.approx_rows))}</Td><Td className="text-right tabular-nums">{bytes(Number(t.bytes))}</Td></tr>
+              <tr key={t.name}><Td className="font-mono text-xs">{t.name}</Td><Td label="Rows (approx.)" className="text-right tabular-nums">{num(Number(t.approx_rows))}</Td><Td label="Size incl. indexes" className="text-right tabular-nums">{bytes(Number(t.bytes))}</Td></tr>
             ))}</tbody>
           </Table>
         </Card>

@@ -44,8 +44,8 @@ export function World<T extends WorldItem>({ items, load, fallback, hint, legend
   if (state === "failed") return <>{fallback}</>;
   const now = stable.find((i) => i.id === over);
   return (
-    <div>
-      <div className={cx("relative isolate overflow-hidden rounded-lg bg-[radial-gradient(75%_70%_at_50%_45%,#2c3040,#17181c_78%)]", className)}>
+    <div className="flex h-full flex-col">
+      <div className={cx("relative isolate flex-1 overflow-hidden rounded-lg bg-[radial-gradient(75%_70%_at_50%_45%,#2c3040,#17181c_78%)]", className)}>
         <div ref={host} className={cx("absolute inset-0 transition-opacity duration-700", state === "ready" ? "opacity-100" : "opacity-0")} aria-hidden data-world={state} />
         <div ref={tags} className="pointer-events-none absolute inset-0" aria-hidden />
         <ul className="sr-only" aria-label={label}>

@@ -27,7 +27,7 @@ export default function BillingAdminPage() {
   const o = ov.data;
   return (
     <>
-      <PageHeader title="Billing" description="Online payments (Razorpay), GST invoices, coupons and webhook delivery." />
+      <PageHeader title="Invoices and set-up" description="Your company details, GST invoices, coupons and online payment." />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Online payment" value={o.online.available ? (o.online.mode === "live" ? "Live" : "Test mode") : "Off"} tone={o.online.available ? "good" : "warning"}
           sub={o.online.available ? `Key ${o.online.keyId}` : "Not collecting payments"} />
@@ -45,10 +45,10 @@ export default function BillingAdminPage() {
       )}
       {o.refundsDue > 0 && <div className="mb-4"><Alert tone="critical">{o.refundsDue} duplicate payment{o.refundsDue > 1 ? "s" : ""} for already-paid orders need a refund. See Payments.</Alert></div>}
 
-      <div className="mb-4 flex gap-1 border-b border-ink-700" role="tablist">
+      <div className="lm-tabs mb-4 flex gap-1 overflow-x-auto border-b border-ink-700" role="tablist">
         {TABS.map(([v, l]) => (
           <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
-            className={cx("-mb-px border-b-2 px-3 py-2 text-sm", tab === v ? "border-accent-500 text-white" : "border-transparent text-ink-300 hover:text-white")}>{l}</button>
+            className={cx("shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm", tab === v ? "border-accent-500 text-white" : "border-transparent text-ink-300 hover:text-white")}>{l}</button>
         ))}
       </div>
       {tab === "setup" && <SellerProfile onSaved={ov.reload} />}
@@ -112,13 +112,13 @@ function Orders() {
   if (!data) return <Spinner />;
   return (
     <Card>{data.orders.length === 0 ? <EmptyState title="No orders yet" /> : (
-      <Table><thead><tr><Th>Created</Th><Th>Client</Th><Th>Order</Th><Th>Provider</Th><Th className="text-right">Total</Th><Th>Status</Th></tr></thead>
+      <Table stack><thead><tr><Th>Created</Th><Th>Client</Th><Th>Order</Th><Th>Provider</Th><Th className="text-right">Total</Th><Th>Status</Th></tr></thead>
         <tbody>{data.orders.map((o) => (
-          <tr key={o.id}><Td className="whitespace-nowrap text-xs">{dateTime(o.created_at)}</Td><Td><Link className="hover:underline" href={`/admin/clients/${o.tenant_id}`}>{o.tenant_name}</Link></Td>
-            <Td className="text-xs">{humanize(o.kind)}: {o.plan_name}, {o.billing_cycle}</Td>
-            <Td className="text-xs">{o.provider === "razorpay" ? <span className="font-mono">{o.provider_order_id ?? "—"}</span> : "Manual"}</Td>
-            <Td className="text-right tabular-nums">{money(o.total_paise)}</Td>
-            <Td><Badge tone={orderTone(o.status)}>{humanize(o.status)}</Badge>{o.failure_reason && <div className="mt-0.5 text-xs text-ink-400">{o.failure_reason}</div>}</Td></tr>
+          <tr key={o.id}><Td className="whitespace-nowrap text-xs">{dateTime(o.created_at)}</Td><Td label="Client"><Link className="hover:underline" href={`/admin/clients/${o.tenant_id}`}>{o.tenant_name}</Link></Td>
+            <Td label="Order" className="text-xs">{humanize(o.kind)}: {o.plan_name}, {o.billing_cycle}</Td>
+            <Td label="Provider" className="text-xs">{o.provider === "razorpay" ? <span className="font-mono">{o.provider_order_id ?? "—"}</span> : "Manual"}</Td>
+            <Td label="Total" className="text-right tabular-nums">{money(o.total_paise)}</Td>
+            <Td label="Status"><Badge tone={orderTone(o.status)}>{humanize(o.status)}</Badge>{o.failure_reason && <div className="mt-0.5 text-xs text-ink-400">{o.failure_reason}</div>}</Td></tr>
         ))}</tbody></Table>
     )}</Card>
   );
@@ -130,12 +130,12 @@ function Invoices() {
   if (!data) return <Spinner />;
   return (
     <Card>{data.invoices.length === 0 ? <EmptyState title="No invoices yet">Invoices are issued automatically when a payment is received.</EmptyState> : (
-      <Table><thead><tr><Th>Number</Th><Th>Date</Th><Th>Client</Th><Th>GSTIN</Th><Th className="text-right">GST</Th><Th className="text-right">Total</Th></tr></thead>
+      <Table stack><thead><tr><Th>Number</Th><Th>Date</Th><Th>Client</Th><Th>GSTIN</Th><Th className="text-right">GST</Th><Th className="text-right">Total</Th></tr></thead>
         <tbody>{data.invoices.map((i) => (
-          <tr key={i.id}><Td><Link className="font-mono text-accent-300 hover:underline" href={`/admin/billing/invoices/${i.id}`}>{i.invoice_number}</Link></Td><Td>{date(i.issued_at)}</Td>
-            <Td>{i.tenant_name}</Td><Td className="font-mono text-xs">{i.buyer_gstin ?? "—"}</Td>
-            <Td className="text-right tabular-nums text-xs">{money(i.cgst_paise + i.sgst_paise + i.igst_paise)}{i.igst_paise ? " IGST" : " C+S"}</Td>
-            <Td className="text-right tabular-nums">{money(i.total_paise)}</Td></tr>
+          <tr key={i.id}><Td><Link className="font-mono text-accent-300 hover:underline" href={`/admin/billing/invoices/${i.id}`}>{i.invoice_number}</Link></Td><Td label="Date">{date(i.issued_at)}</Td>
+            <Td label="Client">{i.tenant_name}</Td><Td label="GSTIN" className="font-mono text-xs">{i.buyer_gstin ?? "—"}</Td>
+            <Td label="GST" className="text-right tabular-nums text-xs">{money(i.cgst_paise + i.sgst_paise + i.igst_paise)}{i.igst_paise ? " IGST" : " C+S"}</Td>
+            <Td label="Total" className="text-right tabular-nums">{money(i.total_paise)}</Td></tr>
         ))}</tbody></Table>
     )}</Card>
   );
@@ -180,12 +180,12 @@ function Coupons() {
         </form>
       </Card>
       <Card className="lg:col-span-2">{data.coupons.length === 0 ? <EmptyState title="No coupons" /> : (
-        <Table><thead><tr><Th>Code</Th><Th>Discount</Th><Th>Used</Th><Th>Valid until</Th><Th>Status</Th><Th /></tr></thead>
+        <Table stack><thead><tr><Th>Code</Th><Th>Discount</Th><Th>Used</Th><Th>Valid until</Th><Th>Status</Th><Th /></tr></thead>
           <tbody>{data.coupons.map((k) => (
             <tr key={k.id}><Td><span className="font-mono">{k.code}</span>{k.description && <div className="text-xs text-ink-400">{k.description}</div>}</Td>
-              <Td>{k.discount_type === "percent" ? `${k.discount_value}%` : money(k.discount_value)}</Td>
-              <Td className="tabular-nums">{k.redemptions}{k.max_redemptions ? ` / ${k.max_redemptions}` : ""}</Td><Td>{date(k.valid_until)}</Td>
-              <Td><Badge tone={k.is_active ? "good" : "neutral"}>{k.is_active ? "Active" : "Off"}</Badge></Td>
+              <Td label="Discount">{k.discount_type === "percent" ? `${k.discount_value}%` : money(k.discount_value)}</Td>
+              <Td label="Used" className="tabular-nums">{k.redemptions}{k.max_redemptions ? ` / ${k.max_redemptions}` : ""}</Td><Td label="Valid until">{date(k.valid_until)}</Td>
+              <Td label="Status"><Badge tone={k.is_active ? "good" : "neutral"}>{k.is_active ? "Active" : "Off"}</Badge></Td>
               <Td><Button variant="ghost" onClick={() => toggle(k)}>{k.is_active ? "Turn off" : "Turn on"}</Button></Td></tr>
           ))}</tbody></Table>
       )}</Card>
@@ -201,10 +201,10 @@ function Webhooks() {
     <Card>
       <CardHeader title="Razorpay webhook events" description="Only events with a valid signature are stored. Each event id is processed once; failures are retried by Razorpay." />
       {data.events.length === 0 ? <EmptyState title="No webhook events received" /> : (
-        <Table><thead><tr><Th>Received</Th><Th>Event</Th><Th>Event id</Th><Th>Result</Th></tr></thead>
+        <Table stack><thead><tr><Th>Received</Th><Th>Event</Th><Th>Event id</Th><Th>Result</Th></tr></thead>
           <tbody>{data.events.map((e) => (
-            <tr key={e.id}><Td className="whitespace-nowrap text-xs">{dateTime(e.received_at)}</Td><Td className="font-mono text-xs">{e.event_type}</Td><Td className="font-mono text-xs">{e.event_id}</Td>
-              <Td>{e.processed_at ? <Badge tone="good">Processed</Badge> : <Badge tone="critical">Failed</Badge>}{e.processing_error && <div className="mt-0.5 text-xs text-ink-400">{e.processing_error}</div>}</Td></tr>
+            <tr key={e.id}><Td className="whitespace-nowrap text-xs">{dateTime(e.received_at)}</Td><Td label="Event" className="font-mono text-xs">{e.event_type}</Td><Td label="Event id" className="font-mono text-xs">{e.event_id}</Td>
+              <Td label="Result">{e.processed_at ? <Badge tone="good">Processed</Badge> : <Badge tone="critical">Failed</Badge>}{e.processing_error && <div className="mt-0.5 text-xs text-ink-400">{e.processing_error}</div>}</Td></tr>
           ))}</tbody></Table>
       )}
     </Card>

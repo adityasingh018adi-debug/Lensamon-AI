@@ -39,7 +39,7 @@ export default function HygieneSetupPage() {
       <Link href="/app/hygiene" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-white"><ArrowLeft className="size-4" /> Kitchen hygiene</Link>
       <PageHeader title="Set up kitchen hygiene" description="Choose the tasks, temperature limits and photo times. Changes apply from now on; past days stay as they were." />
       {msg && !remove && !replacing && <div className="mb-4"><Alert tone="critical">{msg}</Alert></div>}
-      <div className="space-y-5">
+      <div className="space-y-4">
         {!d.branches.length && <Alert tone="warning">Add a branch first. <Link className="underline" href="/app/branches">Go to Branches</Link></Alert>}
         {d.branches.length > 0 && (
           <Card>

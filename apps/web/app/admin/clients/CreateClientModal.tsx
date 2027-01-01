@@ -109,7 +109,7 @@ export function CreateClientModal({ open, onClose, onCreated }: { open: boolean;
           </div>
         </div>
       ) : (
-        <form onSubmit={submit} className="space-y-6">
+        <form onSubmit={submit} className="space-y-4">
           {error && <Alert tone="critical">{error}</Alert>}
           <section>
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-400">Company</h3>

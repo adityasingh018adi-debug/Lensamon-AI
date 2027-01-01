@@ -22,7 +22,7 @@ export default function BranchHistory({ params }: { params: Promise<{ id: string
       {scoped && <FilterBar state={state} filters={scoped} showBranch={false} />}
       {error && <Alert tone="critical">{error}</Alert>}
       {!s ? (!error && <Spinner />) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <SummaryView s={s} branchLinks={false} hideUsage />
           {qs && <ExportButtons q={qs} datasets={[{ key: "summary", label: "Branch summary" }, { key: "alerts", label: "Alert log" }, { key: "cameras", label: "Camera uptime and activity" }]} />}
         </div>

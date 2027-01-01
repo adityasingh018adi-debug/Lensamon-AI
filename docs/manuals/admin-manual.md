@@ -8,6 +8,11 @@ a client, inviting an administrator and other sensitive steps ask for a new code
 To move the owner to another email, run `create-super-admin.js --replace` on the server. See **Security** in
 the menu for failed sign-ins, and **Audit log** to search every change.
 
+## Menu
+Six entries. Pages that belong together are tabs at the top: **Clients** (clients, demo requests), **Billing**
+(payments, plans & pricing, invoices & set-up, reports), **Security** (security, audit log, data retention) and
+**Settings** (settings, AI modules, system status). Search (Ctrl K) finds every page.
+
 ## Overview
 Live figures from the database: clients, active/trial/expired subscriptions, **MRR** (monthly
 value of active paid subscriptions) and **ARR** (MRR × 12), cameras online/offline, AI events,
@@ -92,12 +97,12 @@ Removing a feature stops those rules within a minute. The rules are kept, marked
 `AI_SERVICE_TOKEN` is not configured; see `operations/deployment.md`.
 
 ## Billing (see `docs/billing.md`)
-- **Billing → Set-up.** Enter the seller details printed on invoices: legal name, GSTIN, address,
+- **Billing → Invoices & set-up → Set-up.** Enter the seller details printed on invoices: legal name, GSTIN, address,
   state, SAC code, invoice prefix and GST rate. Online payment stays off until these are complete
   *and* the Razorpay keys are configured. Have your accountant confirm the SAC code and the rate.
-- **Billing → Orders / Invoices / Webhooks.** Every checkout, every issued invoice, and every
+- **Billing → Invoices & set-up → Orders / Invoices / Webhooks.** Every checkout, every issued invoice, and every
   verified Razorpay event with its result.
-- **Billing → Coupons.** A percentage or fixed discount (before GST), with an optional expiry,
+- **Billing → Invoices & set-up → Coupons.** A percentage or fixed discount (before GST), with an optional expiry,
   maximum uses and once-per-client rule. Turn coupons off at any time.
 - **Payments.** All attempts, including failed ones with the bank's reason.
   - **Refund** sends money back through Razorpay. It does not change the subscription, and does
@@ -108,7 +113,7 @@ Removing a feature stops those rules within a minute. The rules are kept, marked
   - Choose the plan, cycle and extra cameras, and enter the UTR or cheque number.
   - The amount shown (including GST) must be what you received.
   - The plan is applied and a GST invoice is issued, as for an online payment.
-- **Grace period and reminders.** Platform settings → `billing.grace_period_days`,
+- **Grace period and reminders.** Settings → `billing.grace_period_days`,
   `billing.renewal_reminder_days`, `billing.checkout_expiry_hours`.
 
 ## Reports (see `docs/reports.md`)

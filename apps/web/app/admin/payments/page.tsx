@@ -36,20 +36,20 @@ export default function PaymentsPage() {
 
   return (
     <>
-      <PageHeader title="Payments" description="Every payment attempt across clients: Razorpay payments (including failed attempts) and payments recorded manually." />
+      <PageHeader title="Payments" description="Every payment from every client, online or recorded by hand." />
       {msg && <div className="mb-4"><Alert tone="good">{msg}</Alert></div>}
       <Card>
         {data.payments.length === 0 ? <EmptyState icon={<CreditCard className="size-6" />} title="No payments recorded yet" /> : (
-          <Table>
+          <Table stack>
             <thead><tr><Th>Date</Th><Th>Client</Th><Th>Via</Th><Th className="text-right">Amount</Th><Th>Status</Th><Th>Invoice</Th><Th /></tr></thead>
             <tbody>{data.payments.map((p) => (
               <tr key={p.id}>
                 <Td className="whitespace-nowrap text-xs">{dateTime(p.captured_at ?? p.created_at)}</Td>
-                <Td><Link className="hover:underline" href={`/admin/clients/${p.tenant_id}`}>{p.tenant_name}</Link></Td>
-                <Td className="text-xs">{p.provider === "razorpay" ? <>Razorpay{p.method ? ` · ${humanize(p.method)}` : ""}<div className="font-mono text-ink-400">{p.provider_payment_id}</div></> : <>{humanize(p.method ?? "manual")}{p.reference && <div className="text-ink-400">Ref. {p.reference}</div>}</>}</Td>
-                <Td className="text-right tabular-nums">{money(p.amount_paise)}{p.refunded_paise > 0 && <div className="text-xs text-ink-400">refunded {money(p.refunded_paise)}</div>}</Td>
-                <Td><Badge tone={tone(p.status)}>{humanize(p.status)}</Badge>{p.failure_reason && <div className="mt-0.5 max-w-xs text-xs text-ink-400">{p.failure_reason}</div>}</Td>
-                <Td>{p.invoice_id ? <Link className="text-xs text-accent-300 hover:underline" href={`/admin/billing/invoices/${p.invoice_id}`}>View</Link> : "—"}</Td>
+                <Td label="Client"><Link className="hover:underline" href={`/admin/clients/${p.tenant_id}`}>{p.tenant_name}</Link></Td>
+                <Td label="Via" className="text-xs">{p.provider === "razorpay" ? <>Razorpay{p.method ? ` · ${humanize(p.method)}` : ""}<div className="font-mono text-ink-400">{p.provider_payment_id}</div></> : <>{humanize(p.method ?? "manual")}{p.reference && <div className="text-ink-400">Ref. {p.reference}</div>}</>}</Td>
+                <Td label="Amount" className="text-right tabular-nums">{money(p.amount_paise)}{p.refunded_paise > 0 && <div className="text-xs text-ink-400">refunded {money(p.refunded_paise)}</div>}</Td>
+                <Td label="Status"><Badge tone={tone(p.status)}>{humanize(p.status)}</Badge>{p.failure_reason && <div className="mt-0.5 max-w-xs text-xs text-ink-400">{p.failure_reason}</div>}</Td>
+                <Td label="Invoice">{p.invoice_id ? <Link className="text-xs text-accent-300 hover:underline" href={`/admin/billing/invoices/${p.invoice_id}`}>View</Link> : "—"}</Td>
                 <Td>{p.provider === "razorpay" && ["captured", "partially_refunded"].includes(p.status) && p.amount_paise > p.refunded_paise && <Button variant="ghost" onClick={() => openRefund(p)}>Refund</Button>}</Td>
               </tr>
             ))}</tbody>

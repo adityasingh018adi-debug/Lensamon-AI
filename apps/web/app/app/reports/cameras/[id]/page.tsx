@@ -41,7 +41,7 @@ export default function CameraHistory({ params }: { params: Promise<{ id: string
       {filters.data && <FilterBar state={state} filters={filters.data} showBranch={false} showCamera={false} />}
       {error && <Alert tone="critical">{error}</Alert>}
       {!s ? (!error && <Spinner />) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <SummaryView s={s} hideCameras branchLinks={false} hideUsage />
           <Card>
             <CardHeader title="Status changes" description={`From health checks, which are kept for ${tl?.rawRetentionDays ?? 30} days. Newest first.`} />

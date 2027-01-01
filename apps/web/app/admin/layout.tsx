@@ -1,23 +1,16 @@
 "use client";
-import { Activity, Building2, DatabaseZap, ChartColumn, CreditCard, Inbox, Receipt, LayoutDashboard, LifeBuoy, ScrollText, Settings, ShieldCheck, Tags, Brain } from "lucide-react";
+import { Building2, LayoutDashboard, LifeBuoy, Receipt, Settings, ShieldCheck } from "lucide-react";
 import { AppShell, type NavItem } from "@/components/AppShell";
 import { SessionProvider } from "@/lib/session";
 
 const nav: NavItem[] = [
   { href: "/admin", label: "Overview", tab: "Home", icon: LayoutDashboard },
-  { href: "/admin/clients", label: "Clients", tab: "Clients", icon: Building2 },
-  { href: "/admin/plans", label: "Plans & pricing", icon: Tags },
-  { href: "/admin/billing", label: "Billing", icon: Receipt },
-  { href: "/admin/payments", label: "Payments", tab: "Payments", icon: CreditCard },
-  { href: "/admin/reports", label: "Reports", icon: ChartColumn },
-  { href: "/admin/ai-modules", label: "AI modules", icon: Brain },
-  { href: "/admin/support", label: "Support tickets", tab: "Support", icon: LifeBuoy },
-  { href: "/admin/requests", label: "Demo requests", icon: Inbox },
-  { href: "/admin/security", label: "Security", icon: ShieldCheck },
-  { href: "/admin/audit", label: "Audit log", icon: ScrollText },
-  { href: "/admin/privacy", label: "Data retention", icon: DatabaseZap },
-  { href: "/admin/system", label: "System status", icon: Activity },
-  { href: "/admin/settings", label: "Platform settings", icon: Settings },
+  { href: "/admin/clients", label: "Clients", tab: "Clients", icon: Building2, subs: [{ href: "/admin/clients", label: "Clients" }, { href: "/admin/requests", label: "Demo requests" }] },
+  { href: "/admin/payments", label: "Billing", tab: "Billing", icon: Receipt, subs: [
+    { href: "/admin/payments", label: "Payments" }, { href: "/admin/plans", label: "Plans & pricing" }, { href: "/admin/billing", label: "Invoices & set-up" }, { href: "/admin/reports", label: "Reports" }] },
+  { href: "/admin/support", label: "Support", tab: "Support", icon: LifeBuoy },
+  { href: "/admin/security", label: "Security", icon: ShieldCheck, gap: true, subs: [{ href: "/admin/security", label: "Security" }, { href: "/admin/audit", label: "Audit log" }, { href: "/admin/privacy", label: "Data retention" }] },
+  { href: "/admin/settings", label: "Settings", icon: Settings, subs: [{ href: "/admin/settings", label: "Settings" }, { href: "/admin/ai-modules", label: "AI modules" }, { href: "/admin/system", label: "System status" }] },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

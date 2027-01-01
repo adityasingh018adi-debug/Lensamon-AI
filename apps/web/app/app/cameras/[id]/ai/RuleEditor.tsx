@@ -232,7 +232,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
           )}
         </fieldset>
 
-        <div className="flex flex-wrap gap-6 text-sm text-ink-200">
+        <div className="flex flex-wrap gap-4 text-sm text-ink-200">
           <label className="flex items-center gap-2"><input type="checkbox" checked disabled /> In-app notification</label>
           <label className="flex items-center gap-2" title={setup.plan.email ? undefined : "Email alerts are not included in your plan"}>
             <input type="checkbox" checked={f.email} disabled={!setup.plan.email} onChange={(e) => set({ email: e.target.checked })} /> Email

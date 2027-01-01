@@ -174,3 +174,10 @@ body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-fo
   .print-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; box-shadow: none !important; border: 0 !important; }
   .no-print { display: none !important; }
 }
+
+/* Page tabs slide on a phone without showing a scroll bar. */
+.lm-tabs { scrollbar-width: none; }
+.lm-tabs::-webkit-scrollbar { display: none; }
+/* Cards of different heights in two columns, without holes between them. */
+.lm-columns > * { margin-bottom: 1rem; break-inside: avoid; }
+@media (min-width: 1024px) { .lm-columns { columns: 2; column-gap: 1rem; } }

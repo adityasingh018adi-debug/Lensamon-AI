@@ -18,7 +18,7 @@ export default function ReportsPage() {
       {filters.data && <FilterBar state={state} filters={filters.data} />}
       {error && <div className="mb-4"><Alert tone="critical">{error}</Alert></div>}
       {!s || (loading && !s) ? (!error && <Spinner />) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <SummaryView s={s} />
           {qs && <ExportButtons q={qs} datasets={[
             { key: "summary", label: "Monitoring summary (figures, daily, branches, cameras)" },

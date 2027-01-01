@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
-import { AlertTriangle, Building2, Camera, CircleDollarSign, Cpu, HardDrive, Inbox, ScanEye, Wifi, WifiOff } from "lucide-react";
+import { BadgeCheck, Building2, Camera, CircleDollarSign, Receipt, ScanEye } from "lucide-react";
 import { useApi } from "@/lib/useApi";
 import { ClientMap } from "./ClientMap";
 import { RenewPlan } from "./clients/RenewPlan";
-import { bytes, date, daysUntil, humanize, num, relative, rupees } from "@/lib/format";
+import { actionWords, date, daysUntil, num, relative, rupees } from "@/lib/format";
 import { Alert, Badge, Card, CardHeader, EmptyState, PageHeader, Spinner, Stat, SubscriptionBadge, Table, Td, Th } from "@/components/ui";
 
 type Overview = {
@@ -13,9 +13,7 @@ type Overview = {
   cameras: { total: number; online: number; offline: number; unstable: number; not_configured: number; ai_enabled: number };
   aiEvents: { last_24h: number; last_30d: number };
   payments: { collected_30d_paise: number; pending: number; failed_30d: number };
-  usage: { storage_bytes: number; ai_frames_30d: number };
   expiring: { id: string; name: string; plan_name: string; effective_status: string; current_period_end: string }[];
-  topUsage: { id: string; name: string; cameras: number; camera_limit: number | null }[];
   activity: { action: string; created_at: string; tenant_name: string | null; actor_name: string | null }[];
   demoRequests: { new: number };
 };
@@ -29,21 +27,42 @@ export default function AdminOverview() {
 
   return (
     <>
-      <PageHeader title="Platform overview" description="Live figures from the database." />
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Stat href="/admin/clients" label="Clients" value={num(o.clients.total)} icon={<Building2 className="size-4" />} sub={`${o.clients.suspended} suspended`} />
-        <Stat label="Active subscriptions" value={num(o.subscriptions.active)} sub={`${o.subscriptions.trial} on trial · ${o.subscriptions.expired} expired`} />
-        <Stat label="Monthly recurring revenue" value={rupees(o.subscriptions.mrr_paise)} icon={<CircleDollarSign className="size-4" />} sub={`ARR ${rupees(o.subscriptions.arr_paise)}`} />
-        <Stat href="/admin/payments" label="Collected (30 days)" value={rupees(o.payments.collected_30d_paise)} sub={`${o.payments.pending} pending · ${o.payments.failed_30d} failed`} />
-        <Stat label="Connected cameras" value={num(o.cameras.total)} icon={<Camera className="size-4" />} sub={`${o.cameras.ai_enabled} with AI enabled`} />
-        <Stat label="Online" value={num(o.cameras.online)} icon={<Wifi className="size-4" />} tone="good" sub={`${o.cameras.unstable} unstable`} />
-        <Stat label="Offline" value={num(o.cameras.offline)} icon={<WifiOff className="size-4" />} tone={o.cameras.offline ? "critical" : undefined} sub={`${o.cameras.not_configured} not configured`} />
-        <Stat label="AI events" value={num(o.aiEvents.last_30d)} icon={<ScanEye className="size-4" />} sub={`${o.aiEvents.last_24h} in last 24 h`} />
+      <PageHeader title="Platform overview" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-6">
+        <Stat href="/admin/clients" label="Clients" value={num(o.clients.total)} icon={<Building2 className="size-4" />} sub={o.demoRequests.new ? `${o.demoRequests.new} new demo request${o.demoRequests.new === 1 ? "" : "s"}` : `${o.clients.suspended} suspended`} />
+        <Stat label="Active plans" value={num(o.subscriptions.active)} icon={<BadgeCheck className="size-4" />} tone={o.subscriptions.past_due ? "warning" : undefined}
+          sub={`${o.subscriptions.trial} on trial · ${o.subscriptions.past_due ? `${o.subscriptions.past_due} past due` : `${o.subscriptions.expired} expired`}`} />
+        <Stat label="Monthly income" value={rupees(o.subscriptions.mrr_paise)} icon={<CircleDollarSign className="size-4" />} sub={`${rupees(o.subscriptions.arr_paise)} per year`} />
+        <Stat href="/admin/payments" label="Received" value={rupees(o.payments.collected_30d_paise)} icon={<Receipt className="size-4" />} sub={`in 30 days · ${o.payments.failed_30d ? `${o.payments.failed_30d} failed` : `${o.payments.pending} pending`}`} />
+        <Stat label="Cameras online" value={<>{num(o.cameras.online)}<span className="text-base font-medium text-ink-400">/{num(o.cameras.total)}</span></>} icon={<Camera className="size-4" />} tone={o.cameras.offline ? "critical" : "good"}
+          sub={[o.cameras.offline && `${o.cameras.offline} offline`, o.cameras.unstable && `${o.cameras.unstable} unstable`, o.cameras.not_configured && `${o.cameras.not_configured} not set up`].filter(Boolean).join(" · ") || "All working"} />
+        <Stat label="AI events" value={num(o.aiEvents.last_30d)} icon={<ScanEye className="size-4" />} sub={`in 30 days · ${o.aiEvents.last_24h} in 24 h`} />
       </div>
 
-      <ClientMap />
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <ClientMap />
+        <Card>
+          <CardHeader title="Platform health" action={<Link href="/admin/system" className="whitespace-nowrap text-xs text-accent-300">System status →</Link>} />
+          <ul className="divide-y divide-ink-700/60 text-sm">
+            {[
+              ["Website and API", health ? "ok" : "checking"],
+              ["Database", health?.checks.database ?? "checking"],
+              ["Queue", health?.checks.redis ?? "checking"],
+              ["Video", health?.checks.media_gateway ?? "checking"],
+              ["AI", health?.checks.ai_service ?? "checking"],
+              ["Photo storage", health?.checks.object_storage ?? "checking"],
+              ["Email", health?.checks.email ?? "checking"],
+            ].map(([k, v]) => (
+              <li key={k} className="flex items-center justify-between px-5 py-2.5">
+                <span className="text-ink-200">{k}</span>
+                <Badge tone={v === "ok" ? "good" : v === "down" ? "critical" : "neutral"} dot>{v === "ok" ? "Healthy" : v === "down" ? "Down" : v === "checking" ? "Checking" : v === "unknown" ? "On (not checked)" : "Not set up"}</Badge>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Renewals due in 14 days" description="Trials and subscriptions ending soon, including any already lapsed." action={<Link href="/admin/clients" className="whitespace-nowrap text-xs text-accent-300">All clients →</Link>} />
           {o.expiring.length === 0 ? <EmptyState title="No renewals due in the next 14 days" /> : (
@@ -66,59 +85,12 @@ export default function AdminOverview() {
             </Table>
           )}
         </Card>
-
-        <Card>
-          <CardHeader title="Platform health" description="Live dependency checks." action={<Link href="/admin/system" className="whitespace-nowrap text-xs text-accent-300">System status →</Link>} />
-          <ul className="divide-y divide-ink-700/60 text-sm">
-            {[
-              ["API", health ? "ok" : "checking"],
-              ["Database", health?.checks.database ?? "checking"],
-              ["Redis (queue & rate limits)", health?.checks.redis ?? "checking"],
-              ["Video gateway (MediaMTX)", health?.checks.media_gateway ?? "checking"],
-              ["AI inference service", health?.checks.ai_service ?? "checking"],
-              ["Object storage (evidence)", health?.checks.object_storage ?? "checking"],
-              ["Email delivery (SMTP)", health?.checks.email ?? "checking"],
-            ].map(([k, v]) => (
-              <li key={k} className="flex items-center justify-between px-5 py-2.5">
-                <span className="text-ink-200">{k}</span>
-                <Badge tone={v === "ok" ? "good" : v === "down" ? "critical" : "neutral"} dot>{v === "ok" ? "Healthy" : v === "down" ? "Down" : v === "checking" ? "Checking" : v === "unknown" ? "On (not checked)" : "Not set up"}</Badge>
-              </li>
-            ))}
-          </ul>
-          <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">AI is checked through AI_SERVICE_URL when set; email is checked by connecting to the SMTP server (cached 5 minutes).</p>
-        </Card>
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card>
-          <CardHeader title="Largest clients by cameras" />
-          {o.topUsage.length === 0 ? <EmptyState title="No clients yet" /> : (
-            <ul className="divide-y divide-ink-700/60 text-sm">
-              {o.topUsage.map((t) => (
-                <li key={t.id} className="flex items-center justify-between px-5 py-2.5">
-                  <Link href={`/admin/clients/${t.id}`} className="truncate text-ink-100 hover:text-accent-300">{t.name}</Link>
-                  <span className="tabular-nums text-ink-300">{t.cameras} / {t.camera_limit ?? "—"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card>
-          <CardHeader title="Usage" description="Storage and AI processing across all clients." />
-          <ul className="divide-y divide-ink-700/60 text-sm">
-            <li className="flex items-center justify-between px-5 py-3"><span className="flex items-center gap-2 text-ink-200"><HardDrive className="size-4 text-ink-400" />Evidence storage</span><span className="tabular-nums">{bytes(o.usage.storage_bytes)}</span></li>
-            <li className="flex items-center justify-between px-5 py-3"><span className="flex items-center gap-2 text-ink-200"><Cpu className="size-4 text-ink-400" />AI frames (30 days)</span><span className="tabular-nums">{num(o.usage.ai_frames_30d)}</span></li>
-            <li className="flex items-center justify-between px-5 py-3"><span className="flex items-center gap-2 text-ink-200"><Inbox className="size-4 text-ink-400" />New demo requests</span>
-              <Link href="/admin/requests" className="tabular-nums text-accent-300">{o.demoRequests.new}</Link></li>
-            {o.subscriptions.past_due > 0 && <li className="flex items-center gap-2 px-5 py-3 text-warning"><AlertTriangle className="size-4" />{o.subscriptions.past_due} subscriptions past due</li>}
-          </ul>
-        </Card>
         <Card>
           <CardHeader title="Recent activity" action={<Link href="/admin/audit" className="text-xs text-accent-300">Audit log →</Link>} />
           <ul className="divide-y divide-ink-700/60 text-sm">
-            {o.activity.map((a, i) => (
+            {o.activity.slice(0, 6).map((a, i) => (
               <li key={i} className="px-5 py-2.5">
-                <div className="text-ink-100">{humanize(a.action.split(".").slice(1).join(" "))}</div>
+                <div className="text-ink-100">{actionWords(a.action)}</div>
                 <div className="text-xs text-ink-400">{a.actor_name ?? "System"}{a.tenant_name ? ` · ${a.tenant_name}` : ""} · {relative(a.created_at)}</div>
               </li>
             ))}

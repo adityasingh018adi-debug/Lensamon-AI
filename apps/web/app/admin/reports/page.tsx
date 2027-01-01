@@ -27,7 +27,7 @@ export default function PlatformReports() {
       <FilterBar state={state} filters={{ branches: [], cameras: [], today: istToday(), maxRangeDays: 366 }} showBranch={false} showCamera={false} />
       {error && <Alert tone="critical">{error}</Alert>}
       {!p ? (!error && <Spinner />) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
             <Stat label="Net received" value={rupees(p.revenue.net_paise)} sub={`${num(p.revenue.payments)} payments · ${rupees(p.revenue.refunded_paise)} refunded`} />
             <Stat label="Failed payments" value={num(p.revenue.failed)} tone={p.revenue.failed ? "warning" : undefined} />
@@ -45,21 +45,21 @@ export default function PlatformReports() {
           </Card>
           <Card>
             <CardHeader title="Clients" description="Usage in the period (from daily rollups) and the plan today." />
-            <Table>
+            <Table stack>
               <thead><tr><Th>Client</Th><Th>Plan</Th><Th className="text-right">Cameras</Th><Th className="text-right">AI frames</Th><Th className="text-right">AI events</Th><Th className="text-right">Alerts</Th><Th className="text-right">Emails</Th><Th className="text-right">Storage</Th><Th className="text-right">Net received</Th><Th className="text-right">Tickets</Th></tr></thead>
               <tbody>
                 {p.tenantRows.map((t) => (
                   <tr key={t.id} className="border-t border-ink-700/60">
                     <Td><Link className="text-accent-300 hover:underline" href={`/admin/clients/${t.id}`}>{t.name}</Link></Td>
-                    <Td><span className="mr-2 text-ink-300">{t.plan_name ?? "None"}</span><SubscriptionBadge status={t.status} /></Td>
-                    <Td className="text-right tabular-nums">{t.cameras}{t.camera_limit ? <span className="text-ink-400"> / {t.camera_limit}</span> : null}</Td>
-                    <Td className="text-right tabular-nums">{num(t.ai_frames)}</Td>
-                    <Td className="text-right tabular-nums">{num(t.ai_events)}</Td>
-                    <Td className="text-right tabular-nums">{num(t.alerts)}</Td>
-                    <Td className="text-right tabular-nums">{num(t.notifications_sent)}</Td>
-                    <Td className="text-right tabular-nums">{bytes(t.storage_bytes)}</Td>
-                    <Td className="text-right tabular-nums">{rupees(t.net_paise)}</Td>
-                    <Td className="text-right tabular-nums">{t.open_tickets ? <Link className="text-accent-300 hover:underline" href="/admin/support">{t.open_tickets}</Link> : 0}</Td>
+                    <Td label="Plan"><span className="mr-2 text-ink-300">{t.plan_name ?? "None"}</span><SubscriptionBadge status={t.status} /></Td>
+                    <Td label="Cameras" className="text-right tabular-nums"><span>{t.cameras}{t.camera_limit ? <span className="text-ink-400"> / {t.camera_limit}</span> : null}</span></Td>
+                    <Td label="AI frames" className="text-right tabular-nums">{num(t.ai_frames)}</Td>
+                    <Td label="AI events" className="text-right tabular-nums">{num(t.ai_events)}</Td>
+                    <Td label="Alerts" className="text-right tabular-nums">{num(t.alerts)}</Td>
+                    <Td label="Emails" className="text-right tabular-nums">{num(t.notifications_sent)}</Td>
+                    <Td label="Storage" className="text-right tabular-nums">{bytes(t.storage_bytes)}</Td>
+                    <Td label="Net received" className="text-right tabular-nums">{rupees(t.net_paise)}</Td>
+                    <Td label="Tickets" className="text-right tabular-nums">{t.open_tickets ? <Link className="text-accent-300 hover:underline" href="/admin/support">{t.open_tickets}</Link> : 0}</Td>
                   </tr>
                 ))}
               </tbody>

@@ -26,11 +26,11 @@ export function ClientMap() {
   });
   const used = (Object.keys(LOOK) as Tower["state"][]).filter((k) => items.some((i) => i.state === k));
   return (
-    <Card className="mt-6">
-      <CardHeader title="Clients" description="Each tower is a client. Glass: cameras in the plan. White: cameras in use. Select one to open it." action={<Link href="/admin/clients" className="whitespace-nowrap text-xs text-accent-300 hover:text-white">All clients</Link>} />
-      <div className="p-4 sm:p-5">
-        {!data ? <Skeleton className="aspect-[4/3] sm:aspect-[21/9]" /> : items.length === 0 ? <EmptyState title="No clients yet" /> : (
-          <World items={items} load={async () => (await import("@/components/three/skyline")).startSkyline} className="aspect-[4/3] sm:aspect-[21/9]" label="Clients"
+    <Card className="flex flex-col lg:col-span-2">
+      <CardHeader title="Clients" description="Glass: cameras in the plan. White: cameras in use." action={<Link href="/admin/clients" className="whitespace-nowrap text-xs text-accent-300 hover:text-white">All clients</Link>} />
+      <div className="flex-1 p-3">
+        {!data ? <Skeleton className="h-full min-h-72" /> : items.length === 0 ? <EmptyState title="No clients yet" /> : (
+          <World items={items} load={async () => (await import("@/components/three/skyline")).startSkyline} className="min-h-72" label="Clients"
             hint={data.total > MAX ? `The ${MAX} newest of ${data.total} clients` : "Point at a tower to read it"} legend={used.map((k) => <Key key={k} colour={LOOK[k].colour}>{LOOK[k].label}</Key>)}
             fallback={<ul className="grid gap-x-6 text-sm sm:grid-cols-2">{items.map((i) => <li key={i.id} className="flex justify-between gap-3 border-b border-ink-700/60 py-2"><Link href={i.href} className="truncate text-ink-100 hover:text-accent-300">{i.name}</Link><span className="shrink-0 text-ink-300">{i.used} / {i.limit}</span></li>)}</ul>} />
         )}

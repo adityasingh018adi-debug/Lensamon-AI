@@ -67,7 +67,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Overview" description={me.user.role === "client_viewer" ? "The cameras you are allowed to see." : `What is happening at ${me.tenant?.name}.`}
+      <PageHeader title="Overview" description={me.user.role === "client_viewer" ? "The cameras you are allowed to see." : <>{me.tenant?.name}{s && <> · {s.plan_name} plan until {date(s.current_period_end)}</>}</>}
         actions={o.locations.length > 1 && (
           <Select aria-label="Location" className="!w-auto max-w-[60vw]" value={branch} onChange={(e) => setBranch(e.target.value)}>
             <option value="">All locations</option>{o.locations.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -96,9 +96,9 @@ export default function Dashboard() {
       </Card>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
-          <CardHeader title="Camera network" description="Every camera and its state now. Select one to open it." action={<Link href="/app/health" className="shrink-0 text-xs text-accent-300 hover:text-white">Camera health</Link>} />
-          <div className="p-4 sm:p-5">{o.network.length ? <CameraNetwork cameras={o.network} total={c.total} /> : <EmptyState icon={<Camera className="size-6" />} title="No cameras here yet" />}</div>
+        <Card className="flex flex-col xl:col-span-3">
+          <CardHeader title="Camera network" description="Select a camera to open it." action={<Link href="/app/health" className="shrink-0 text-xs text-accent-300 hover:text-white">Camera health</Link>} />
+          <div className="flex-1 p-3">{o.network.length ? <CameraNetwork cameras={o.network} total={c.total} /> : <EmptyState icon={<Camera className="size-6" />} title="No cameras here yet" />}</div>
         </Card>
         <Card className="flex flex-col xl:col-span-2">
           <CardHeader title="Needs attention" description="Newest open alerts" action={<Link href="/app/alerts" className="shrink-0 text-xs text-accent-300 hover:text-white">All alerts</Link>} />
@@ -123,7 +123,7 @@ export default function Dashboard() {
           {!k ? <div className="p-5">{comp.error ? <Alert tone="critical">{comp.error}</Alert> : <Skeleton className="h-36" />}</div> : k.score === null ? (
             <EmptyState icon={<ClipboardCheck className="size-6" />} title="No checks to score yet" action={<ButtonLink variant="secondary" href="/app/hygiene">Open food safety</ButtonLink>}>The score starts when tasks, temperatures or photos are recorded.</EmptyState>
           ) : (
-            <div className="flex flex-col items-center gap-6 p-5 sm:flex-row">
+            <div className="flex flex-col items-center gap-4 p-5 sm:flex-row">
               <ScoreRing score={k.score} />
               <div className="w-full flex-1 space-y-3.5">
                 {k.kinds.map((x) => <div key={x.kind}><div className="mb-1.5 flex justify-between text-xs"><span className="text-ink-200">{KIND[x.kind]}</span><span className="tabular-nums text-ink-300">{x.score === null ? "No checks" : `${x.passed} of ${x.passed + x.failed} · ${x.score}%`}</span></div><Bar score={x.score} /></div>)}
@@ -144,29 +144,20 @@ export default function Dashboard() {
           <CardHeader title="What was detected" description="Last 30 days" />
           <div className="p-5"><HBarList unit="events" data={o.charts.categories.map((x) => ({ label: TYPE_LABEL[x.detection_type] ?? x.detection_type, value: x.events }))} empty="No detections in the last 30 days." /></div>
         </Card>
-        <Card>
+        <Card className={o.charts.branchHealth.length > 1 ? "" : "lg:col-span-2"}>
           <CardHeader title="Camera uptime" description="Share of health checks that found cameras online, last 7 days" />
           <div className="p-5"><PercentLine data={o.charts.uptime.map((d) => ({ label: shortDay(d.day), value: d.uptime_pct, hint: `${date(d.day)} · ${d.checks} checks` }))}
             empty="No health checks yet. Uptime is calculated from real camera checks." /></div>
         </Card>
-        <Card>
+        {o.charts.branchHealth.length > 1 && <Card>
           <CardHeader title="Locations" description="Cameras online and open alerts" />
-          {o.charts.branchHealth.length === 0 ? <EmptyState icon={<Building2 className="size-6" />} title="No locations yet" /> : (
-            <ul className="max-h-72 divide-y divide-ink-700/60 overflow-y-auto">{o.charts.branchHealth.map((b) => (
+          <ul className="max-h-72 divide-y divide-ink-700/60 overflow-y-auto">{o.charts.branchHealth.map((b) => (
               <li key={b.id} className="flex items-center gap-4 px-5 py-3 text-sm">
                 <span className="min-w-0 flex-1 truncate text-ink-100">{b.name}</span>
                 <span className="tabular-nums text-ink-300">{b.cameras ? `${b.online}/${b.cameras} online` : "No cameras"}</span>
                 <span className={`w-20 text-right tabular-nums ${b.open_alerts ? "text-warning" : "text-ink-400"}`}>{b.open_alerts} alert{b.open_alerts === 1 ? "" : "s"}</span>
-              </li>))}</ul>)}
-        </Card>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <ButtonLink variant="secondary" href="/app/live"><MonitorPlay className="size-4" /> Watch live</ButtonLink>
-        {can("cameras.manage") && <ButtonLink variant="secondary" href="/app/cameras"><Plus className="size-4" /> Add a camera</ButtonLink>}
-        {can("cameras.manage") && <ButtonLink variant="secondary" href="/app/ai"><BrainCircuit className="size-4" /> Set up AI</ButtonLink>}
-        {can("reports.view") && <ButtonLink variant="secondary" href="/app/hygiene"><ClipboardCheck className="size-4" /> Fill in today&apos;s checks</ButtonLink>}
-        {s && <span className="ml-auto flex items-center gap-2 text-xs text-ink-300">{s.plan_name} <SubscriptionBadge status={s.status} /> until {date(s.current_period_end)}</span>}
+              </li>))}</ul>
+        </Card>}
       </div>
     </>
   );
@@ -217,7 +208,7 @@ function Preview({ id }: { id: string }) {
 function Loading() {
   return (
     <div role="status" aria-label="Loading">
-      <Skeleton className="mb-6 h-8 w-48" />
+      <Skeleton className="mb-4 h-8 w-48" />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28" />)}</div>
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5"><Skeleton className="h-96 xl:col-span-3" /><Skeleton className="h-96 xl:col-span-2" /></div>
     </div>

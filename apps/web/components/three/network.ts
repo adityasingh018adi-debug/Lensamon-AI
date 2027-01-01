@@ -1,7 +1,7 @@
 /** The company's real cameras in 3D around the AI service. Light runs along a line only while AI is analysing that camera. */
 import * as THREE from "three";
 import { BLUE, CYAN, flat, GREEN, materials, pointer, RED, type Actions } from "./parts";
-import { openStage, type Options, type SceneLabel } from "./stage";
+import { frame, openStage, type Options, type SceneLabel } from "./stage";
 
 export type NetNode = { id: string; name: string; state: "online" | "unstable" | "offline" | "waiting"; flows: boolean };
 const COLOUR = { online: GREEN, unstable: 0xf5b13d, offline: RED, waiting: 0x8b90a0 } as const;
@@ -57,6 +57,9 @@ export function startNetwork(host: HTMLElement, o: Options, nodes: NetNode[], ac
     return { ...n, g, head, floor, curve, pulses, top: H + 0.42, grow: 1 };
   });
 
+  const edges = Array.from({ length: 32 }, (_, i) => new THREE.Vector3(Math.cos((i / 16) * Math.PI) * 4.64, -0.24, Math.sin((i / 16) * Math.PI) * 4.64));
+  for (const q of cams) edges.push(new THREE.Vector3(q.g.position.x, q.top + 0.1, q.g.position.z));
+  edges.push(new THREE.Vector3(0, 1.45, 0));
   let over: string | null = null;
   const stopPointer = pointer(host, eye, cams.map((q) => q.g), { onPick: actions.onPick, onHover: (id) => { highlight(id); actions.onHover(id); } });
   function update(t: number, dt: number) {
@@ -72,7 +75,7 @@ export function startNetwork(host: HTMLElement, o: Options, nodes: NetNode[], ac
       for (const { p, d } of q.pulses) q.curve.getPoint((t * 0.32 + d + i * 0.13) % 1, p.position);
     });
     const a = o.still ? 0.25 : Math.sin(t * 0.12) * 0.55;
-    eye.position.set(Math.sin(a) * 11, 5.8, Math.cos(a) * 11); eye.lookAt(0, 0.1, 0);
+    frame(eye, edges, a, 0.5);
   }
   function labels(): SceneLabel[] {
     return cams.map((q) => {
@@ -80,7 +83,7 @@ export function startNetwork(host: HTMLElement, o: Options, nodes: NetNode[], ac
       return { text: q.name, x: (v.x * 0.5 + 0.5) * host.clientWidth, y: (0.5 - v.y * 0.5) * host.clientHeight, show: q.id === over, alert: q.state === "offline" };
     });
   }
-  const live = run({ update, labels, fov: 32, fit: 1.5, stillAt: 5 });
+  const live = run({ update, labels, fov: 30, fit: 0, stillAt: 5 });
   function highlight(id: string | null) { over = id; live.redraw(); }
   return { stop: () => { stopPointer(); live(); }, highlight };
 }

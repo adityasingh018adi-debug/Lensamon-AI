@@ -35,7 +35,7 @@ export default function TicketPage({ params }: { params: Promise<{ id: string }>
       <PageHeader title={`#${t.ticket_no} ${t.subject}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><TicketStatus status={t.status} /><PriorityBadge priority={t.priority} /> {categoryLabel(t.category)} · opened by {t.created_by_name ?? "a former user"} on {dateTime(t.created_at)}</span>}
         actions={t.status !== "closed" ? <Button variant="secondary" onClick={close}>Close ticket</Button> : undefined} />
-      <div className="max-w-3xl space-y-5">
+      <div className="max-w-3xl space-y-4">
         <Thread messages={data.messages} />
         {t.status === "closed" ? (
           <Alert tone="neutral">This ticket is closed. <Link className="underline" href="/app/support">Open a new ticket</Link> if you still need help.</Alert>

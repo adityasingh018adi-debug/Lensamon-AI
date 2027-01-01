@@ -110,11 +110,11 @@ Each camera is checked about once a minute. **Online**, **Unstable** (recent che
 page shows the last 30 checks, uptime over 24 hours and 7 days, and the Edge devices.
 
 ## Viewer camera access (Client Admin)
-**Users & access → camera icon** next to a viewer: tick the cameras they may watch. They see only
+**Team → camera icon** next to a viewer: tick the cameras they may watch. They see only
 those cameras, and losing access stops their live video at the next reconnect.
 
 ## AI set-up (Client Admin, or viewers given "Configure cameras")
-**AI set-up** lists every camera with its AI status, active rules and alerts in the last week. The
+**Cameras and AI → AI detection** lists every camera with its AI status, active rules and alerts in the last week. The
 features your plan includes are shown at the top. Open a camera to set it up:
 
 1. **Draw zones** on the live picture: click **Draw zone** and click the corners of the area
@@ -245,7 +245,7 @@ Viewers can only look. Everyone sees only tasks of their own locations and camer
   transfer for you.
 
 ## Reports
-- **Opening.** Menu → **Reports**. Choose a period (up to 12 months, or custom dates), and
+- **Opening.** Menu → **Reports → Analytics**. Choose a period (up to 12 months, or custom dates), and
   optionally a branch or camera.
 - **What it shows.**
   - Key figures: alerts, camera uptime, outages, AI events, how fast alerts are acknowledged, and
@@ -275,7 +275,7 @@ Open **Kitchen hygiene** in the menu. Your team marks every result. This section
 **First time (Client Admin):** press **Set up**, then **Add ready-made list**. Change the tasks, times and
 temperature limits to match your own food-safety plan. Under **Camera photos**, press **Set many cameras**, tick the
 kitchen cameras and save. Tell your staff that cameras take these photos. To let a supervisor fill in the checks, give them
-the permission **Fill in kitchen hygiene** in **Users & access**, and access to at least one camera in that branch.
+the permission **Fill in kitchen hygiene** in **Team**, and access to at least one camera in that branch.
 
 **More ready-made lists:** in **Set up**, press **Add this list** for *More kitchen food safety* (receiving, storage, allergens, oil, safety) or *Hotel*
 (lobby, rooms, restrooms, buffet, pool, linen, fire exits). They are added to your own list. Delete tasks you do not need.

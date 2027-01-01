@@ -28,8 +28,8 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="lm-columns">
+        <Card>
           <CardHeader title="Company profile" description={`Account ID: ${data.slug}`} />
           <form className="space-y-4 p-5" onSubmit={async (e) => {
             e.preventDefault();
@@ -47,7 +47,7 @@ export default function SettingsPage() {
             {edit ? <Button disabled={busy}>{busy ? "Saving…" : "Save profile"}</Button> : <p className="text-xs text-ink-400">Only Client Admins can edit the company profile.</p>}
           </form>
         </Card>
-        <div className="space-y-6"><TwoFactorCard email={me.user.email} /><ChangePasswordCard /><SessionsCard /><PhoneAlertsCard /><SummaryCard /><AlertEmailCard />{edit && <EscalationCard />}<MyDataCard /></div>
+        <TwoFactorCard email={me.user.email} /><ChangePasswordCard /><SessionsCard /><PhoneAlertsCard /><SummaryCard /><AlertEmailCard />{edit && <EscalationCard />}<MyDataCard />
       </div>
     </>
   );

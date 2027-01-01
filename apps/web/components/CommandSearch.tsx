@@ -9,7 +9,7 @@ import { cx } from "./ui";
 type Hit = { href: string; label: string; sub: string; icon: LucideIcon };
 
 /** Finds pages, and the cameras and locations this user may see (the server decides which). */
-export function CommandSearch({ pages, cameras, onClose }: { pages: NavItem[]; cameras: boolean; onClose: () => void }) {
+export function CommandSearch({ pages, cameras, onClose }: { pages: Pick<NavItem, "href" | "label" | "icon">[]; cameras: boolean; onClose: () => void }) {
   const router = useRouter();
   const cams = useApi<{ cameras: { id: string; name: string; branch_name: string }[] }>(cameras ? "/tenant/cameras" : null);
   const [q, setQ] = useState("");

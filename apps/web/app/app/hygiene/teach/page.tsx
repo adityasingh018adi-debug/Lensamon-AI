@@ -47,7 +47,7 @@ export default function TeachPage() {
     <>
       <Link href="/app/hygiene" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-white"><ArrowLeft className="size-4" /> Kitchen hygiene</Link>
       <PageHeader title="Teach AI: cap, uniform, shoes and more" description="Lensmon collects photos of people from your cameras. You mark what they wear. AI learns from your marks." />
-      <div className="space-y-5">
+      <div className="space-y-4">
         <Alert tone="warning">AI does not check caps, hairnets, uniforms, shoes, masks or gloves yet, so it cannot highlight them. This page prepares the photos it needs to learn.</Alert>
         {!d.available && <Alert tone="critical">Live video or the AI engine is not set up on this installation, so photos cannot be collected.</Alert>}
         <Collect key={`${d.settings?.consent_at}${d.settings?.is_active}`} d={d} reload={reload} />
@@ -190,7 +190,7 @@ function Progress({ d }: { d: Data }) {
   return (
     <Card>
       <CardHeader title="3. Progress" description={`A first test model needs about ${d.firstModel} photos with each item and ${d.firstModel} without.`} />
-      <div className="grid grid-cols-1 gap-6 p-5 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3">
         {ITEMS.map((i) => (
           <div key={i.key}>
             <div className="mb-2 text-sm font-medium text-ink-100">{i.label}</div>

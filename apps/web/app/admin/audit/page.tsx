@@ -1,14 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { dateTime, humanize } from "@/lib/format";
+import { actionWords, dateTime, humanize } from "@/lib/format";
 import { Alert, Button, Card, EmptyState, Input, PageHeader, Select, Spinner, Table, Td, Th } from "@/components/ui";
 
 type Log = { id: string; action: string; target_type: string | null; ip: string | null; created_at: string; metadata: Record<string, unknown> | null; tenant_name: string | null; actor_name: string | null; actor_role: string | null };
 type Page = { logs: Log[]; more: boolean };
-
-/** "platform.tenant_created" → "Client created" */
-const words = (a: string) => { const t = (a.split(".").slice(1).join(" ") || a).replace(/_/g, " ").replace(/\btenant\b/g, "client").replace(/\b2fa\b/g, "two-factor"); return t[0]!.toUpperCase() + t.slice(1); };
 
 const details = (m: Log["metadata"]) => Object.entries(m ?? {}).filter(([, v]) => v !== null && typeof v !== "object").slice(0, 4).map(([k, v]) => `${humanize(k)}: ${String(v)}`).join(" · ");
 
@@ -44,7 +41,7 @@ export default function AuditPage() {
             <tbody>
               {data.logs.map((l) => (
                 <tr key={l.id}>
-                  <Td><div className="font-medium text-ink-100">{words(l.action)}</div><div className="max-w-md break-words text-xs text-ink-400">{details(l.metadata) || l.action}</div></Td>
+                  <Td><div className="font-medium text-ink-100">{actionWords(l.action)}</div><div className="max-w-md break-words text-xs text-ink-400">{details(l.metadata) || l.action}</div></Td>
                   <Td label="Who"><div>{l.actor_name ?? "System"}{l.actor_role && <div className="text-xs text-ink-400">{humanize(l.actor_role)}</div>}</div></Td>
                   <Td label="Client">{l.tenant_name ?? "Platform"}</Td>
                   <Td label="IP address" className="font-mono text-xs">{l.ip ?? "—"}</Td>
