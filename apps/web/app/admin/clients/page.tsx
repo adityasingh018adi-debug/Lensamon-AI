@@ -69,7 +69,7 @@ export default function ClientsPage() {
                     <Td className="text-right tabular-nums">{num(t.camera_count)} <span className="text-ink-400">/ {t.camera_limit ?? "—"}</span>
                       <div className="text-xs text-ink-400">{t.cameras_online} online</div></Td>
                     <Td>{date(t.current_period_end)}</Td>
-                    <Td className="text-right">{!t.deleted_at && t.subscription_status && <RenewPlan tenantId={t.id} name={t.name} status={t.subscription_status} onDone={reload} />}</Td>
+                    <Td>{!t.deleted_at && t.subscription_status && <div className="flex justify-end"><RenewPlan tenantId={t.id} name={t.name} status={t.subscription_status} onDone={reload} /></div>}</Td>
                   </tr>
                 ))}
               </tbody>
