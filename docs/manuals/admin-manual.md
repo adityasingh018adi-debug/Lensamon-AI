@@ -17,6 +17,7 @@ payments, storage, renewals due in 14 days, the largest clients, platform health
 
 ## Managing a client (Clients → client name)
 - **Edit**: company details, GSTIN, and internal notes (never visible to the client).
+- **Renew** (also in the Clients list): same plan and camera limit for 1 month, 3 months or 1 year. Days still left are kept; an ended plan starts again today. It records no payment; for money received use **Record payment**.
 - **Change plan**: closes the current subscription and starts a new one (history kept).
 - **Extend / limits**: add days, change the base camera limit or add extra cameras.
 - **Suspend**: requires a reason; signs all the client's users out immediately. **Activate** reverses it.

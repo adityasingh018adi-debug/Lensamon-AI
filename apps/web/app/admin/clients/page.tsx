@@ -6,6 +6,7 @@ import { useApi } from "@/lib/useApi";
 import { date, num } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Spinner, Alert, SubscriptionBadge, Table, Td, Th } from "@/components/ui";
 import { CreateClientModal } from "./CreateClientModal";
+import { RenewPlan } from "./RenewPlan";
 
 type Row = {
   id: string; name: string; slug: string; status: string; contact_email: string | null; city: string | null; created_at: string;
@@ -54,7 +55,7 @@ export default function ClientsPage() {
         ) : data && (
           <>
             <Table>
-              <thead><tr><Th>Client</Th><Th>Account</Th><Th>Plan</Th><Th>Subscription</Th><Th className="text-right">Cameras</Th><Th>Renews / ends</Th></tr></thead>
+              <thead><tr><Th>Client</Th><Th>Account</Th><Th>Plan</Th><Th>Subscription</Th><Th className="text-right">Cameras</Th><Th>Renews / ends</Th><Th className="relative"><span className="sr-only">Renew</span></Th></tr></thead>
               <tbody>
                 {data.tenants.map((t) => (
                   <tr key={t.id} className="hover:bg-ink-750/40">
@@ -68,6 +69,7 @@ export default function ClientsPage() {
                     <Td className="text-right tabular-nums">{num(t.camera_count)} <span className="text-ink-400">/ {t.camera_limit ?? "—"}</span>
                       <div className="text-xs text-ink-400">{t.cameras_online} online</div></Td>
                     <Td>{date(t.current_period_end)}</Td>
+                    <Td className="text-right">{!t.deleted_at && t.subscription_status && <RenewPlan tenantId={t.id} name={t.name} status={t.subscription_status} onDone={reload} />}</Td>
                   </tr>
                 ))}
               </tbody>

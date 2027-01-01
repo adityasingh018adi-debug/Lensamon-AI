@@ -8,6 +8,7 @@ import { useApi } from "@/lib/useApi";
 import { bytes, date, dateTime, humanize, num, relative, rupees } from "@/lib/format";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, Spinner, SubscriptionBadge, Table, Td, Th, Textarea } from "@/components/ui";
 import { InviteResult, SubscriptionFields, toSubscriptionBody, type Plan } from "../CreateClientModal";
+import { RenewPlan } from "../RenewPlan";
 import { RecordPayment } from "./RecordPayment";
 
 type Detail = {
@@ -79,6 +80,7 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
         <Card className="lg:col-span-2">
           <CardHeader title="Subscription" action={!deleted && (
             <div className="flex flex-wrap justify-end gap-2">
+              {s && <RenewPlan tenantId={id} name={t.name} status={s.effective_status} onDone={reload} />}
               {plans && <RecordPayment tenantId={id} plans={plans.plans} onDone={reload} />}
               {s && <Button variant="secondary" onClick={() => open("extend")}><CalendarPlus className="size-4" /> Extend / limits</Button>}
               <Button variant="secondary" onClick={() => open("plan")}>{s ? "Change plan" : "Assign plan"}</Button>
