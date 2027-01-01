@@ -51,7 +51,7 @@ const tag = (page, t) => page.evaluate((t) => {
 
   await step("admin opens AI set-up and sees plan features and the model", async () => {
     await login(admin, "admin@sunrise.demo");
-    await admin.goto(`${BASE}/app/ai`);
+    await admin.getByRole("link", { name: "AI set-up" }).click();
     await admin.getByText("Included in your plan").waitFor();
     await admin.getByText("YOLOX-Tiny").waitFor();
     await admin.getByRole("link", { name: CAM }).waitFor();
@@ -178,7 +178,7 @@ const tag = (page, t) => page.evaluate((t) => {
     await login(viewer, "viewer@sunrise.demo");
     await viewer.goto(`${BASE}/app/alerts?`); await viewer.getByRole("combobox").first().selectOption("all");
     await viewer.getByText(/No alerts match these filters|No open alerts/).waitFor();
-    if (await viewer.getByRole("link", { name: "AI detection" }).count()) throw new Error("viewer sees AI set-up");
+    if (await viewer.getByRole("link", { name: "AI set-up" }).count()) throw new Error("viewer sees AI set-up");
     const r = await viewer.request.get(`${BASE}/api/tenant/alerts/${alertUrl.split("/").pop()}`);
     if (r.status() !== 404) throw new Error(`viewer got ${r.status()} for the alert`);
     await vctx.close();

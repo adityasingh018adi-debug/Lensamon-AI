@@ -98,8 +98,8 @@ const step = async (name, fn) => { try { await fn(); results.push(["PASS", name]
     await viewer.goto(`${BASE}/login`); await viewer.fill("input[name=email]", "viewer@sunrise.demo"); await viewer.fill("input[name=password]", DEMO_PASSWORD);
     await viewer.getByRole("button", { name: "Sign in" }).click(); await viewer.waitForURL(`${BASE}/app`);
     await viewer.getByText("authorised to view").waitFor();
-    if (await viewer.getByRole("link", { name: "Team", exact: true }).count()) throw new Error("viewer can see Users nav");
-    if (await viewer.getByRole("link", { name: /Subscription|Plan and billing/ }).count()) throw new Error("viewer can see billing nav");
+    if (await viewer.getByRole("link", { name: "Users & access" }).count()) throw new Error("viewer can see Users nav");
+    if (await viewer.getByRole("link", { name: /Subscription/ }).count()) throw new Error("viewer can see billing nav");
     await viewer.goto(`${BASE}/app/users`); await viewer.getByText("You do not have permission").waitFor(); });
 
   // ---------------- Suspension ends sessions

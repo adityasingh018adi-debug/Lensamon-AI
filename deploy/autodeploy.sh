@@ -38,7 +38,7 @@ old=$(cat "$MARK" 2>/dev/null || true)
 if [ "$new" = "$old" ] && [ "$MODE" != --all ]; then [ -z "$MODE" ] || say "already up to date"; exit 0; fi
 
 if [ -n "$old" ] && [ "$MODE" != --all ]; then
-  other=$(git diff --name-only "$old" "$new" -- . ':!apps/web' ':!apps/edge' ':!apps/api/test' ':!docs' ':!*.md' ':!deploy/autodeploy.sh')
+  other=$(git diff --name-only "$old" "$new" -- . ':!apps/web' ':!apps/edge' ':!apps/api/test' ':!e2e' ':!docs' ':!*.md' ':!deploy/autodeploy.sh')
   if [ -n "$other" ]; then
     say "waiting: ${new:0:7} changes more than the website. Run: bash $REPO/deploy/autodeploy.sh --all"
     exit 0

@@ -78,7 +78,7 @@ const FAKE_CHECKOUT = `
 
   await step("client sees an honest 'not set up' message before seller details exist", async () => {
     await login(client, "admin@sunrise.demo", DEMO_PASSWORD, "/app");
-    await client.goto(`${BASE}/app/subscription`);
+    await client.getByRole("link", { name: "Subscription & billing" }).click();
     await client.getByText("Online payment is not set up yet").first().waitFor();
     await client.getByText("Razorpay test mode").waitFor();
     await tag(client, "Lab · Razorpay test stub"); await client.screenshot({ path: `${OUT}/01-client-not-set-up.png` });
@@ -86,7 +86,7 @@ const FAKE_CHECKOUT = `
 
   await step("Super Admin sees billing is off and fills the seller invoice details", async () => {
     await login(owner, OWNER, OWNER_PW, "/admin");
-    await owner.goto(`${BASE}/admin/billing`);
+    await owner.getByRole("link", { name: "Billing" }).click();
     await owner.getByText("Not collecting payments").waitFor();
     await owner.getByLabel("Legal name").fill("Lensmon AI Lab Private Limited");
     await owner.getByLabel("GSTIN").fill("29ABCDE1234F1Z5");
@@ -163,7 +163,7 @@ const FAKE_CHECKOUT = `
   });
 
   await step("Super Admin sees the payment, refunds part of it, and finds the invoice and webhook", async () => {
-    await owner.goto(`${BASE}/admin/payments`);
+    await owner.getByRole("link", { name: "Payments" }).click();
     await owner.getByText(lastPayment.payment.id).waitFor();
     await owner.getByRole("row", { name: new RegExp(lastPayment.payment.id) }).getByRole("button", { name: "Refund" }).click();
     await owner.getByLabel(/Amount/).fill("100");
@@ -172,7 +172,7 @@ const FAKE_CHECKOUT = `
     await owner.getByText(/Refund processed/).waitFor();
     await owner.getByText("Partially Refunded").first().waitFor();
     await owner.screenshot({ path: `${OUT}/08-admin-payments-refund.png` });
-    await owner.goto(`${BASE}/admin/billing`);
+    await owner.getByRole("link", { name: "Billing" }).click();
     await owner.getByRole("tab", { name: "Invoices" }).click();
     await owner.getByText(invoiceNumber).waitFor();
     await owner.getByRole("tab", { name: "Webhooks" }).click();
@@ -181,7 +181,7 @@ const FAKE_CHECKOUT = `
   });
 
   await step("Super Admin records a bank transfer for another client and an invoice is issued", async () => {
-    await owner.getByRole("link", { name: "Clients", exact: true }).first().click();
+    await owner.getByRole("link", { name: "Clients" }).click();
     await owner.getByRole("link", { name: /Northstar/ }).first().click();
     await owner.getByRole("button", { name: "Record payment" }).click();
     await owner.getByLabel("Plan").selectOption("starter");
@@ -198,7 +198,7 @@ const FAKE_CHECKOUT = `
     const vctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const v = await newPage(vctx);
     await login(v, "viewer@sunrise.demo", DEMO_PASSWORD, "/app");
-    if (await v.getByRole("link", { name: "Plan and billing" }).count()) throw new Error("viewer sees the billing link");
+    if (await v.getByRole("link", { name: "Subscription & billing" }).count()) throw new Error("viewer sees the billing link");
     const r = await v.request.get(`${BASE}/api/tenant/billing`);
     if (r.status() !== 403) throw new Error(`viewer got ${r.status()}`);
     await vctx.close();
