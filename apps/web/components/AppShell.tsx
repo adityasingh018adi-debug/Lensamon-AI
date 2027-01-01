@@ -9,7 +9,7 @@ import { CommandSearch } from "./CommandSearch";
 import { cx } from "./ui";
 import { useSession } from "@/lib/session";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon; group?: string; show?: boolean };
+export type NavItem = { href: string; label: string; icon: LucideIcon; group?: string; show?: boolean; /** Name in the phone bar at the bottom; only items with one are shown there. */ tab?: string };
 
 const initials = (name: string) => name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
 
@@ -96,7 +96,7 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
       )}
       <div className={cx("transition-[padding] duration-200", slim ? "lg:pl-[72px]" : "lg:pl-64")}>
         <header className="lm-glass sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-ink-700 px-3 sm:px-6">
-          <button className="rounded-md p-2 text-ink-200 lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu className="size-5" /></button>
+          <Link href={items[0]?.href ?? "/"} className="shrink-0 lg:hidden" aria-label="Lensmon AI, overview"><LogoMark size={32} /></Link>
           <button className="hidden rounded-md p-2 text-ink-300 hover:bg-ink-800 hover:text-white lg:block" onClick={toggle} aria-label={slim ? "Expand sidebar" : "Collapse sidebar"} title={slim ? "Expand sidebar" : "Collapse sidebar"}>
             {slim ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
           </button>
@@ -128,8 +128,14 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
             </div>
           </div>
         </header>
-        <main id="main" key={pathname} className="lm-page mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main id="main" key={pathname} className="lm-page mx-auto max-w-[1440px] px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-8">{children}</main>
       </div>
+      <nav aria-label="Quick" className="lm-glass fixed inset-x-0 bottom-0 z-30 flex border-t border-ink-700 pb-[env(safe-area-inset-bottom)] print:hidden lg:hidden">
+        {items.filter((n) => n.tab).map((n) => { const Icon = n.icon, on = n.href === active; return (
+          <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined} className={cx("relative flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium", on ? "text-white" : "text-ink-300")}>
+            {on && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-accent-400" aria-hidden />}<Icon className={cx("size-5", on && "text-accent-400")} aria-hidden />{n.tab}</Link>); })}
+        <button onClick={() => setOpen(true)} aria-expanded={open} className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-300"><Menu className="size-5" aria-hidden />Menu</button>
+      </nav>
       {search && <CommandSearch pages={items} cameras={!!me.tenant} onClose={() => setSearch(false)} />}
     </div>
   );

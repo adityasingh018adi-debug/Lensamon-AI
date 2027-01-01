@@ -23,7 +23,7 @@ function CheckStrip({ checks }: { checks: string[] | null }) {
   const ok = checks.filter((c) => c === "online").length;
   return (
     <div className="flex items-center gap-2">
-      <div className="flex h-4 items-end gap-[2px]" aria-hidden>
+      <div className="flex h-4 min-w-0 items-end gap-[2px]" aria-hidden>
         {checks.map((s, i) => <span key={i} title={STATUS[s as CameraStatus]?.label ?? s} className="h-full w-1.5 rounded-[2px]" style={{ background: CHECK_COLOR[s] ?? "#6b7b98" }} />)}
       </div>
       <span className="sr-only">{ok} of {checks.length} recent checks succeeded</span>
@@ -67,17 +67,17 @@ export default function HealthPage() {
           </Card>
           <Card className="lg:col-span-2">
             <CardHeader title="Cameras" description="Problems first. The strip shows the last 30 checks, oldest on the left." />
-            <Table>
+            <Table stack>
               <thead><tr><Th>Camera</Th><Th>Status</Th><Th>Recent checks</Th><Th className="text-right">Uptime 24 h</Th><Th className="text-right">7 days</Th><Th className="text-right">Response</Th><Th>Last check</Th></tr></thead>
               <tbody>{data.cameras.map((c) => (
                 <tr key={c.id}>
                   <Td><Link href={`/app/cameras/${c.id}`} className="font-medium text-ink-100 hover:text-accent-300">{c.name}</Link><div className="text-xs text-ink-400">{c.branch_name} · {c.connection_mode === "edge" ? "Edge" : "Direct"}</div></Td>
-                  <Td><CameraStatusBadge status={c.status} />{c.last_error_message && c.status !== "online" && <div className="mt-1 max-w-56 text-xs text-ink-400">{c.last_error_message}</div>}</Td>
-                  <Td><CheckStrip checks={c.recent} /></Td>
-                  <Td className="text-right tabular-nums">{c.uptime_24h === null ? "—" : `${c.uptime_24h}%`}</Td>
-                  <Td className="text-right tabular-nums">{c.uptime_7d === null ? "—" : `${c.uptime_7d}%`}</Td>
-                  <Td className="text-right tabular-nums text-xs">{c.avg_latency_ms === null ? "—" : `${c.avg_latency_ms} ms`}</Td>
-                  <Td className="whitespace-nowrap text-xs">{relative(c.last_health_check_at)}</Td>
+                  <Td label="Status"><CameraStatusBadge status={c.status} />{c.last_error_message && c.status !== "online" && <div className="mt-1 max-w-56 text-xs text-ink-400">{c.last_error_message}</div>}</Td>
+                  <Td label="Recent checks"><CheckStrip checks={c.recent} /></Td>
+                  <Td label="Uptime 24 h" className="text-right tabular-nums">{c.uptime_24h === null ? "—" : `${c.uptime_24h}%`}</Td>
+                  <Td label="7 days" className="text-right tabular-nums">{c.uptime_7d === null ? "—" : `${c.uptime_7d}%`}</Td>
+                  <Td label="Response" className="text-right tabular-nums text-xs">{c.avg_latency_ms === null ? "—" : `${c.avg_latency_ms} ms`}</Td>
+                  <Td label="Last check" className="whitespace-nowrap text-xs">{relative(c.last_health_check_at)}</Td>
                 </tr>
               ))}</tbody>
             </Table>
@@ -91,15 +91,15 @@ export default function HealthPage() {
       {data.edgeDevices.length > 0 && (
         <Card className="mt-4">
           <CardHeader title="Edge devices" description="Considered offline after 3 minutes without contact." action={<Link href="/app/cameras/edge" className="text-xs text-accent-300 hover:underline">Manage</Link>} />
-          <Table>
+          <Table stack>
             <thead><tr><Th>Device</Th><Th>Status</Th><Th className="text-right">Cameras</Th><Th>Last contact</Th><Th>Version</Th></tr></thead>
             <tbody>{data.edgeDevices.map((e) => (
               <tr key={e.id}>
                 <Td><span className="inline-flex items-center gap-2 text-ink-100"><Router className="size-4 text-ink-400" aria-hidden />{e.name}</span><div className="text-xs text-ink-400">{e.branch_name}</div></Td>
-                <Td>{e.status === "pending" ? <Badge>Not enrolled</Badge> : edgeOnline(e) ? <Badge tone="good" dot>Online</Badge> : <Badge tone="critical" dot>Offline</Badge>}</Td>
-                <Td className="text-right tabular-nums">{e.cameras}</Td>
-                <Td className="text-xs">{relative(e.last_seen_at)}</Td>
-                <Td className="text-xs">{e.agent_version ?? "—"}</Td>
+                <Td label="Status">{e.status === "pending" ? <Badge>Not enrolled</Badge> : edgeOnline(e) ? <Badge tone="good" dot>Online</Badge> : <Badge tone="critical" dot>Offline</Badge>}</Td>
+                <Td label="Cameras" className="text-right tabular-nums">{e.cameras}</Td>
+                <Td label="Last contact" className="text-xs">{relative(e.last_seen_at)}</Td>
+                <Td label="Version" className="text-xs">{e.agent_version ?? "—"}</Td>
               </tr>
             ))}</tbody>
           </Table>

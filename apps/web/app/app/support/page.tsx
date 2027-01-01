@@ -35,18 +35,18 @@ export default function SupportPage() {
         </EmptyState></Card>
       ) : (
         <Card>
-          <Table>
+          <Table stack>
             <thead><tr><Th>Ticket</Th><Th>Subject</Th><Th>Category</Th><Th>Priority</Th><Th>Status</Th><Th>Last update</Th></tr></thead>
             <tbody>
               {data.tickets.map((t) => (
                 <tr key={t.id} className="border-t border-ink-700/60">
-                  <Td className="tabular-nums text-ink-300">#{t.ticket_no}</Td>
-                  <Td><Link href={`/app/support/${t.id}`} className="font-medium text-accent-300 hover:underline">{t.subject}</Link>
+                  <Td label="Ticket" className="tabular-nums text-ink-300">#{t.ticket_no}</Td>
+                  <Td label="Subject"><Link href={`/app/support/${t.id}`} className="font-medium text-accent-300 hover:underline">{t.subject}</Link>
                     <div className="text-xs text-ink-400">{t.created_by_name ?? "Former user"} · {t.messages} message{t.messages === 1 ? "" : "s"}</div></Td>
-                  <Td className="text-ink-300">{categoryLabel(t.category)}</Td>
-                  <Td><PriorityBadge priority={t.priority} /></Td>
-                  <Td><TicketStatus status={t.status} /></Td>
-                  <Td className="text-ink-300">{relative(t.last_message_at)}</Td>
+                  <Td label="Category" className="text-ink-300">{categoryLabel(t.category)}</Td>
+                  <Td label="Priority"><PriorityBadge priority={t.priority} /></Td>
+                  <Td label="Status"><TicketStatus status={t.status} /></Td>
+                  <Td label="Last update" className="text-ink-300">{relative(t.last_message_at)}</Td>
                 </tr>
               ))}
             </tbody>

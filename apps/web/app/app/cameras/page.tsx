@@ -56,7 +56,7 @@ export default function CamerasPage() {
   return (
     <>
       <PageHeader title="Cameras"
-        description={manage ? "Add, test and manage your cameras. Credentials are encrypted and never shown again." : "Cameras you have access to."}
+        description={manage ? "Add, test and manage your cameras." : "Cameras you have access to."}
         actions={manage && <>
           <ButtonLink href="/app/cameras/rules" variant="secondary"><ListChecks className="size-4" /> Standard rules</ButtonLink>
           <ButtonLink href="/app/cameras/edge" variant="secondary"><Router className="size-4" /> Edge devices</ButtonLink>
@@ -106,21 +106,21 @@ export default function CamerasPage() {
               !manage ? "Ask your company administrator to give you access to cameras." : undefined}
           </EmptyState>
         ) : (
-          <Table>
+          <Table stack>
             <thead><tr><Th className="w-8"><span className="sr-only">Favourite</span></Th><Th>Camera</Th><Th>Branch</Th><Th>Status</Th><Th>Connection</Th><Th>Video</Th><Th>Last check</Th><Th></Th></tr></thead>
             <tbody>
               {list.data.cameras.map((c) => (
                 <tr key={c.id} className="hover:bg-ink-750/40">
-                  <Td><button onClick={() => toggleFav(c)} aria-label={c.is_favourite ? `Remove ${c.name} from favourites` : `Add ${c.name} to favourites`} aria-pressed={c.is_favourite}>
+                  <Td className="max-sm:float-right"><button className="max-sm:p-2" onClick={() => toggleFav(c)} aria-label={c.is_favourite ? `Remove ${c.name} from favourites` : `Add ${c.name} to favourites`} aria-pressed={c.is_favourite}>
                     <Star className={cx("size-4", c.is_favourite ? "fill-warning text-warning" : "text-ink-400 hover:text-ink-200")} /></button></Td>
                   <Td><Link href={`/app/cameras/${c.id}`} className="font-medium text-ink-100 hover:text-accent-300">{c.name}</Link>
                     {c.location && <div className="text-xs text-ink-400">{c.location}</div>}</Td>
-                  <Td>{c.branch_name}</Td>
-                  <Td><CameraStatusBadge status={c.status} />
+                  <Td label="Branch">{c.branch_name}</Td>
+                  <Td label="Status"><CameraStatusBadge status={c.status} />
                     {c.last_error_message && c.status !== "online" && <div className="mt-1 max-w-64 text-xs text-ink-400">{c.last_error_message}</div>}</Td>
-                  <Td className="text-xs">{c.connection_mode === "edge" ? <>Edge{c.edge_device_name ? <div className="text-ink-400">{c.edge_device_name}</div> : null}</> : "Direct"}</Td>
-                  <Td className="whitespace-nowrap text-xs">{c.resolution ? `${c.resolution.replace("x", "×")}` : "—"}{c.video_codec ? <div className="text-ink-400">{c.video_codec}{c.fps ? ` · ${c.fps} fps` : ""}</div> : null}</Td>
-                  <Td className="whitespace-nowrap text-xs">{relative(c.last_health_check_at)}</Td>
+                  <Td label="Connection" className="text-xs">{c.connection_mode === "edge" ? <>Edge{c.edge_device_name ? <div className="text-ink-400">{c.edge_device_name}</div> : null}</> : "Direct"}</Td>
+                  <Td label="Video" className="whitespace-nowrap text-xs">{c.resolution ? `${c.resolution.replace("x", "×")}` : "—"}{c.video_codec ? <div className="text-ink-400">{c.video_codec}{c.fps ? ` · ${c.fps} fps` : ""}</div> : null}</Td>
+                  <Td label="Last check" className="whitespace-nowrap text-xs">{relative(c.last_health_check_at)}</Td>
                   <Td className="whitespace-nowrap text-right">
                     <ButtonLink href={`/app/cameras/${c.id}`} variant="ghost" aria-label={`Watch ${c.name}`}><MonitorPlay className="size-4" /></ButtonLink>
                     {manage && <>

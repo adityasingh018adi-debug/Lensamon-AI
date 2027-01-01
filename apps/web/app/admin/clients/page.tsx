@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { useApi } from "@/lib/useApi";
-import { date, num } from "@/lib/format";
+import { date, daysUntil, num } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Spinner, Alert, SubscriptionBadge, Table, Td, Th } from "@/components/ui";
 import { CreateClientModal } from "./CreateClientModal";
 import { RenewPlan } from "./RenewPlan";
@@ -14,6 +14,15 @@ type Row = {
   camera_limit: number | null; camera_count: number; cameras_online: number;
 };
 type List = { total: number; page: number; pageSize: number; tenants: Row[] };
+
+const initials = (n: string) => n.replace(/\[.*?\]/g, "").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
+/** Says it only when it matters: ended, or within two weeks. */
+function Ending({ at }: { at: string | null }) {
+  if (!at) return null;
+  const d = daysUntil(at);
+  return d > 14 ? null : <div className={d <= 0 ? "text-xs text-critical" : d <= 5 ? "text-xs text-warning" : "text-xs text-ink-400"}>{d < 0 ? `${-d} day${d === -1 ? "" : "s"} ago` : d === 0 ? "today" : `in ${d} day${d === 1 ? "" : "s"}`}</div>;
+}
 
 export default function ClientsPage() {
   const [search, setSearch] = useState("");
@@ -54,22 +63,24 @@ export default function ClientsPage() {
           </EmptyState>
         ) : data && (
           <>
-            <Table>
-              <thead><tr><Th>Client</Th><Th>Account</Th><Th>Plan</Th><Th>Subscription</Th><Th className="text-right">Cameras</Th><Th>Renews / ends</Th><Th className="relative"><span className="sr-only">Renew</span></Th></tr></thead>
+            <Table stack>
+              <thead><tr><Th>Client</Th><Th>Account</Th><Th>Plan</Th><Th>Subscription</Th><Th>Cameras</Th><Th>Renews / ends</Th><Th className="relative"><span className="sr-only">Renew</span></Th></tr></thead>
               <tbody>
                 {data.tenants.map((t) => (
                   <tr key={t.id} className="hover:bg-ink-750/40">
-                    <Td>
-                      <Link href={`/admin/clients/${t.id}`} className="font-medium text-ink-100 hover:text-accent-300">{t.name}</Link>
-                      <div className="text-xs text-ink-400">{t.contact_email ?? t.slug}{t.city ? ` · ${t.city}` : ""}</div>
+                    <Td><div className="flex items-center gap-3">
+                      <span className="lm-tile size-9 text-xs font-semibold text-ink-100" aria-hidden>{initials(t.name)}</span>
+                      <div className="min-w-0"><Link href={`/admin/clients/${t.id}`} className="font-medium text-ink-100 hover:text-accent-300">{t.name}</Link>
+                      <div className="break-words text-xs text-ink-400">{t.contact_email ?? t.slug}{t.city ? ` · ${t.city}` : ""}</div></div></div>
                     </Td>
-                    <Td>{t.deleted_at ? <Badge tone="critical">Deleted</Badge> : t.status === "active" ? <Badge tone="good" dot>Active</Badge> : <Badge tone="critical" dot>Suspended</Badge>}</Td>
-                    <Td>{t.plan_name ?? "—"}</Td>
-                    <Td><SubscriptionBadge status={t.subscription_status} /></Td>
-                    <Td className="text-right tabular-nums">{num(t.camera_count)} <span className="text-ink-400">/ {t.camera_limit ?? "—"}</span>
-                      <div className="text-xs text-ink-400">{t.cameras_online} online</div></Td>
-                    <Td>{date(t.current_period_end)}</Td>
-                    <Td>{!t.deleted_at && t.subscription_status && <div className="flex justify-end"><RenewPlan tenantId={t.id} name={t.name} status={t.subscription_status} onDone={reload} /></div>}</Td>
+                    <Td label="Account">{t.deleted_at ? <Badge tone="critical">Deleted</Badge> : t.status === "active" ? <Badge tone="good" dot>Active</Badge> : <Badge tone="critical" dot>Suspended</Badge>}</Td>
+                    <Td label="Plan">{t.plan_name ?? "—"}</Td>
+                    <Td label="Subscription"><SubscriptionBadge status={t.subscription_status} /></Td>
+                    <Td label="Cameras" className="tabular-nums"><div className="w-32"><div className="flex justify-between gap-2"><span>{num(t.camera_count)} <span className="text-ink-400">of {t.camera_limit ?? "—"}</span></span>
+                      <span className={t.camera_count && t.cameras_online < t.camera_count ? "text-xs text-warning" : "text-xs text-ink-400"}>{t.cameras_online} online</span></div>
+                      {!!t.camera_limit && <div className="lm-well mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink-900"><div className="h-full rounded-full bg-accent-500" style={{ width: `${Math.min(100, (t.camera_count / t.camera_limit) * 100)}%` }} /></div>}</div></Td>
+                    <Td label="Renews / ends"><div>{date(t.current_period_end)}<Ending at={t.current_period_end} /></div></Td>
+                    <Td>{!t.deleted_at && t.subscription_status && <div className="flex sm:justify-end"><RenewPlan tenantId={t.id} name={t.name} status={t.subscription_status} onDone={reload} /></div>}</Td>
                   </tr>
                 ))}
               </tbody>

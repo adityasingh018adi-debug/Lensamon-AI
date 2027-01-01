@@ -262,10 +262,10 @@ export default function SubscriptionPage() {
         <Card className="lg:col-span-2">
           <CardHeader title="Invoices" description="GST invoices for your payments. Open one to print or save it as PDF." />
           {data.invoices.length === 0 ? <EmptyState icon={<FileText className="size-6" />} title="No invoices yet" /> : (
-            <Table><thead><tr><Th>Number</Th><Th>Date</Th><Th>Period</Th><Th>Status</Th><Th className="text-right">Total</Th></tr></thead>
+            <Table stack><thead><tr><Th>Number</Th><Th>Date</Th><Th>Period</Th><Th>Status</Th><Th className="text-right">Total</Th></tr></thead>
               <tbody>{data.invoices.map((i) => (
-                <tr key={i.id}><Td><Link className="font-mono text-accent-300 hover:underline" href={`/app/subscription/invoices/${i.id}`}>{i.invoice_number}</Link></Td><Td>{date(i.issued_at)}</Td>
-                  <Td className="text-xs">{i.period_start ? `${date(i.period_start)} – ${date(i.period_end)}` : "—"}</Td><Td>{humanize(i.status)}</Td><Td className="text-right tabular-nums">{money(i.total_paise)}</Td></tr>
+                <tr key={i.id}><Td label="Number"><Link className="font-mono text-accent-300 hover:underline" href={`/app/subscription/invoices/${i.id}`}>{i.invoice_number}</Link></Td><Td label="Date">{date(i.issued_at)}</Td>
+                  <Td label="Period" className="text-xs">{i.period_start ? `${date(i.period_start)} – ${date(i.period_end)}` : "—"}</Td><Td label="Status">{humanize(i.status)}</Td><Td label="Total" className="text-right tabular-nums">{money(i.total_paise)}</Td></tr>
               ))}</tbody></Table>
           )}
         </Card>

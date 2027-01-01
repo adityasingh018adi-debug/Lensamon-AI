@@ -13,11 +13,11 @@ export default function ActivityPage() {
     <>
       <PageHeader title="Activity log" description="Sign-ins and changes in your company account (latest 100)." />
       <Card>
-        <Table>
+        <Table stack>
           <thead><tr><Th>Time</Th><Th>Action</Th><Th>By</Th><Th>IP</Th></tr></thead>
           <tbody>{data.logs.map((l) => (
-            <tr key={l.id}><Td className="whitespace-nowrap">{dateTime(l.created_at)}</Td><Td className="font-mono text-xs text-ink-100">{l.action}</Td>
-              <Td>{l.actor_name ?? (l.actor_role === "super_admin" ? "Lensmon AI support" : "—")}</Td><Td className="font-mono text-xs">{l.ip ?? "—"}</Td></tr>
+            <tr key={l.id}><Td label="Time" className="whitespace-nowrap">{dateTime(l.created_at)}</Td><Td label="Action" className="font-mono text-xs text-ink-100">{l.action}</Td>
+              <Td label="By">{l.actor_name ?? (l.actor_role === "super_admin" ? "Lensmon AI support" : "—")}</Td><Td label="IP" className="font-mono text-xs">{l.ip ?? "—"}</Td></tr>
           ))}</tbody>
         </Table>
       </Card>

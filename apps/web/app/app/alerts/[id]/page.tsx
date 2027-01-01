@@ -142,15 +142,15 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Detections in this alert" description="Newest first (up to 100). Click a row with a snapshot to view it." />
-          <Table>
+          <Table stack>
             <thead><tr><Th>Time</Th><Th>What</Th><Th className="text-right">Confidence</Th><Th>Model</Th><Th /></tr></thead>
             <tbody>
               {events.map((e) => (
                 <tr key={e.id} className={e.snapshot_url ? "cursor-pointer hover:bg-ink-800/60" : undefined} onClick={() => e.snapshot_url && setShown(e.snapshot_url)}>
-                  <Td className="whitespace-nowrap text-xs">{dateTime(e.frame_ts)}</Td>
-                  <Td className="text-xs">{e.message ?? humanize(e.label ?? "")}</Td>
-                  <Td className="text-right tabular-nums text-xs">{e.label === "people_low" ? "–" : `${Math.round(e.confidence * 100)}%`}</Td>
-                  <Td className="text-xs text-ink-400">{e.model_name ? `${e.model_name} ${e.model_version ?? ""}` : "—"}{e.inference_ms !== null ? ` · ${e.inference_ms} ms` : ""}</Td>
+                  <Td label="Time" className="whitespace-nowrap text-xs">{dateTime(e.frame_ts)}</Td>
+                  <Td label="What" className="text-xs">{e.message ?? humanize(e.label ?? "")}</Td>
+                  <Td label="Confidence" className="text-right tabular-nums text-xs">{e.label === "people_low" ? "–" : `${Math.round(e.confidence * 100)}%`}</Td>
+                  <Td label="Model" className="text-xs text-ink-400">{e.model_name ? `${e.model_name} ${e.model_version ?? ""}` : "—"}{e.inference_ms !== null ? ` · ${e.inference_ms} ms` : ""}</Td>
                   <Td className="text-xs">{e.snapshot_url ? (shown === e.snapshot_url ? "Showing" : "View") : ""}</Td>
                 </tr>
               ))}

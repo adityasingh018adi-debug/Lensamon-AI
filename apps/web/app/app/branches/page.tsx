@@ -39,16 +39,16 @@ export default function BranchesPage() {
             Add each site you monitor, such as a store, office or warehouse.
           </EmptyState>
         ) : (
-          <Table>
+          <Table stack>
             <thead><tr><Th>Branch</Th><Th>Location</Th><Th>Contact</Th><Th className="text-right">Cameras</Th><Th>Status</Th>{manage && <Th></Th>}</tr></thead>
             <tbody>
               {data.branches.map((x) => (
                 <tr key={x.id}>
                   <Td><div className="font-medium text-ink-100">{x.name}</div>{x.code && <div className="font-mono text-xs text-ink-400">{x.code}</div>}</Td>
-                  <Td>{[x.city, x.state].filter(Boolean).join(", ") || "—"}</Td>
-                  <Td>{x.contact_name ?? "—"}{x.contact_phone && <div className="text-xs text-ink-400">{x.contact_phone}</div>}</Td>
-                  <Td className="text-right tabular-nums">{x.camera_count}</Td>
-                  <Td>{x.is_active ? <Badge tone="good" dot>Active</Badge> : <Badge>Inactive</Badge>}</Td>
+                  <Td label="Location">{[x.city, x.state].filter(Boolean).join(", ") || "—"}</Td>
+                  <Td label="Contact">{x.contact_name ?? "—"}{x.contact_phone && <div className="text-xs text-ink-400">{x.contact_phone}</div>}</Td>
+                  <Td label="Cameras" className="text-right tabular-nums">{x.camera_count}</Td>
+                  <Td label="Status">{x.is_active ? <Badge tone="good" dot>Active</Badge> : <Badge>Inactive</Badge>}</Td>
                   {manage && <Td className="whitespace-nowrap text-right">
                     <Button variant="ghost" onClick={() => { setFormError(null); setEditing(x); }} aria-label={`Edit ${x.name}`}><Pencil className="size-4" /></Button>
                     <Button variant="ghost" onClick={() => { setFormError(null); setDeleting(x); }} aria-label={`Delete ${x.name}`}><Trash2 className="size-4 text-critical" /></Button>

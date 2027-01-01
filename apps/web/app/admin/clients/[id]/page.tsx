@@ -79,7 +79,7 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title="Subscription" action={!deleted && (
-            <div className="flex flex-wrap justify-end gap-2">
+            <div className="flex flex-wrap gap-2 sm:justify-end">
               {s && <RenewPlan tenantId={id} name={t.name} status={s.effective_status} onDone={reload} />}
               {plans && <RecordPayment tenantId={id} plans={plans.plans} onDone={reload} />}
               {s && <Button variant="secondary" onClick={() => open("extend")}><CalendarPlus className="size-4" /> Extend / limits</Button>}
@@ -111,16 +111,16 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
 
         <Card className="lg:col-span-2">
           <CardHeader title="Users" action={!deleted && <Button variant="secondary" onClick={() => open("invite")}><UserPlus className="size-4" /> Invite admin</Button>} />
-          <Table>
+          <Table stack>
             <thead><tr><Th>Name</Th><Th>Role</Th><Th>Status</Th><Th>Two-factor</Th><Th>Last sign-in</Th><Th></Th></tr></thead>
             <tbody>
               {data.users.map((u) => (
                 <tr key={u.id}>
                   <Td><div className="text-ink-100">{u.full_name}</div><div className="text-xs text-ink-400">{u.email}</div></Td>
-                  <Td>{u.is_owner ? <Badge tone="accent">Owner</Badge> : roleName(u)}</Td>
-                  <Td><Badge tone={u.status === "active" ? "good" : u.status === "invited" ? "accent" : "neutral"}>{humanize(u.status)}</Badge></Td>
-                  <Td>{u.totp_enabled ? <Badge tone="good">On</Badge> : <span className="text-xs text-ink-400">Off</span>}</Td>
-                  <Td>{relative(u.last_login_at)}</Td>
+                  <Td label="Role">{u.is_owner ? <Badge tone="accent">Owner</Badge> : roleName(u)}</Td>
+                  <Td label="Status"><Badge tone={u.status === "active" ? "good" : u.status === "invited" ? "accent" : "neutral"}>{humanize(u.status)}</Badge></Td>
+                  <Td label="Two-factor">{u.totp_enabled ? <Badge tone="good">On</Badge> : <span className="text-xs text-ink-400">Off</span>}</Td>
+                  <Td label="Last sign-in">{relative(u.last_login_at)}</Td>
                   <Td className="whitespace-nowrap text-right">{u.totp_enabled && !deleted && (
                     <Button variant="ghost" title="Reset two-factor (lost phone)" onClick={() => {
                       if (window.confirm(`Reset two-factor sign-in for ${u.full_name}? Verify their identity first. They will be signed out and emailed.`)) {
@@ -154,12 +154,12 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
 
         <Card className="lg:col-span-2">
           <CardHeader title="Subscription history" />
-          <Table>
+          <Table stack>
             <thead><tr><Th>Plan</Th><Th>Status</Th><Th>Cycle</Th><Th>Price</Th><Th>Period</Th></tr></thead>
             <tbody>
               {data.history.map((h) => (
-                <tr key={h.id}><Td>{h.plan_name}</Td><Td>{humanize(h.status)}</Td><Td>{humanize(h.billing_cycle)}</Td><Td>{rupees(h.price_paise)}</Td>
-                  <Td>{date(h.current_period_start)} – {date(h.current_period_end)}</Td></tr>
+                <tr key={h.id}><Td>{h.plan_name}</Td><Td label="Status">{humanize(h.status)}</Td><Td label="Cycle">{humanize(h.billing_cycle)}</Td><Td label="Price">{rupees(h.price_paise)}</Td>
+                  <Td label="Period">{date(h.current_period_start)} – {date(h.current_period_end)}</Td></tr>
               ))}
             </tbody>
           </Table>

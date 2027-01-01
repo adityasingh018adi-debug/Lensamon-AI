@@ -48,16 +48,16 @@ export default function CameraHistory({ params }: { params: Promise<{ id: string
             {!tl ? <div className="p-5"><Spinner /></div> : tl.episodes.length === 0 ? (
               <p className="px-5 py-6 text-sm text-ink-400">No health checks for this camera in the period.</p>
             ) : (
-              <Table>
+              <Table stack>
                 <thead><tr><Th>From</Th><Th>Until</Th><Th>Status</Th><Th>Lasted</Th><Th>Detail</Th></tr></thead>
                 <tbody>
                   {tl.episodes.slice(0, shown).map((e) => (
                     <tr key={e.started_at} className="border-t border-ink-700/60">
-                      <Td className="whitespace-nowrap">{dateTime(e.started_at)}</Td>
-                      <Td className="whitespace-nowrap text-ink-300">{e.ended_at ? dateTime(e.ended_at) : "Latest status"}</Td>
-                      <Td><CameraStatusBadge status={e.status} /></Td>
-                      <Td className="whitespace-nowrap tabular-nums">{e.ended_at ? duration(e.started_at, e.ended_at) : "—"}</Td>
-                      <Td className="text-xs text-ink-300">{e.error_code ? humanize(e.error_code) : ""}{e.error_message ? ` · ${e.error_message}` : ""}</Td>
+                      <Td label="From" className="whitespace-nowrap">{dateTime(e.started_at)}</Td>
+                      <Td label="Until" className="whitespace-nowrap text-ink-300">{e.ended_at ? dateTime(e.ended_at) : "Latest status"}</Td>
+                      <Td label="Status"><CameraStatusBadge status={e.status} /></Td>
+                      <Td label="Lasted" className="whitespace-nowrap tabular-nums">{e.ended_at ? duration(e.started_at, e.ended_at) : "—"}</Td>
+                      <Td label="Detail" className="text-xs text-ink-300">{e.error_code ? humanize(e.error_code) : ""}{e.error_message ? ` · ${e.error_message}` : ""}</Td>
                     </tr>
                   ))}
                 </tbody>

@@ -5,7 +5,7 @@
 #   autodeploy.sh             (cron) deploy new website changes, if any
 #   autodeploy.sh --all       deploy everything by hand, including API, AI and database migrations
 #
-# The scheduled run only handles website changes (apps/web, apps/edge, docs). Anything else, such as API or database
+# The scheduled run only handles website changes (apps/web, apps/edge, docs, tests). Anything else, such as API or database
 # changes, waits for --all. A deploy counts as done only after it succeeds, so a failed one is retried.
 set -euo pipefail
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -38,7 +38,7 @@ old=$(cat "$MARK" 2>/dev/null || true)
 if [ "$new" = "$old" ] && [ "$MODE" != --all ]; then [ -z "$MODE" ] || say "already up to date"; exit 0; fi
 
 if [ -n "$old" ] && [ "$MODE" != --all ]; then
-  other=$(git diff --name-only "$old" "$new" -- . ':!apps/web' ':!apps/edge' ':!docs' ':!*.md' ':!deploy/autodeploy.sh')
+  other=$(git diff --name-only "$old" "$new" -- . ':!apps/web' ':!apps/edge' ':!apps/api/test' ':!docs' ':!*.md' ':!deploy/autodeploy.sh')
   if [ -n "$other" ]; then
     say "waiting: ${new:0:7} changes more than the website. Run: bash $REPO/deploy/autodeploy.sh --all"
     exit 0

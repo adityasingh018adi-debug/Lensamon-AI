@@ -1,17 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AlertOctagon, Bell, BrainCircuit, Building2, Camera, ClipboardCheck, ImageOff, MonitorPlay, Plus, ShieldCheck, Wifi, WifiOff } from "lucide-react";
+import { AlertOctagon, ArrowRight, Bell, BrainCircuit, Building2, Camera, CircleCheck, ClipboardCheck, ImageOff, MonitorPlay, Plus, ScanEye, ShieldCheck, Wifi, WifiOff, Wrench, type LucideIcon } from "lucide-react";
 import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
 import { date, daysUntil, num, relative } from "@/lib/format";
-import { Alert, ButtonLink, Card, CardHeader, EmptyState, PageHeader, Select, Skeleton, Stat, SubscriptionBadge } from "@/components/ui";
+import { Alert, ButtonLink, Card, CardHeader, EmptyState, PageHeader, Select, Skeleton, SubscriptionBadge, cx } from "@/components/ui";
 import { BarChart, HBarList, PercentLine } from "@/components/charts";
 import { PriorityBadge, TYPE_LABEL } from "@/components/ai";
 import { CameraNetwork, type NetCamera } from "@/components/CameraNetwork";
 import { Bar, Change, KIND, ScoreRing, type Compliance } from "@/components/compliance";
 import { CountUp } from "@/components/CountUp";
 import { CommandBar } from "@/components/CommandBar";
+import type { Round } from "@/components/camera-round";
 import { LivePlayer } from "@/components/camera";
 
 type Overview = {
@@ -38,12 +39,14 @@ export default function Dashboard() {
   const { data: o, error, reload } = useApi<Overview>(`/tenant/overview?${q}`);
   const alerts = useApi<{ alerts: AlertRow[] }>(can("alerts.view") ? `/tenant/alerts?limit=5&${q}` : null);
   const comp = useApi<Compliance>(can("reports.view") ? `/tenant/hygiene/compliance?days=7&${q}` : null);
-  const reloadAlerts = alerts.reload;
+  const tasks = useApi<{ counts: { open: number; overdue: number } }>(can("reports.view") ? `/tenant/tasks?show=overdue&${q}` : null);
+  const round = useApi<Round>(can("cameras.view") ? "/tenant/camera-round" : null);
+  const reloadAlerts = alerts.reload, reloadTasks = tasks.reload, reloadRound = round.reload;
   // Keeps the numbers current while someone is looking at the page.
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === "visible") { void reload(); void reloadAlerts(); } }, 30_000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") { void reload(); void reloadAlerts(); void reloadTasks(); void reloadRound(); } }, 30_000);
     return () => clearInterval(t);
-  }, [reload, reloadAlerts]);
+  }, [reload, reloadAlerts, reloadTasks, reloadRound]);
 
   if (!o) return error ? <Alert tone="critical">{error}</Alert> : <Loading />;
   const s = o.subscription, c = o.cameras, a = o.alerts, k = comp.data;
@@ -51,6 +54,16 @@ export default function Dashboard() {
   const diff = a.today - a.yesterday_by_now;
   const ai = !c.ai_enabled ? { value: "Off", sub: "No camera has AI on", tone: undefined } : c.ai_error ? { value: `${c.ai_active}/${c.ai_enabled}`, sub: `${c.ai_error} with a problem`, tone: "critical" as const }
     : { value: `${c.ai_active}/${c.ai_enabled}`, sub: c.ai_active === c.ai_enabled ? "All analysing now" : `${c.ai_enabled - c.ai_active} waiting for video`, tone: c.ai_active === c.ai_enabled ? "good" as const : "warning" as const };
+  const lookAt = round.data?.cameras.filter((x) => !branch || x.branch_id === branch), left = lookAt?.filter((x) => !x.review).length;
+  const down = c.offline + c.unstable, t = tasks.data?.counts;
+  // null: not loaded or failed. It is shown as "—", never as "nothing to do".
+  const todo: Item[] = [
+    ...(can("alerts.view") ? [{ href: "/app/alerts", icon: Bell, count: a.pending, label: "Alerts to answer", done: "No open alerts", sub: a.critical_open ? `${a.critical_open} critical` : "See the photo and reason", tone: a.critical_open ? "critical" as const : "warning" as const }] : []),
+    ...(c.total ? [{ href: "/app/health", icon: WifiOff, count: down || c.not_configured, label: !down ? "Not tested yet" : down === 1 ? "Camera with a problem" : "Cameras with a problem", done: "All cameras online",
+      sub: down ? [c.offline && `${c.offline} offline`, c.unstable && `${c.unstable} unstable`].filter(Boolean).join(", ") : "See if they connect", tone: down ? "critical" as const : "warning" as const }] : []),
+    ...(can("reports.view") ? [{ href: "/app/tasks", icon: Wrench, count: t?.overdue ?? null, label: t?.overdue === 1 ? "Late task" : "Late tasks", done: t?.open ? `${t.open} open, none late` : "No late tasks", sub: t ? `${t.open} open in all` : "", tone: "critical" as const }] : []),
+    ...(can("cameras.view") && lookAt?.length !== 0 ? [{ href: "/app/live/check", icon: ScanEye, count: left ?? null, label: left === 1 ? "Camera to check today" : "Cameras to check today", done: "Camera round done", sub: lookAt ? `${lookAt.length - (left ?? 0)} of ${lookAt.length} checked` : "", tone: "accent" as const }] : []),
+  ];
 
   return (
     <>
@@ -73,16 +86,14 @@ export default function Dashboard() {
             : <>Your administrator has not given you access to any cameras yet.</>}</Alert>}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Stat label="Total cameras" icon={<Camera className="size-4" />} value={<CountUp value={c.total} />} sub={s ? `of ${s.camera_limit} on your plan` : `${c.ai_enabled} with AI on`} />
-        <Stat label="Cameras online" icon={<Wifi className="size-4" />} tone={c.online ? "good" : undefined} value={<CountUp value={c.online} />} sub={c.unstable ? `${c.unstable} unstable` : c.total ? `${Math.round((c.online / c.total) * 100)}% of cameras` : "—"} />
-        <Stat label="Cameras offline" icon={<WifiOff className="size-4" />} tone={c.offline ? "critical" : undefined} value={<CountUp value={c.offline} />} sub={c.not_configured ? `${c.not_configured} not checked yet` : c.offline ? <Link className="underline" href="/app/health">See why</Link> : "Nothing offline"} />
-        <Stat label="AI processing" icon={<BrainCircuit className="size-4" />} tone={ai.tone} value={ai.value} sub={ai.sub} />
-        <Stat label="Open alerts" icon={<Bell className="size-4" />} tone={a.critical_open ? "critical" : a.pending ? "warning" : undefined} value={<CountUp value={a.pending} />} sub={a.critical_open ? `${a.critical_open} critical` : "waiting for someone"} />
-        <Stat label="Alerts today" icon={<AlertOctagon className="size-4" />} value={<CountUp value={a.today} />} sub={diff ? `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than this time yesterday` : "Same as this time yesterday"} />
-        <Stat label="Compliance, 7 days" icon={<ClipboardCheck className="size-4" />} value={k?.score != null ? <CountUp value={k.score} suffix="%" digits={k.score % 1 ? 1 : 0} /> : "—"} sub={k?.score != null ? `${num(k.passed)} of ${num(k.passed + k.failed)} checks passed` : "No checks recorded yet"} />
-        <Stat label="Active locations" icon={<Building2 className="size-4" />} value={<CountUp value={o.charts.branchHealth.filter((b) => b.cameras > 0).length} />} sub={`of ${o.charts.branchHealth.length} set up`} />
-      </div>
+      <ToDo items={todo} />
+
+      <Card className="mt-4 grid grid-cols-2 gap-x-6 gap-y-5 px-5 py-4 lg:grid-cols-4">
+        <Fact icon={<Wifi className="size-4" />} label="Cameras online" value={<>{c.online}<small>/{c.total}</small></>} sub={c.unstable ? `${c.unstable} unstable` : s ? `plan allows ${s.camera_limit}` : undefined} tone={c.total && c.online === c.total ? "good" : undefined} />
+        <Fact icon={<BrainCircuit className="size-4" />} label="AI running" value={ai.value} sub={ai.sub} tone={ai.tone} />
+        <Fact icon={<AlertOctagon className="size-4" />} label="Alerts today" value={<CountUp value={a.today} />} sub={diff ? `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than this time yesterday` : "Same as this time yesterday"} />
+        {can("reports.view") && <Fact icon={<ClipboardCheck className="size-4" />} label="Checks passed, 7 days" value={k?.score != null ? <CountUp value={k.score} suffix="%" digits={k.score % 1 ? 1 : 0} /> : "—"} sub={k?.score != null ? `${num(k.passed)} of ${num(k.passed + k.failed)}` : "No checks recorded yet"} />}
+      </Card>
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
         <Card className="xl:col-span-3">
@@ -161,6 +172,35 @@ export default function Dashboard() {
   );
 }
 
+type Item = { href: string; icon: LucideIcon; count: number | null; label: string; done: string; sub: string; tone: "critical" | "warning" | "accent" };
+const TODO_TONE = { critical: "text-critical", warning: "text-warning", accent: "text-accent-300" };
+const TODO_EDGE = { critical: "before:bg-critical", warning: "before:bg-warning", accent: "before:bg-accent-400" };
+
+/** What a person should do now. Work that is waiting is large and coloured; the rest is quiet. */
+function ToDo({ items }: { items: Item[] }) {
+  return (
+    <section aria-labelledby="todo">
+      <h2 id="todo" className="mb-3 text-sm font-semibold text-white">To do now</h2>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{items.map((x) => { const Icon = x.icon, on = !!x.count; return (
+        <Link key={x.href} href={x.href} className={cx("lm-card lm-lift group relative flex flex-col overflow-hidden rounded-xl border border-ink-700 p-4 before:absolute before:inset-y-0 before:left-0 before:w-1", on ? TODO_EDGE[x.tone] : "before:bg-transparent")}>
+          <span className="flex items-center justify-between"><span className={cx("text-3xl font-semibold tabular-nums leading-none", on ? "text-white" : "text-ink-400")}>{x.count === null ? "—" : on ? <CountUp value={x.count} /> : <CircleCheck className="size-7 text-good" aria-label="0" />}</span>
+            <Icon className={cx("size-5", on ? TODO_TONE[x.tone] : "text-ink-600")} aria-hidden /></span>
+          <span className={cx("mt-3 text-sm font-medium", on ? "text-white" : "text-ink-200")}>{x.count === 0 ? x.done : x.label}</span>
+          <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-ink-300"><span>{on ? x.sub : x.count === null ? "No numbers yet" : ""}</span>{on && <ArrowRight className="size-4 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />}</span>
+        </Link>); })}</div>
+    </section>
+  );
+}
+
+function Fact({ icon, label, value, sub, tone }: { icon: React.ReactNode; label: string; value: React.ReactNode; sub?: string; tone?: "good" | "critical" | "warning" }) {
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <span className={cx("lm-tile mt-0.5 size-8 max-sm:hidden", tone === "good" && "text-good", tone === "critical" && "text-critical", tone === "warning" && "text-warning")}>{icon}</span>
+      <div className="min-w-0"><div className="text-xs text-ink-300">{label}</div><div className="mt-0.5 text-lg font-semibold tabular-nums text-white [&_small]:text-sm [&_small]:font-medium [&_small]:text-ink-400">{value}</div>{sub && <div className="text-xs text-ink-400">{sub}</div>}</div>
+    </div>
+  );
+}
+
 /** Live video starts only on request, so an open dashboard does not use the site's upload line all day. */
 function Preview({ id }: { id: string }) {
   const [play, setPlay] = useState(false);
@@ -178,7 +218,7 @@ function Loading() {
   return (
     <div role="status" aria-label="Loading">
       <Skeleton className="mb-6 h-8 w-48" />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-28" />)}</div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28" />)}</div>
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5"><Skeleton className="h-96 xl:col-span-3" /><Skeleton className="h-96 xl:col-span-2" /></div>
     </div>
   );

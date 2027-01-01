@@ -25,8 +25,8 @@ export function Card({ className, ...p }: ComponentProps<"div">) {
 }
 export function CardHeader({ title, description, action }: { title: ReactNode; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-ink-700 px-5 py-4">
-      <div>
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-b border-ink-700 px-5 py-4">
+      <div className="min-w-0 flex-1 basis-40">
         <h2 className="text-sm font-semibold text-white">{title}</h2>
         {description && <p className="mt-0.5 text-xs text-ink-300">{description}</p>}
       </div>
@@ -37,12 +37,13 @@ export function CardHeader({ title, description, action }: { title: ReactNode; d
 
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0 flex-1 basis-72">
         <h1 className="text-xl font-semibold tracking-tight text-white">{title}</h1>
         {description && <p className="mt-1 text-sm text-ink-300">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {/* On a phone the buttons are one row that slides, with the main one first. */}
+      {actions && <div className="lm-actions flex items-center gap-2 sm:flex-wrap">{actions}</div>}
     </div>
   );
 }
@@ -95,13 +96,13 @@ export function SubscriptionBadge({ status }: { status: string | null | undefine
   return <Badge tone={subTone[status] ?? "neutral"} dot>{subLabel[status] ?? status}</Badge>;
 }
 
-/** KPI tile. `value` must come from real data; pass null to show an em dash. */
-export function Stat({ label, value, sub, icon, tone }: { label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; tone?: "good" | "critical" | "warning" }) {
+/** KPI tile. `value` must come from real data; pass null to show an em dash. With `href` the whole tile opens that page. */
+export function Stat({ label, value, sub, icon, tone, href }: { href?: string; label: string; value: ReactNode; sub?: ReactNode; icon?: ReactNode; tone?: "good" | "critical" | "warning" }) {
   return (
-    <Card data-tilt className="lm-lift px-4 py-4">
-      <div className="flex items-center justify-between text-xs font-medium text-ink-300">
-        <span>{label}</span>
-        <span className={cx(!!icon && "lm-tile size-8", tone === "good" && "text-good", tone === "critical" && "text-critical", tone === "warning" && "text-warning")}>{icon}</span>
+    <Card data-tilt className={cx("relative px-4 py-4", href && "lm-lift")}>
+      <div className="flex min-h-5 items-center justify-between gap-2 text-xs font-medium text-ink-300">
+        {href ? <Link href={href} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-accent-400">{label}</Link> : <span>{label}</span>}
+        <span className={cx(!!icon && "lm-tile -my-1.5 size-8", tone === "good" && "text-good", tone === "critical" && "text-critical", tone === "warning" && "text-warning")}>{icon}</span>
       </div>
       <div className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-white">{value}</div>
       {sub && <div className="mt-1 text-xs text-ink-400">{sub}</div>}
@@ -125,13 +126,14 @@ export function Alert({ tone = "neutral", children }: { tone?: "neutral" | "crit
   return <div role={tone === "critical" ? "alert" : "status"} className={cx("rounded-lg border px-3.5 py-2.5 text-sm", t)}>{children}</div>;
 }
 
-export function Table({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto"><table className="w-full text-left text-sm">{children}</table></div>;
+/** `stack`: on a phone every row becomes a small card. Give the cells a `label`, because the headings are hidden there. */
+export function Table({ children, stack }: { children: ReactNode; stack?: boolean }) {
+  return <div className="overflow-x-auto"><table className={cx("w-full text-left text-sm", stack && "lm-stack")}>{children}</table></div>;
 }
 export const Th = ({ children, className }: { children?: ReactNode; className?: string }) =>
   <th className={cx("border-b border-ink-700 px-4 py-2.5 text-xs font-medium uppercase tracking-wide text-ink-400", className)}>{children}</th>;
-export const Td = ({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) =>
-  <td colSpan={colSpan} className={cx("border-b border-ink-700/60 px-4 py-3 text-ink-200", className)}>{children}</td>;
+export const Td = ({ children, className, colSpan, label }: { children?: ReactNode; className?: string; colSpan?: number; label?: string }) =>
+  <td data-label={label} colSpan={colSpan} className={cx("border-b border-ink-700/60 px-4 py-3 text-ink-200", className)}>{children}</td>;
 
 export function Modal({ open, title, onClose, children, width = "max-w-lg" }: { open: boolean; title: string; onClose: () => void; children: ReactNode; width?: string }) {
   if (!open) return null;

@@ -134,17 +134,17 @@ export default function HygienePage() {
           <CardHeader title="Temperatures" description="Readings cannot be edited. If one was wrong, add another with a note."
             action={d.canRecord && isToday && d.points.length ? <Button className="shrink-0 whitespace-nowrap" onClick={() => setReading({ pointId: "" })}><Thermometer className="size-4" /> Add reading</Button> : undefined} />
           {!d.temperatures.length ? <EmptyState icon={<Thermometer className="size-8" />} title="No temperatures for this day" /> : (
-            <Table>
+            <Table stack>
               <thead><tr><Th>Due</Th><Th>Where</Th><Th className="text-right">Reading</Th><Th>Limit</Th><Th>Result</Th><Th>Recorded</Th><Th></Th></tr></thead>
               <tbody>
                 {d.temperatures.map((x, i) => (
                   <tr key={`${x.point_id}-${x.slot}-${i}`} className="border-t border-ink-700/60">
-                    <Td className="tabular-nums text-ink-300">{x.slot ?? "Extra"}</Td>
-                    <Td><div className="text-ink-100">{x.name}</div><div className="text-xs text-ink-400">{x.branch}</div></Td>
-                    <Td className="whitespace-nowrap text-right tabular-nums text-ink-100">{x.value_c === null ? "—" : `${x.value_c} °C`}</Td>
-                    <Td className="whitespace-nowrap text-ink-300">{limitText(x.min_c, x.max_c)}</Td>
-                    <Td><Status s={x.status} /></Td>
-                    <Td className="text-xs text-ink-300">{x.recorded_at && <>{clock(x.recorded_at)}{x.late ? " (late)" : ""} · {x.recorded_by ?? "Former user"}</>}{x.note && <div className="text-ink-200">{x.note}</div>}</Td>
+                    <Td label="Due" className="tabular-nums text-ink-300">{x.slot ?? "Extra"}</Td>
+                    <Td label="Where"><div className="text-ink-100">{x.name}</div><div className="text-xs text-ink-400">{x.branch}</div></Td>
+                    <Td label="Reading" className="whitespace-nowrap text-right tabular-nums text-ink-100">{x.value_c === null ? "—" : `${x.value_c} °C`}</Td>
+                    <Td label="Limit" className="whitespace-nowrap text-ink-300">{limitText(x.min_c, x.max_c)}</Td>
+                    <Td label="Result"><Status s={x.status} /></Td>
+                    <Td label="Recorded" className="text-xs text-ink-300">{x.recorded_at && <>{clock(x.recorded_at)}{x.late ? " (late)" : ""} · {x.recorded_by ?? "Former user"}</>}{x.note && <div className="text-ink-200">{x.note}</div>}</Td>
                     <Td>{d.canRecord && x.status === "breach" && x.log_id && <Button variant="secondary" onClick={() => setFix({ source: "temperature", sourceId: x.log_id!, title: `${x.name}: ${x.value_c} °C`, details: x.note ?? "", priority: "high", photoRequired: false })}>Fix it</Button>}
                       {d.canRecord && isToday && x.status !== "ok" && x.status !== "breach" && d.points.some((p) => p.id === x.point_id) &&
                       <Button variant="secondary" onClick={() => setReading({ pointId: x.point_id })}>Record</Button>}</Td>

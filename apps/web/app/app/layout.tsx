@@ -10,15 +10,15 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { can, me } = useSession();
   useEffect(() => { void keepAlertsOn(me.user.id); }, [me.user.id]);
   const nav: NavItem[] = [
-    { href: "/app", label: "Overview", icon: LayoutDashboard },
-    { href: "/app/live", label: "Live monitoring", icon: MonitorPlay, group: "Monitor" },
+    { href: "/app", label: "Overview", tab: "Home", icon: LayoutDashboard },
+    { href: "/app/live", label: "Live monitoring", tab: "Live", icon: MonitorPlay, group: "Monitor" },
     { href: "/app/cameras", label: "Cameras", icon: Camera, group: "Monitor" },
     { href: "/app/health", label: "Camera health", icon: HeartPulse, group: "Monitor" },
-    { href: "/app/alerts", label: "Violations and alerts", icon: Bell, group: "Monitor", show: can("alerts.view") },
+    { href: "/app/alerts", label: "Violations and alerts", tab: "Alerts", icon: Bell, group: "Monitor", show: can("alerts.view") },
     { href: "/app/ai", label: "AI detection", icon: BrainCircuit, group: "Monitor", show: can("cameras.manage") },
     { href: "/app/hygiene", label: "Food safety", icon: ChefHat, group: "Compliance", show: can("reports.view") },
     { href: "/app/summary", label: "Daily summary", icon: Sunrise, group: "Compliance", show: can("reports.view") },
-    { href: "/app/tasks", label: "Fix-it tasks", icon: Wrench, group: "Compliance", show: can("reports.view") },
+    { href: "/app/tasks", label: "Fix-it tasks", tab: "Tasks", icon: Wrench, group: "Compliance", show: can("reports.view") },
     { href: "/app/compliance", label: "Hygiene compliance", icon: ClipboardCheck, group: "Compliance", show: can("reports.view") },
     { href: "/app/reports", label: "Analytics and reports", icon: ChartColumn, group: "Compliance", show: can("reports.view") },
     { href: "/app/branches", label: "Locations", icon: Building2, group: "Organisation" },

@@ -113,11 +113,11 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
       <Card className="mt-4">
         <CardHeader title="Health checks, last 24 hours" description="Checked about once a minute. Newest first." />
         {!checks.data ? <Spinner /> : checks.data.checks.length === 0 ? <p className="px-5 py-6 text-sm text-ink-400">No health checks have run yet.</p> : (
-          <Table>
+          <Table stack>
             <thead><tr><Th>Time</Th><Th>Result</Th><Th className="text-right">Response</Th><Th>Details</Th></tr></thead>
             <tbody>{checks.data.checks.slice(0, 50).map((h) => (
-              <tr key={h.checked_at}><Td className="whitespace-nowrap text-xs">{dateTime(h.checked_at)}</Td><Td><CameraStatusBadge status={h.status} /></Td>
-                <Td className="text-right tabular-nums text-xs">{h.latency_ms !== null ? `${h.latency_ms} ms` : "—"}</Td><Td className="text-xs text-ink-300">{h.error_message ?? ""}</Td></tr>
+              <tr key={h.checked_at}><Td label="Time" className="whitespace-nowrap text-xs">{dateTime(h.checked_at)}</Td><Td label="Result"><CameraStatusBadge status={h.status} /></Td>
+                <Td label="Response" className="text-right tabular-nums text-xs">{h.latency_ms !== null ? `${h.latency_ms} ms` : "—"}</Td><Td label="Details" className="text-xs text-ink-300">{h.error_message ?? ""}</Td></tr>
             ))}</tbody>
           </Table>
         )}

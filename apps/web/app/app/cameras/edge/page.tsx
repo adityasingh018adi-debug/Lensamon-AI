@@ -44,17 +44,17 @@ export default function EdgeDevicesPage() {
             Install the Lensmon Edge agent on a computer at the site (any 64-bit Linux machine with Docker, kept on 24×7), then enrol it with a one-time code.
           </EmptyState>
         ) : (
-          <Table>
+          <Table stack>
             <thead><tr><Th>Device</Th><Th>Branch</Th><Th>Status</Th><Th className="text-right">Cameras</Th><Th>Last contact</Th><Th>Version</Th><Th></Th></tr></thead>
             <tbody>{data.devices.map((d) => (
               <tr key={d.id}>
                 <Td><div className="text-ink-100">{d.name}</div>{d.hostname && <div className="text-xs text-ink-400">{d.hostname}</div>}</Td>
-                <Td>{d.branch_name}</Td>
-                <Td>{d.status === "pending" ? <Badge tone="accent" dot>Waiting to enrol</Badge> : edgeOnline(d) ? <Badge tone="good" dot>Online</Badge> : <Badge tone="critical" dot>Offline</Badge>}
+                <Td label="Branch">{d.branch_name}</Td>
+                <Td label="Status">{d.status === "pending" ? <Badge tone="accent" dot>Waiting to enrol</Badge> : edgeOnline(d) ? <Badge tone="good" dot>Online</Badge> : <Badge tone="critical" dot>Offline</Badge>}
                   {d.status === "pending" && d.enrollment_expires_at && <div className="mt-1 text-xs text-ink-400">Code expires {relative(d.enrollment_expires_at)}</div>}</Td>
-                <Td className="text-right tabular-nums">{d.cameras}</Td>
-                <Td className="text-xs">{relative(d.last_seen_at)}</Td>
-                <Td className="text-xs">{d.agent_version ?? "—"}</Td>
+                <Td label="Cameras" className="text-right tabular-nums">{d.cameras}</Td>
+                <Td label="Last contact" className="text-xs">{relative(d.last_seen_at)}</Td>
+                <Td label="Version" className="text-xs">{d.agent_version ?? "—"}</Td>
                 <Td className="whitespace-nowrap text-right">
                   <Button variant="ghost" title="New enrolment code" aria-label={`New enrolment code for ${d.name}`}
                     onClick={async () => { const r = await run(() => api<{ enrollmentCode: string; apiUrl: string }>(`/tenant/edge-devices/${d.id}/enrollment-code`, { method: "POST" })); if (r) setEnrollment({ name: d.name, code: r.enrollmentCode, apiUrl: r.apiUrl }); }}>

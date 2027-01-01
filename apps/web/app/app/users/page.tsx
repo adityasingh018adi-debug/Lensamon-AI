@@ -58,18 +58,18 @@ export default function UsersPage() {
       <PageHeader title="Team and access" description="Give each person only what they need. One owner holds the account; other admins cannot remove them."
         actions={<Button onClick={() => openDialog("invite")}><UserPlus className="size-4" /> Invite user</Button>} />
       <Card>
-        <Table>
+        <Table stack>
           <thead><tr><Th>User</Th><Th>Role</Th><Th>Can see and do</Th><Th>Status</Th><Th>Two-factor</Th><Th>Last sign-in</Th><Th></Th></tr></thead>
           <tbody>
             {data.users.map((u) => (
               <tr key={u.id}>
                 <Td><div className="text-ink-100">{u.full_name}{u.id === me.user.id && <span className="ml-2 text-xs text-ink-400">(you)</span>}</div><div className="text-xs text-ink-400">{u.email}</div></Td>
-                <Td className="whitespace-nowrap"><Badge tone={u.role === "client_admin" ? "accent" : "neutral"}>{u.is_owner && <Crown className="mr-1 inline size-3" aria-hidden />}{roleName(u)}</Badge></Td>
-                <Td className="min-w-52 text-xs"><div className="text-ink-100">{u.role === "client_admin" ? "All locations" : placeNames(u.branch_ids).join(", ") || "Chosen cameras only"}</div>
+                <Td label="Role" className="whitespace-nowrap"><Badge tone={u.role === "client_admin" ? "accent" : "neutral"}>{u.is_owner && <Crown className="mr-1 inline size-3" aria-hidden />}{roleName(u)}</Badge></Td>
+                <Td label="Can see and do" className="min-w-52 text-xs"><div className="text-ink-100">{u.role === "client_admin" ? "All locations" : placeNames(u.branch_ids).join(", ") || "Chosen cameras only"}</div>
                   {u.role === "client_viewer" && <div className="mt-0.5 text-ink-400">{u.extra_permissions.length ? u.extra_permissions.map((p) => PERM_LABEL[p] ?? p).join(", ") : "Read-only"}</div>}</Td>
-                <Td><Badge tone={u.status === "active" ? "good" : u.status === "invited" ? "accent" : "neutral"} dot>{humanize(u.status)}</Badge></Td>
-                <Td>{u.totp_enabled ? <Badge tone="good">On</Badge> : <span className="text-xs text-ink-400">Off</span>}</Td>
-                <Td>{relative(u.last_login_at)}</Td>
+                <Td label="Status"><Badge tone={u.status === "active" ? "good" : u.status === "invited" ? "accent" : "neutral"} dot>{humanize(u.status)}</Badge></Td>
+                <Td label="Two-factor">{u.totp_enabled ? <Badge tone="good">On</Badge> : <span className="text-xs text-ink-400">Off</span>}</Td>
+                <Td label="Last sign-in">{relative(u.last_login_at)}</Td>
                 <Td className="whitespace-nowrap text-right">
                   {iAmOwner && u.role === "client_admin" && u.status === "active" && !u.is_owner &&
                     <Button variant="ghost" onClick={() => { setFormError(null); setHanding(u); }} aria-label={`Make ${u.full_name} the owner`} title="Make owner"><Crown className="size-4" /></Button>}

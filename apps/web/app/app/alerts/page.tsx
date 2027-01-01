@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Download, ImageOff, Search } from "lucide-react";
+import { Bell, Download, ImageOff, Search, SlidersHorizontal } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
 import { dateTime, relative } from "@/lib/format";
-import { Alert, Badge, Button, ButtonLink, Card, EmptyState, Input, PageHeader, Select, Spinner, Stat } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, Card, EmptyState, Input, PageHeader, Select, Spinner, Stat, cx } from "@/components/ui";
 import { AlertStatusBadge, PRIORITIES, PriorityBadge, TYPE_LABEL, VerificationBadge, alertRef, priorityLabel } from "@/components/ai";
 
 export type AlertRow = {
@@ -35,6 +35,9 @@ function Alerts() {
   const [verification, setVerification] = useState("");
   const [assigned, setAssigned] = useState("");
   const [typed, setTyped] = useState("");
+  /** Phones only: the filters stay closed, so the alerts come first. */
+  const [showFilters, setShowFilters] = useState(false);
+  const filterCount = [status !== "active", priority, type, cameraId, verification, assigned].filter(Boolean).length;
   const [search, setSearch] = useState("");
   useEffect(() => { const t = setTimeout(() => setSearch(typed.trim()), 350); return () => clearTimeout(t); }, [typed]);
   const [data, setData] = useState<ListResp | null>(null);
@@ -109,12 +112,15 @@ function Alerts() {
       <Card className="mb-4 flex flex-wrap items-end gap-3 px-4 py-3">
         <label className="relative block w-full"><span className="sr-only">Search alerts</span><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-400" aria-hidden />
           <Input type="search" className="pl-9" maxLength={100} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Search by words, camera, location, person or alert number" /></label>
+        <Button type="button" variant="secondary" className="sm:hidden" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal className="size-4" aria-hidden /> Filters{filterCount ? ` (${filterCount})` : ""}</Button>
+        <div className={cx("w-full grid-cols-2 gap-3 sm:contents [&_select]:max-sm:!w-full", showFilters ? "grid" : "hidden")}>
         <FilterSelect label="Status" value={status} onChange={setStatus} options={[["active", "All open"], ["new", "New"], ["acknowledged", "Acknowledged"], ["under_review", "Under review"], ["resolved", "Resolved"], ["dismissed", "Dismissed"], ["all", "All"]]} />
         <FilterSelect label="Priority" value={priority} onChange={setPriority} options={[["", "Any priority"], ...PRIORITIES.map((p) => [p, priorityLabel(p)] as [string, string])]} />
         <FilterSelect label="Type" value={type} onChange={setType} options={[["", "Any type"], ...Object.entries(TYPE_LABEL)]} />
         {cams.data && <FilterSelect label="Camera" value={cameraId} onChange={setCameraId} options={[["", "All cameras"], ...cams.data.cameras.map((x) => [x.id, `${x.name} (${x.branch_name})`] as [string, string])]} />}
         <FilterSelect label="Review" value={verification} onChange={setVerification} options={[["", "Any"], ["unverified", "Not reviewed"], ["confirmed", "Confirmed"], ["false_positive", "False alarm"]]} />
         <FilterSelect label="Assigned to" value={assigned} onChange={setAssigned} options={[["", "Anyone"], ["me", `Me${c.mine ? ` (${c.mine})` : ""}`], ["none", "Nobody"]]} />
+        </div>
         {filtered && <Button variant="ghost" onClick={() => { setAssigned(""); setTyped(""); setSearch(""); setStatus("active"); setPriority(""); setType(""); setCameraId(""); setVerification(""); }}>Reset</Button>}
       </Card>
       {error && <div className="mb-3"><Alert tone="critical">{error}</Alert></div>}
@@ -128,8 +134,8 @@ function Alerts() {
           <ul className="divide-y divide-ink-700/60">
             {rows.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-4 px-4 py-3 hover:bg-ink-800/50">
-                <Link href={`/app/alerts/${a.id}`} className="flex min-w-0 flex-1 items-center gap-4">
-                  <div className="aspect-video w-36 shrink-0 sm:w-48 overflow-hidden rounded-md bg-ink-900">
+                <Link href={`/app/alerts/${a.id}`} className="flex min-w-0 flex-1 items-start gap-3 max-sm:basis-full sm:items-center sm:gap-4">
+                  <div className="aspect-video w-28 shrink-0 sm:w-48 overflow-hidden rounded-md bg-ink-900">
                     {a.snapshot_url ? <img src={a.snapshot_url} alt={`Snapshot: ${a.title}`} loading="lazy" className="size-full object-cover" />
                       : <div className="flex size-full items-center justify-center text-ink-500"><ImageOff className="size-4" aria-label="No snapshot" /></div>}
                   </div>
@@ -138,7 +144,7 @@ function Alerts() {
                       <PriorityBadge priority={a.priority} /><AlertStatusBadge status={a.status} /><VerificationBadge verification={a.verification} />
                       {a.escalated_at && ["open", "notified"].includes(a.status) && <Badge tone="critical">Escalated</Badge>}
                     </div>
-                    <div className="mt-1 truncate text-sm font-medium text-ink-100">{a.title}</div>
+                    <div className="mt-1 text-sm font-medium text-ink-100 max-sm:line-clamp-2 sm:truncate">{a.title}</div>
                     {a.description && <div className="mt-0.5 line-clamp-2 text-xs text-ink-200"><span className="font-medium">Reason:</span> {a.description}</div>}
                     <div className="mt-0.5 truncate text-xs text-ink-400">
                       {alertRef(a.id)} · {a.camera_name}{a.branch_name ? ` · ${a.branch_name}` : ""} · {dateTime(a.first_seen_at)}{a.assigned_name ? ` · Assigned to ${a.assigned_name}` : ""}
@@ -147,8 +153,8 @@ function Alerts() {
                   </div>
                 </Link>
                 {data.canManage && ["open", "notified"].includes(a.status) && (
-                  <div className="flex gap-1">
-                    <Button variant="secondary" disabled={busy === a.id} onClick={() => act(a.id, "acknowledge")}>Acknowledge</Button>
+                  <div className="flex gap-1 max-sm:w-full">
+                    <Button className="max-sm:flex-1" variant="secondary" disabled={busy === a.id} onClick={() => act(a.id, "acknowledge")}>Acknowledge</Button>
                     <Button variant="ghost" disabled={busy === a.id} onClick={() => act(a.id, "false_positive")} title="Mark as false alarm and close">False alarm</Button>
                   </div>
                 )}
@@ -164,7 +170,7 @@ function Alerts() {
 
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) {
   return (
-    <label className="block min-w-36">
+    <label className="block min-w-0 sm:min-w-36">
       <span className="mb-1 block text-[11px] font-medium text-ink-300">{label}</span>
       <Select value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>
     </label>

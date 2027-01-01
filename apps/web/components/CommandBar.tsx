@@ -85,7 +85,7 @@ export function CommandBar({ overview: o }: { overview: Totals }) {
         {pending?.kind === "photos" && <div className="flex flex-wrap items-center gap-2"><span className="text-sm text-ink-100">Take a photo from {pending.camera?.name ?? "every camera chosen for photos"} now?</span>
           <Button type="button" disabled={busy} onClick={() => void takePhotos(pending.camera)}>Take photos</Button><Button type="button" variant="ghost" onClick={() => setPending(null)}>Cancel</Button></div>}
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">{examples.map((x) => <button key={x} type="button" disabled={!cameras} onClick={() => { setText(x); void run(x); }} className="min-h-9 rounded-md border border-ink-600 px-2.5 text-xs text-ink-200 hover:border-ink-400 hover:text-white">{x}</button>)}</div>
+      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">{examples.map((x) => <button key={x} type="button" disabled={!cameras} onClick={() => { setText(x); void run(x); }} className="min-h-9 shrink-0 rounded-md border border-ink-600 px-2.5 text-xs text-ink-200 hover:border-ink-400 hover:text-white">{x}</button>)}</div>
       {mic.available && <p className="mt-3 text-xs text-ink-400">Speak in English. Your browser turns speech into text, in some browsers with its maker&apos;s service (for example Google). Lensmon does not receive or store the sound.</p>}
       {task && <TaskForm draft={{ source: "manual", title: task.title, who: task.who ?? undefined }} branches={task.branches} onClose={() => setTask(null)} />}
     </Card>
