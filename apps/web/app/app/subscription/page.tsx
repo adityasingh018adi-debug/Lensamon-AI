@@ -95,7 +95,7 @@ export default function SubscriptionPage() {
       });
       const rzp = new window.Razorpay!({
         ...r.checkout,
-        theme: { color: "#3f57e6" },
+        theme: { color: "#cd340b" },
         handler: async (resp: { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string }) => {
           setMsg({ tone: "warning", text: "Confirming your payment…" });
           try {
@@ -147,7 +147,7 @@ export default function SubscriptionPage() {
           <CardHeader title="Current plan" />
           {c ? (
             <div className="p-5">
-              <div className="flex flex-wrap items-center gap-3"><span className="text-xl font-semibold text-white">{c.plan_name}</span><SubscriptionBadge status={c.status} /></div>
+              <div className="flex flex-wrap items-center gap-3"><span className="text-xl font-semibold text-strong">{c.plan_name}</span><SubscriptionBadge status={c.status} /></div>
               <dl className="mt-5 grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
                 {[["Billing", c.stored_status === "trialing" ? "Free trial" : humanize(c.billing_cycle)],
                   ["Price", c.stored_status === "trialing" ? "—" : `${rupees(c.price_paise)} + GST`],
@@ -161,7 +161,7 @@ export default function SubscriptionPage() {
               {c.status === "expired" && <div className="mt-4"><Alert tone="critical">Your subscription has ended. Choose a plan below to continue.</Alert></div>}
               {c.scheduled_change && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-600 bg-ink-900 px-4 py-3 text-sm">
-                  <span>From {date(c.scheduled_change.effective_at)}: <b className="text-white">{c.scheduled_change.plan_name}</b>, {humanize(c.scheduled_change.billing_cycle)}, {c.scheduled_change.camera_limit + c.scheduled_change.extra_cameras} cameras ({rupees(c.scheduled_change.price_paise)} + GST).</span>
+                  <span>From {date(c.scheduled_change.effective_at)}: <b className="text-strong">{c.scheduled_change.plan_name}</b>, {humanize(c.scheduled_change.billing_cycle)}, {c.scheduled_change.camera_limit + c.scheduled_change.extra_cameras} cameras ({rupees(c.scheduled_change.price_paise)} + GST).</span>
                   <Button variant="ghost" disabled={busy} onClick={() => simple(() => api("/tenant/billing/scheduled-change", { method: "DELETE" }), "Scheduled change cancelled.")}>Cancel change</Button>
                 </div>
               )}
@@ -186,14 +186,14 @@ export default function SubscriptionPage() {
       <Card className="mt-4">
         <CardHeader title={paidLive ? "Renew or change plan" : "Choose a plan"} description={`Your next period starts ${paidLive ? `on ${date(c!.current_period_end)} for renewals, or today for upgrades (with credit for unused days)` : "today"}.`}
           action={<div className="flex rounded-lg border border-ink-600 p-0.5" role="group" aria-label="Billing cycle">{CYCLES.map(([v, l]) => (
-            <button key={v} onClick={() => setCycle(v)} className={cx("rounded-md px-3 py-1 text-xs font-medium", cycle === v ? "bg-accent-500 text-white" : "text-ink-300 hover:text-white")}>{l}</button>
+            <button key={v} onClick={() => setCycle(v)} className={cx("rounded-md px-3 py-1 text-xs font-medium", cycle === v ? "bg-accent-500 text-white" : "text-ink-300 hover:text-strong")}>{l}</button>
           ))}</div>} />
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3 border-b border-ink-700 p-5">
           <Field label="Cameras you need" hint={`You use ${data.camerasInUse} now`}>
             <Input type="number" min={1} max={2000} className="w-32" value={need} onChange={(e) => setWanted(Math.max(1, Math.min(2000, Number(e.target.value) || 1)))} />
           </Field>
           <div className="min-w-0 flex-1 basis-56 pb-1 text-sm text-ink-200" aria-live="polite">
-            {fit ? <><b className="text-white">{fit.plan.name}</b>{fit.extra ? ` with ${fit.extra} extra camera${fit.extra > 1 ? "s" : ""}` : ""}: {rupees(fit.total)} / {cycle.replace("ly", "")} + GST<span className="block text-xs text-ink-400">Lowest price for {need} camera{need > 1 ? "s" : ""}</span></>
+            {fit ? <><b className="text-strong">{fit.plan.name}</b>{fit.extra ? ` with ${fit.extra} extra camera${fit.extra > 1 ? "s" : ""}` : ""}: {rupees(fit.total)} / {cycle.replace("ly", "")} + GST<span className="block text-xs text-ink-400">Lowest price for {need} camera{need > 1 ? "s" : ""}</span></>
               : `No plan with a fixed price covers ${need} cameras. Contact us for a quote.`}
           </div>
           {fit && <Button variant="secondary" type="button" onClick={() => { setPlanCode(fit.plan.code); setExtra(fit.extra); }}>Choose this</Button>}
@@ -207,8 +207,8 @@ export default function SubscriptionPage() {
               <button key={p.id} disabled={disabled} onClick={() => { setPlanCode(p.code); setExtra(isCurrent ? c!.extra_cameras : 0); }} aria-pressed={planCode === p.code}
                 className={cx("rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60",
                   planCode === p.code ? "border-accent-500 bg-accent-500/10" : "border-ink-700 bg-ink-900 hover:border-ink-500")}>
-                <div className="flex items-center justify-between gap-2"><span className="font-semibold text-white">{p.name}</span>{isCurrent && <Badge tone="accent">Current</Badge>}</div>
-                <div className="mt-2 text-lg font-semibold text-white">{p.is_custom ? "Custom" : price === null ? "—" : rupees(price)}<span className="text-xs font-normal text-ink-400">{p.is_custom ? "" : price === null ? ` not offered ${cycle}` : ` / ${cycle.replace("ly", "")} + GST`}</span></div>
+                <div className="flex items-center justify-between gap-2"><span className="font-semibold text-strong">{p.name}</span>{isCurrent && <Badge tone="accent">Current</Badge>}</div>
+                <div className="mt-2 text-lg font-semibold text-strong">{p.is_custom ? "Custom" : price === null ? "—" : rupees(price)}<span className="text-xs font-normal text-ink-400">{p.is_custom ? "" : price === null ? ` not offered ${cycle}` : ` / ${cycle.replace("ly", "")} + GST`}</span></div>
                 <div className="mt-1 text-xs text-ink-300">{p.camera_limit === null ? "Cameras by agreement" : `${p.camera_limit} cameras`}{p.extra_camera_monthly_paise ? ` · extra ${rupees(p.extra_camera_monthly_paise)}/camera/month` : ""}</div>
                 {p.is_custom && <div className="mt-2 text-xs text-ink-400">Contact Lensmon AI sales.</div>}
               </button>
@@ -238,7 +238,7 @@ export default function SubscriptionPage() {
                 ) : <Alert tone={quoteErr.code === "billing_not_configured" ? "neutral" : "critical"}>{quoteErr.message}</Alert>
               ) : !quote ? <Spinner /> : (
                 <div className="rounded-lg border border-ink-700 bg-ink-900 p-4 text-sm">
-                  <div className="mb-2 flex items-center justify-between"><span className="font-medium text-white">{KIND_TEXT[quote.kind]}: {quote.plan.name}, {humanize(quote.billingCycle)}</span></div>
+                  <div className="mb-2 flex items-center justify-between"><span className="font-medium text-strong">{KIND_TEXT[quote.kind]}: {quote.plan.name}, {humanize(quote.billingCycle)}</span></div>
                   <QuoteRow label={`${quote.plan.name} (${quote.cameraLimit} cameras)`} value={money(quote.planPricePaise)} />
                   {quote.extraCameras > 0 && <QuoteRow label={`${quote.extraCameras} extra camera${quote.extraCameras > 1 ? "s" : ""}`} value={money(quote.extrasPricePaise)} />}
                   {quote.creditPaise > 0 && <QuoteRow label="Credit for unused days of current plan" value={`− ${money(quote.creditPaise)}`} />}
@@ -246,7 +246,7 @@ export default function SubscriptionPage() {
                   {quote.cgstPaise > 0 && <QuoteRow label={`CGST ${quote.gstRateBp / 200}%`} value={money(quote.cgstPaise)} />}
                   {quote.sgstPaise > 0 && <QuoteRow label={`SGST ${quote.gstRateBp / 200}%`} value={money(quote.sgstPaise)} />}
                   {quote.igstPaise > 0 && <QuoteRow label={`IGST ${quote.gstRateBp / 100}%`} value={money(quote.igstPaise)} />}
-                  <div className="mt-2 flex justify-between border-t border-ink-700 pt-2 text-base font-semibold text-white"><span>Total</span><span className="tabular-nums">{money(quote.totalPaise)}</span></div>
+                  <div className="mt-2 flex justify-between border-t border-ink-700 pt-2 text-base font-semibold text-strong"><span>Total</span><span className="tabular-nums">{money(quote.totalPaise)}</span></div>
                   <p className="mt-2 text-xs text-ink-400">Covers {date(quote.periodStart)} to {date(quote.periodEnd)}.</p>
                   <Button className="mt-3 w-full" disabled={busy || !data.online.available} onClick={pay}><CreditCard className="size-4" /> Pay {money(quote.totalPaise)}</Button>
                   {!data.online.available && <p className="mt-2 text-xs text-ink-400">{data.online.reason}</p>}

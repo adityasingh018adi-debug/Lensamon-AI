@@ -54,7 +54,7 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
 
   return (
     <>
-      <Link href="/app/cameras" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Cameras</Link>
+      <Link href="/app/cameras" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Cameras</Link>
       <PageHeader title={c.name} description={[c.branch_name, c.location].filter(Boolean).join(" · ")}
         actions={<>
           <CameraStatusBadge status={c.status} />
@@ -103,7 +103,7 @@ export default function CameraDetail({ params }: { params: Promise<{ id: string 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card><CardHeader title="Diagnostics" description="From the camera to this screen. The first problem in the list is the one to fix." />
           <Diagnostics camera={c} edge={edges.data?.edgeDevices.find((e) => e.id === c.edge_device_id)} stats={stats} ai={ai} /></Card>
-        {can("alerts.view") && <Card><CardHeader title="Latest alerts" description="From this camera" action={<Link href={`/app/alerts?camera=${id}`} className="shrink-0 text-xs text-accent-300 hover:text-white">Full history</Link>} />
+        {can("alerts.view") && <Card><CardHeader title="Latest alerts" description="From this camera" action={<Link href={`/app/alerts?camera=${id}`} className="shrink-0 text-xs text-accent-300 hover:text-strong">Full history</Link>} />
           {!alerts.data ? alerts.error ? <div className="p-5"><Alert tone="critical">{alerts.error}</Alert></div> : <Spinner /> : alerts.data.alerts.length === 0 ? <p className="px-5 py-6 text-sm text-ink-300">No alerts from this camera.</p> : (
             <ul className="divide-y divide-ink-700/60">{alerts.data.alerts.map((x) => <li key={x.id}><Link href={`/app/alerts/${x.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-ink-750/50">
               <span className="min-w-0 flex-1"><span className="block truncate text-sm text-ink-100">{x.title}</span><span className="block text-xs text-ink-300">{relative(x.first_seen_at)}</span></span><PriorityBadge priority={x.priority as never} /></Link></li>)}</ul>)}

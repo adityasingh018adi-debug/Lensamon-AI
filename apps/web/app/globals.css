@@ -1,69 +1,68 @@
 @import "tailwindcss";
 
-/* Lensmon AI design tokens: stainless steel and cobalt. Graphite and steel surfaces with real thickness, one cobalt accent,
-   ice blue for the live scan. Green, amber, orange and red are kept for camera and alert status only. */
+/* Lensmon AI design tokens, from the brand logo: navy #12142b, orange #ff4b1f, white.
+   Two themes, Dark and Light, chosen with data-theme on <html> (see lib/theme.ts). Every screen uses these names, never a fixed colour.
+   Orange is for the brand and for the one main action. Status has its own colours: green, yellow, rose and crimson, always with an icon or a label. */
 @theme {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-flame: #ff4b1f;
+  --color-ink-950: #0d0f22; --color-ink-900: #12142b; --color-ink-850: #171a35; --color-ink-800: #1c1f3d; --color-ink-750: #262a4d;
+  --color-ink-700: #30355a; --color-ink-600: #464c78; --color-ink-500: #5d6391; --color-ink-400: #9ea3c0; --color-ink-300: #b9bdd3; --color-ink-200: #d6d9e8; --color-ink-100: #f5f6fb;
+  --color-strong: #ffffff; --color-flame-text: #ff4b1f;
+  --color-accent-200: #ffc9b8; --color-accent-300: #ffa98f; --color-accent-400: #ff6a42; --color-accent-500: #cd340b; --color-accent-600: #cd340b; --color-accent-700: #b22c08;
+  --color-info: #aab6ff;
+  --color-series-1: #6f86ff;
+  --color-good: #2fd198; --color-warning: #f7c948; --color-serious: #ff9fb0; --color-critical: #ff8397; --color-critical-strong: #cf2347; --color-cyan: #b6c4ff;
 
-  --color-ink-950: #0f1013;
-  --color-ink-900: #15161a;
-  --color-ink-850: #1a1b20;
-  --color-ink-800: #202227;
-  --color-ink-750: #292b32;
-  --color-ink-700: #34363e;
-  --color-ink-600: #4a4d57;
-  --color-ink-400: #9599a4;
-  --color-ink-300: #b0b3bc;
-  --color-ink-200: #d0d2d8;
-  --color-ink-100: #f4f5f7;
-
-  --color-accent-300: #b3c0ff;
-  --color-accent-400: #8094ff;
-  --color-accent-500: #5b78ff;
-  --color-accent-600: #3f57e6;
-  --color-accent-700: #3347c4;
-
-  /* Public site: the same steel and cobalt in daylight */
-  --color-brand-50: #eceef1;
-  --color-brand-100: #dbe1ff;
-  --color-brand-600: #3049d8;
-  --color-brand-700: #2439b3;
-  --color-navy-950: #0f1013;
-  --color-navy-900: #1b1d22;
-  --color-navy-800: #282a31;
-  --color-navy-text: #1f2127;
-  --color-slate-100: #eceef1;
-  --color-slate-200: #d9dce1;
-  --color-slate-300: #c0c4cc;
-  --color-slate-400: #8f949f;
-  --color-slate-500: #6a6f7a;
-  --color-slate-600: #4b4f59;
-  --color-slate-700: #373a43;
-  --color-slate-900: #1b1d22;
-
-  /* Chart series (validated for the dark surface #202227) */
-  --color-series-1: #338ced;
-  --color-series-2: #e76624;
-  --color-series-3: #00a888;
-
-  /* Status (always paired with icon + label) */
-  --color-good: #22c98b;
-  --color-warning: #f5b942;
-  --color-serious: #f18a59;
-  --color-critical: #f05252;
-  --color-critical-strong: #cf3636; /* behind white text */
-  --color-cyan: #a9d4ff;
+  /* Public site */
+  --color-brand-50: #fff1ec; --color-brand-100: #ffd9cc; --color-brand-600: #cd340b; --color-brand-700: #b22c08; --color-link: #c2330b;
+  --color-panel: #ffffff; --color-page: #f6f7fb;
+  --color-navy-950: #0d0f22; --color-navy-900: #12142b; --color-navy-800: #262a4d;
+  --color-slate-100: #eceef6; --color-slate-200: #dcdfeb; --color-slate-300: #c1c6d9; --color-slate-400: #989eb8;
+  --color-slate-500: #636887; --color-slate-600: #484d6b; --color-slate-700: #2f3454; --color-slate-900: #12142b;
 }
 
-html { color-scheme: dark; }
-body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-font-smoothing: antialiased; }
+@layer base {
+  :root { color-scheme: dark; --lit: rgb(255 255 255 / .1); --side: #080a18; --drop: rgb(4 5 16 / .6);
+  --card-a: #262a50; --card-b: #191c38; --steel-a: #363c68; --steel-b: #272b50; --steel-lit: rgb(255 255 255 / .16);
+  --tile-a: #3d4373; --tile-b: #232746; --tile-lit: rgb(255 255 255 / .22); --nav-a: #31375f; --nav-b: #252949; --floor: #1f2347; --well: rgb(4 5 16 / .5); --well-lit: rgb(255 255 255 / .06); }
+  /* Video, 3D scenes and navy sections stay dark in both themes, with everything written on them. */
+  .lm-stage, .bg-black, [class*="bg-black/"], .bg-navy-950, .bg-navy-900, .lm-slab-dark { color-scheme: dark; color: var(--color-ink-100); --color-ink-950: #0d0f22; --color-ink-900: #12142b; --color-ink-850: #171a35; --color-ink-800: #1c1f3d; --color-ink-750: #262a4d;
+  --color-ink-700: #30355a; --color-ink-600: #464c78; --color-ink-500: #5d6391; --color-ink-400: #9ea3c0; --color-ink-300: #b9bdd3; --color-ink-200: #d6d9e8; --color-ink-100: #f5f6fb;
+  --color-strong: #ffffff; --color-flame-text: #ff4b1f;
+  --color-accent-200: #ffc9b8; --color-accent-300: #ffa98f; --color-accent-400: #ff6a42; --color-accent-500: #cd340b; --color-accent-600: #cd340b; --color-accent-700: #b22c08;
+  --color-info: #aab6ff;
+  --color-series-1: #6f86ff;
+  --color-good: #2fd198; --color-warning: #f7c948; --color-serious: #ff9fb0; --color-critical: #ff8397; --color-critical-strong: #cf2347; --color-cyan: #b6c4ff;
+  --lit: rgb(255 255 255 / .1); --side: #080a18; --drop: rgb(4 5 16 / .6);
+  --card-a: #262a50; --card-b: #191c38; --steel-a: #363c68; --steel-b: #272b50; --steel-lit: rgb(255 255 255 / .16);
+  --tile-a: #3d4373; --tile-b: #232746; --tile-lit: rgb(255 255 255 / .22); --nav-a: #31375f; --nav-b: #252949; --floor: #1f2347; --well: rgb(4 5 16 / .5); --well-lit: rgb(255 255 255 / .06); }
+  [data-theme="light"], .lm-paper { color-scheme: light; color: var(--color-ink-100); --color-ink-950: #f3f4f9; --color-ink-900: #f6f7fb; --color-ink-850: #fbfbfe; --color-ink-800: #ffffff; --color-ink-750: #e9ebf4;
+  --color-ink-700: #dcdfeb; --color-ink-600: #c1c6d9; --color-ink-500: #989eb8; --color-ink-400: #5d6280; --color-ink-300: #484d6b; --color-ink-200: #2f3454; --color-ink-100: #12142b;
+  --color-strong: #12142b; --color-flame-text: #e63e12;
+  --color-accent-200: #8f2507; --color-accent-300: #b5300a; --color-accent-400: #e63e12; --color-accent-500: #cd340b; --color-accent-600: #cd340b; --color-accent-700: #b22c08;
+  --color-info: #3a48b5;
+  --color-series-1: #4257d6;
+  --color-good: #08704a; --color-warning: #855300; --color-serious: #a8325a; --color-critical: #c01539; --color-critical-strong: #c01539; --color-cyan: #3a48b5;
+  --lit: #ffffff; --side: #cfd3e2; --drop: rgb(18 20 43 / .22);
+  --card-a: #ffffff; --card-b: #fcfcfe; --steel-a: #ffffff; --steel-b: #eceef6; --steel-lit: #ffffff;
+  --tile-a: #ffffff; --tile-b: #e6e9f4; --tile-lit: #ffffff; --nav-a: #ffffff; --nav-b: #f0f2f9; --floor: #ffffff; --well: rgb(18 20 43 / .1); --well-lit: #ffffff; }
 
-/* Public website: light steel scheme (the signed-in app stays dark) */
-.site-light { color-scheme: light; background: #f7f8f9; color: var(--color-navy-text); }
-.site-light :focus-visible { outline-color: var(--color-brand-600); }
-/* Marketing light sections opt out of the dark scheme */
-.surface-light { color-scheme: light; background: #f7f8f9; color: #1b1d22; }
+  [data-theme="dark"] .site {
+    --color-panel: #1c1f3d; --color-page: #0d0f22; --color-link: #ff9a7c; --color-brand-50: #171a35; --color-brand-100: #3a406c;
+    --color-slate-100: #262a4d; --color-slate-200: #30355a; --color-slate-300: #464c78; --color-slate-400: #7d83a8; --color-slate-500: #9ea3c0; --color-slate-600: #b9bdd3; --color-slate-700: #d6d9e8; --color-slate-900: #f5f6fb;
+    --color-amber-50: #33290f; --color-amber-300: #7a5f1d; --color-amber-800: #ffdf94; --color-amber-900: #ffdf94;
+    --color-emerald-50: #0f3029; --color-emerald-200: #1f6b55; --color-emerald-800: #8ff0cb; --color-red-50: #3a1830;
+  }
+  /* Navy sections of the public site read the same in both themes. */
+  [data-theme] .site :is(.bg-navy-950, .bg-navy-900, .lm-slab-dark) { --color-slate-200: #dcdfeb; --color-slate-300: #c1c6d9; --color-slate-400: #989eb8; --color-brand-100: #ffd9cc; --color-link: #ff9a7c; }
+  /* A light sheet on a navy section (the product preview), in both themes. */
+  [data-theme] .site .lm-paper { --color-amber-50: #fffbeb; --color-amber-300: #fcd34d; --color-amber-800: #92400e; --color-amber-900: #78350f; --color-panel: #ffffff; --color-page: #f6f7fb; --color-link: #c2330b; --color-brand-50: #fff1ec; --color-brand-100: #ffd9cc; --color-slate-100: #eceef6; --color-slate-200: #dcdfeb; --color-slate-300: #c1c6d9; --color-slate-500: #636887; --color-slate-600: #484d6b; --color-slate-700: #2f3454; --color-slate-900: #12142b; }
+}
+
+body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-font-smoothing: antialiased; }
+.site { background: var(--color-page); color: var(--color-strong); }
 
 :focus-visible { outline: 2px solid var(--color-accent-400); outline-offset: 2px; }
 
@@ -77,30 +76,26 @@ body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-fo
 .lm-fade { animation: lm-fade .6s ease-out both; }
 
 /* ---- 3D surfaces. Every raised part has the same light from above: a lit top edge, a visible side, a shadow below. ---- */
-:root { --lit: rgb(255 255 255 / .1); --side: #0a0b0d; --drop: rgb(0 0 0 / .55); }
-.site-light { --lit: #fff; --side: #c3c7cf; --drop: rgb(27 29 34 / .2); }
 /* A raised steel plate: cards and panels */
-.lm-card { background: linear-gradient(180deg, #282a31, var(--color-ink-800) 56px, #1c1e23); box-shadow: inset 0 1px 0 var(--lit), 0 4px 0 -1px var(--side), 0 18px 30px -18px var(--drop); }
-.lm-slab { background: linear-gradient(180deg, #fff, #f6f7f9); box-shadow: inset 0 1px 0 var(--lit), 0 5px 0 -1px var(--side), 0 24px 34px -20px var(--drop); }
-.lm-slab-dark { background: linear-gradient(180deg, #33363e, #1b1d22 40%); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 7px 0 -1px #08090a, 0 34px 44px -22px rgb(27 29 34 / .55); }
+.lm-card { background: linear-gradient(180deg, var(--card-a), var(--color-ink-800) 56px, var(--card-b)); box-shadow: inset 0 1px 0 var(--lit), 0 4px 0 -1px var(--side), 0 18px 30px -18px var(--drop); }
+.lm-slab { background: linear-gradient(180deg, var(--color-panel), color-mix(in srgb, var(--color-panel) 94%, var(--color-slate-400))); box-shadow: inset 0 1px 0 var(--lit), 0 5px 0 -1px var(--side), 0 24px 34px -20px var(--drop); }
+.lm-slab-dark { background: linear-gradient(180deg, #2b3059, #12142b 40%); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 7px 0 -1px #06071a, 0 34px 44px -22px rgb(18 20 43 / .55); }
 /* A key that goes down when pressed: buttons */
-.lm-key, .lm-btn.bg-brand-600, .lm-btn.border { box-shadow: inset 0 1px 0 var(--key-lit, rgb(255 255 255 / .28)), 0 3px 0 var(--key-side, #24328e), 0 9px 14px -6px var(--drop); transition: translate .12s, box-shadow .12s, background-color .18s, border-color .18s, color .18s; }
-.lm-key:hover:not(:disabled), .lm-btn.bg-brand-600:hover, .lm-btn.border:hover { translate: 0 -1px; box-shadow: inset 0 1px 0 var(--key-lit, rgb(255 255 255 / .28)), 0 4px 0 var(--key-side, #24328e), 0 12px 18px -6px var(--drop); }
-.lm-key:active:not(:disabled), .lm-btn.bg-brand-600:active, .lm-btn.border:active { translate: 0 2px; box-shadow: inset 0 1px 0 var(--key-lit, rgb(255 255 255 / .2)), 0 1px 0 var(--key-side, #24328e), 0 3px 5px -3px var(--drop); }
-.lm-key-blue, .lm-btn.bg-brand-600 { background-image: linear-gradient(180deg, rgb(255 255 255 / .14), transparent 60%); }
-.lm-key-steel { --key-side: #0a0b0d; --key-lit: rgb(255 255 255 / .16); background-image: linear-gradient(180deg, #3b3e47, #292b32); }
-.lm-key-red { --key-side: #7d1d1d; background-image: linear-gradient(180deg, rgb(255 255 255 / .14), transparent 60%); }
-.lm-btn.border { --key-side: #aeb3bd; --key-lit: #fff; background-image: linear-gradient(180deg, #fff, #e9ebef); }
-.bg-navy-950 .lm-btn.border, .bg-navy-900 .lm-btn.border { --key-side: #08090a; --key-lit: rgb(255 255 255 / .25); background-image: linear-gradient(180deg, #44474f, #2a2c33); }
+.lm-key, .lm-btn.bg-brand-600, .lm-btn.border { box-shadow: inset 0 1px 0 var(--key-lit, rgb(255 255 255 / .28)), 0 3px 0 var(--key-side, #8e2408), 0 9px 14px -6px var(--drop); transition: translate .12s, box-shadow .12s, background-color .18s, border-color .18s, color .18s; }
+.lm-key:hover:not(:disabled), .lm-btn.bg-brand-600:hover, .lm-btn.border:hover { translate: 0 -1px; box-shadow: inset 0 1px 0 var(--key-lit, rgb(255 255 255 / .28)), 0 4px 0 var(--key-side, #8e2408), 0 12px 18px -6px var(--drop); }
+.lm-key:active:not(:disabled), .lm-btn.bg-brand-600:active, .lm-btn.border:active { translate: 0 2px; box-shadow: inset 0 1px 0 var(--key-lit, rgb(255 255 255 / .2)), 0 1px 0 var(--key-side, #8e2408), 0 3px 5px -3px var(--drop); }
+.lm-key-blue, .lm-btn.bg-brand-600 { background-image: linear-gradient(180deg, rgb(255 255 255 / .07), transparent 60%); }
+.lm-key-steel { --key-side: var(--side); --key-lit: var(--steel-lit); background-image: linear-gradient(180deg, var(--steel-a), var(--steel-b)); }
+.lm-key-red { --key-side: #7a0f28; background-image: linear-gradient(180deg, rgb(255 255 255 / .07), transparent 60%); }
+.lm-btn.border { --key-side: var(--side); --key-lit: var(--steel-lit); background-image: linear-gradient(180deg, var(--steel-a), var(--steel-b)); }
 /* Pressed into the plate: inputs, search, chart and video beds */
-.lm-well { box-shadow: inset 0 2px 5px rgb(0 0 0 / .5), inset 0 0 0 1px rgb(0 0 0 / .12), 0 1px 0 rgb(255 255 255 / .07); }
-.site-light .lm-well { box-shadow: inset 0 2px 4px rgb(27 29 34 / .14), 0 1px 0 #fff; }
+.lm-well { box-shadow: inset 0 2px 5px var(--well), 0 1px 0 var(--well-lit); }
 /* A small raised tile that carries an icon */
-.lm-tile { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: .6rem; background: linear-gradient(160deg, #474a55, #26282e); box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), 0 3px 0 -.5px #0a0b0d, 0 8px 12px -6px var(--drop); }
-.site-light .lm-tile { color: #fff; background: linear-gradient(160deg, #5a72f2, var(--color-brand-700)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 4px 0 -.5px #1b2a86, 0 12px 16px -8px rgb(48 73 216 / .55); }
-.lm-rail { background: linear-gradient(90deg, #15161a, #1b1c21); box-shadow: inset -1px 0 0 rgb(255 255 255 / .04), 8px 0 24px -14px rgb(0 0 0 / .8); }
-.lm-nav-on { background: linear-gradient(180deg, #3a3e4d, #2a2d38); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 2px 0 #0a0b0d, 0 8px 12px -8px rgb(0 0 0 / .8); }
-.lm-floor { background: radial-gradient(1100px 520px at 60% -120px, #24262d, transparent 70%) var(--color-ink-950) no-repeat; }
+.lm-tile { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: .6rem; background: linear-gradient(160deg, var(--tile-a), var(--tile-b)); box-shadow: inset 0 1px 0 var(--tile-lit), 0 3px 0 -.5px var(--side), 0 8px 12px -6px var(--drop); }
+.site .lm-tile { color: #fff; background: linear-gradient(160deg, #ff5a30, var(--color-brand-700)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 4px 0 -.5px #7f2007, 0 12px 16px -8px rgb(216 56 14 / .5); }
+.lm-rail { background: var(--color-ink-900); box-shadow: 8px 0 24px -14px var(--drop); }
+.lm-nav-on { background: linear-gradient(180deg, var(--nav-a), var(--nav-b)); box-shadow: inset 0 1px 0 var(--tile-lit), 0 2px 0 var(--side), 0 8px 12px -8px var(--drop); }
+.lm-floor { background: radial-gradient(1100px 520px at 60% -120px, var(--floor), transparent 70%) var(--color-ink-950) no-repeat; }
 .lm-lift { transition: border-color .18s, translate .18s; }
 .lm-lift:hover { border-color: var(--color-ink-600); translate: 0 -2px; }
 /* Leans a little towards the pointer. Motion3D sets the two angles; touch screens and reduced motion stay flat. */

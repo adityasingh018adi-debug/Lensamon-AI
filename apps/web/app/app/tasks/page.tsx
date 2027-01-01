@@ -37,7 +37,7 @@ export default function TasksPage() {
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Show">
-          {TABS.map(([k, l]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)} className={cx("rounded-lg px-3 py-2 text-sm", show === k ? "lm-nav-on font-medium text-white" : "text-ink-300 hover:text-white")}>{l}{count[k] ? ` ${count[k]}` : ""}</button>)}
+          {TABS.map(([k, l]) => <button key={k} aria-pressed={show === k} onClick={() => setShow(k)} className={cx("rounded-lg px-3 py-2 text-sm", show === k ? "lm-nav-on font-medium text-strong" : "text-ink-300 hover:text-strong")}>{l}{count[k] ? ` ${count[k]}` : ""}</button>)}
         </div>
         <label className="ml-1 flex items-center gap-2 text-sm text-ink-200"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} className="size-4 accent-accent-500" /> Only mine</label>
         {d.branches.length > 1 && <Select className="w-48 sm:ml-auto" aria-label="Location" value={branch} onChange={(e) => setBranch(e.target.value)}><option value="">All locations</option>{d.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select>}

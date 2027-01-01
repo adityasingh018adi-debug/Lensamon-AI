@@ -48,7 +48,7 @@ export default function TaskPage({ params }: { params: Promise<{ id: string }> }
   const running = t.status === "open" || t.status === "done";
   return (
     <>
-      <Link href="/app/tasks" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Tasks</Link>
+      <Link href="/app/tasks" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Tasks</Link>
       <PageHeader title={t.title} description={`${t.branch}${t.camera ? ` · ${t.camera}` : ""}`} actions={<><PriorityBadge priority={t.priority} /><TaskStatus task={t} /></>} />
       {(err || error) && !dialog && <div className="mb-4"><Alert tone="critical">{err ?? error}</Alert></div>}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

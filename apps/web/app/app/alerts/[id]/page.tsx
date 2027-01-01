@@ -59,7 +59,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
 
   return (
     <>
-      <Link href="/app/alerts" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Alerts</Link>
+      <Link href="/app/alerts" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Alerts</Link>
       <PageHeader title={a.title} description={`${alertRef(a.id)} · ${a.camera_name}${a.branch_name ? ` · ${a.branch_name}` : ""}`}
         actions={<><PriorityBadge priority={a.priority} /><AlertStatusBadge status={a.status} /><VerificationBadge verification={a.verification} />{a.escalated_at && <Badge tone="critical">Escalated</Badge>}</>} />
       {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
@@ -101,7 +101,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
             <Card>
               <CardHeader title="Fix-it task" description="Give the repair to someone, with a time and a photo." />
               <div className="space-y-3 p-5">
-                {tasks.data?.tasks.map((t) => <Link key={t.id} href={`/app/tasks/${t.id}`} className="flex items-center justify-between gap-3 text-sm text-ink-100 hover:text-white"><span className="min-w-0"><span className="block truncate">{t.title}</span><span className="text-xs text-ink-400">{t.assigned_name ?? "Nobody has it yet"}</span></span><TaskStatus task={t} /></Link>)}
+                {tasks.data?.tasks.map((t) => <Link key={t.id} href={`/app/tasks/${t.id}`} className="flex items-center justify-between gap-3 text-sm text-ink-100 hover:text-strong"><span className="min-w-0"><span className="block truncate">{t.title}</span><span className="text-xs text-ink-400">{t.assigned_name ?? "Nobody has it yet"}</span></span><TaskStatus task={t} /></Link>)}
                 {canManage && tasks.data && !tasks.data.tasks.some((t) => t.status === "open" || t.status === "done") && <Button variant="secondary" onClick={() => setAdding(true)}>Create task</Button>}
               </div>
             </Card>

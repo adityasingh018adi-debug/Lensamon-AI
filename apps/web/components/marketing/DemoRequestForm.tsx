@@ -33,7 +33,7 @@ export function DemoRequestForm({ intent }: { intent?: string }) {
     return (
       <div className="rounded-xl border border-good/30 bg-good/10 p-8 text-center">
         <CheckCircle2 className="mx-auto size-8 text-good" aria-hidden />
-        <h2 className="mt-3 font-semibold text-white">Thank you, we&apos;ve received your request.</h2>
+        <h2 className="mt-3 font-semibold text-strong">Thank you, we&apos;ve received your request.</h2>
         <p className="mt-1 text-sm text-ink-300">Our team will contact you shortly.</p>
       </div>
     );

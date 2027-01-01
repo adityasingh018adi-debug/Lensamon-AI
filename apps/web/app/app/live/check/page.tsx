@@ -116,7 +116,7 @@ export default function CameraRoundPage() {
 
   return (
     <>
-      <Link href="/app/live" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Live monitoring</Link>
+      <Link href="/app/live" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Live monitoring</Link>
       <PageHeader title="Camera round" description="Look at each camera. Tick the rules, tap All OK, or report a problem."
         actions={branches.length > 1 ? <Select className="!w-48" aria-label="Location" value={branch} onChange={(e) => { setBranch(e.target.value); setDone(false); }}>
           <option value="">All locations</option>{branches.map(([b, n]) => <option key={b} value={b}>{n}</option>)}</Select> : undefined} />
@@ -136,7 +136,7 @@ export default function CameraRoundPage() {
               </div>
               <div className="space-y-3 p-4">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <h2 className="min-w-0 truncate text-base font-semibold text-white">{cam.name}</h2>
+                  <h2 className="min-w-0 truncate text-base font-semibold text-strong">{cam.name}</h2>
                   <span className="text-xs text-ink-300">{cams.indexOf(cam) + 1} of {cams.length} · {[cam.branch, cam.location].filter(Boolean).join(" · ")}</span>
                   {cam.status !== "online" && <CameraStatusBadge status={cam.status} />}
                   <Button variant="ghost" className="ml-auto" aria-label="Full screen" onClick={() => void document.getElementById(BOX)?.requestFullscreen?.().catch(() => {})}><Maximize2 className="size-4" /></Button>
@@ -154,7 +154,7 @@ export default function CameraRoundPage() {
                 {cam.review && <p className="text-xs text-ink-300">Checked today: <span className="text-ink-100">{cam.review.result === "ok" ? "All OK" : cam.review.reason}</span>, {cam.review.by ?? "deleted user"}, {relative(cam.review.at)}</p>}
                 {cam.tasks.length > 0 && (
                   <div><h3 className="text-xs font-medium text-ink-200">Still to solve on this camera</h3>
-                    <ul className="mt-1 space-y-1">{cam.tasks.slice(0, 5).map((t) => <li key={t.id}><Link href={`/app/tasks/${t.id}`} className="block min-w-0 break-words py-1 text-sm text-accent-300 hover:text-white">{t.title}{t.status === "done" ? " (fixed, waiting for your check)" : ""}</Link></li>)}</ul></div>
+                    <ul className="mt-1 space-y-1">{cam.tasks.slice(0, 5).map((t) => <li key={t.id}><Link href={`/app/tasks/${t.id}`} className="block min-w-0 break-words py-1 text-sm text-accent-300 hover:text-strong">{t.title}{t.status === "done" ? " (fixed, waiting for your check)" : ""}</Link></li>)}</ul></div>
                 )}
               </div>
             </Card>
@@ -220,7 +220,7 @@ function ProblemForm({ cam, frame, reason: first, photoDays, onClose, onSaved }:
         ) : <Alert tone="warning">There is no picture from this camera now. The problem is saved without a photo.</Alert>}
         <Field label="What is wrong?"><Textarea rows={2} required minLength={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         <div className="flex flex-wrap gap-2">{cam.rules.map((r) => <button key={r} type="button" onClick={() => setReason((x) => (x.includes(r) ? x : x.trim() ? `${x.trim()}\n${notOk(r)}` : notOk(r)).slice(0, 500))}
-          className="min-h-9 rounded-md border border-ink-600 px-2.5 py-1 text-left text-xs text-ink-200 hover:border-ink-400 hover:text-white">{r}</button>)}</div>
+          className="min-h-9 rounded-md border border-ink-600 px-2.5 py-1 text-left text-xs text-ink-200 hover:border-ink-400 hover:text-strong">{r}</button>)}</div>
         <Field label="Who fixes it?" hint="They get a message."><Select value={who} onChange={(e) => setWho(e.target.value)}>
           <option value="">Anyone</option>{people.data?.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
         {err && <Alert tone="critical">{err}</Alert>}

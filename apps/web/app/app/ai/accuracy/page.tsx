@@ -37,7 +37,7 @@ export default function AccuracyPage() {
   };
   return (
     <>
-      <Link href="/app/ai" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-white"><ArrowLeft className="size-4" /> AI detection</Link>
+      <Link href="/app/ai" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-strong"><ArrowLeft className="size-4" /> AI detection</Link>
       <PageHeader title="AI accuracy" description="Tell Lensmon which alerts were real. It shows how often each rule is right and suggests a better setting." />
       <div className="space-y-4">
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
@@ -67,7 +67,7 @@ export default function AccuracyPage() {
               <thead><tr><Th>Rule</Th><Th>Camera</Th><Th className="text-right">Alerts</Th><Th className="text-right">Real</Th><Th className="text-right">False</Th><Th className="text-right">Not marked</Th><Th className="text-right">Right</Th></tr></thead>
               <tbody>{data.rules.map((r) => (
                 <tr key={r.id}>
-                  <Td><Link href={`/app/cameras/${r.camera_id}/ai`} className="font-medium text-ink-100 hover:text-white">{r.name}</Link><div className="text-xs text-ink-400">{TYPE_LABEL[r.detection_type] ?? r.detection_type}{r.is_enabled ? "" : " · off"}</div></Td>
+                  <Td><Link href={`/app/cameras/${r.camera_id}/ai`} className="font-medium text-ink-100 hover:text-strong">{r.name}</Link><div className="text-xs text-ink-400">{TYPE_LABEL[r.detection_type] ?? r.detection_type}{r.is_enabled ? "" : " · off"}</div></Td>
                   <Td label="Camera">{r.camera}</Td>
                   <Td label="Alerts" className="text-right tabular-nums">{r.alerts}</Td><Td label="Real" className="text-right tabular-nums">{r.real}</Td><Td label="False" className="text-right tabular-nums">{r.wrong}</Td>
                   <Td label="Not marked" className="text-right tabular-nums">{r.unmarked}</Td><Td label="Right" className="text-right font-medium tabular-nums">{r.rightPct === null ? "—" : `${r.rightPct}%`}</Td>
@@ -111,7 +111,7 @@ function Marking({ onMarked }: { onMarked: () => Promise<unknown> }) {
             {cur.snapshot_url ? <img key={cur.id} src={cur.snapshot_url} alt={`Alert photo: ${cur.title}`} className="aspect-video w-full rounded-lg bg-black object-contain" />
               : <div className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-lg bg-ink-950 text-sm text-ink-400"><ImageOff className="size-6" aria-hidden /> The photo was deleted</div>}
             <div className="flex flex-col gap-3">
-              <div><div className="font-medium text-white">{cur.title}</div><div className="mt-1 text-sm text-ink-300">{cur.camera_name}, {when(cur.first_seen_at)}</div>
+              <div><div className="font-medium text-strong">{cur.title}</div><div className="mt-1 text-sm text-ink-300">{cur.camera_name}, {when(cur.first_seen_at)}</div>
                 {cur.description && <div className="mt-1 text-sm text-ink-300">{cur.description}</div>}{cur.rule_name && <div className="mt-1 text-xs text-ink-400">Rule: {cur.rule_name}</div>}</div>
               <Button className="min-h-12 justify-center" disabled={busy} onClick={() => void mark("confirm")}><Check className="size-5" /> Yes, real event</Button>
               <Button variant="secondary" className="min-h-12 justify-center" disabled={busy} onClick={() => void mark("false_positive")}><X className="size-5" /> False alarm</Button>

@@ -36,7 +36,7 @@ export function CameraScene({ className, scene = "camera", poster }: { className
     return () => { gone = true; if (canIdle) window.cancelIdleCallback(idle as number); else clearTimeout(idle as number); stop?.(); };
   }, [scene]);
   return (
-    <div className={cx("isolate overflow-hidden", scene === "camera" && "bg-[radial-gradient(70%_60%_at_55%_38%,#33363e,#15161a_75%)]", className)} role="img"
+    <div className={cx("isolate overflow-hidden", scene === "camera" && "lm-stage bg-[radial-gradient(70%_60%_at_55%_38%,#2b3059,#12142b_75%)]", className)} role="img"
       aria-label={SCENES[scene].about}>
       {poster ? <div className={cx("absolute inset-0 transition-opacity duration-700", ready && "opacity-0")} aria-hidden>{poster}</div> : <Poster hidden={ready} />}
       <div ref={host} className={cx("absolute inset-0 transition-opacity duration-700", ready ? "opacity-100" : "opacity-0")} aria-hidden />
@@ -58,7 +58,7 @@ export function place(box: HTMLDivElement, labels: SceneLabel[]) {
     n.style.opacity = l.show ? "1" : "0";
     n.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) translate(-50%, -130%)`;
     n.style.background = l.alert ? "var(--color-critical-strong)" : "var(--color-cyan)";
-    n.style.color = l.alert ? "#fff" : "#101114";
+    n.style.color = l.alert ? "#fff" : "#12142b";
   });
 }
 
@@ -66,7 +66,7 @@ function Poster({ hidden }: { hidden: boolean }) {
   return (
     <svg viewBox="0 0 600 600" className={cx("absolute inset-0 size-full transition-opacity duration-700", hidden ? "opacity-0" : "opacity-100")} aria-hidden>
       <path d="M262 232 L120 520 L520 520 Z" fill="#a9d4ff" opacity=".07" />
-      <g stroke="#50535c" fill="none">{[430, 465, 505].map((y) => <path key={y} d={`M60 ${y}H540`} opacity=".5" />)}</g>
+      <g stroke="#464c78" fill="none">{[430, 465, 505].map((y) => <path key={y} d={`M60 ${y}H540`} opacity=".5" />)}</g>
       <g transform="rotate(18 290 190)"><rect x="190" y="150" width="200" height="78" rx="34" fill="#cfd8e6" /><path d="M180 148 h222 a14 14 0 0 1 14 14 v10 H180 Z" fill="#eef2f8" /><circle cx="204" cy="190" r="31" fill="#15161a" /><circle cx="204" cy="190" r="15" fill="#5b78ff" opacity=".8" /></g>
       <path d="M340 150 V70 H380" stroke="#8f939d" strokeWidth="13" fill="none" />
     </svg>

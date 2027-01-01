@@ -143,7 +143,7 @@ export default function CamerasPage() {
       <Modal open={!!removing} title="Delete camera" onClose={() => setRemoving(null)}>
         <div className="space-y-4 text-sm">
           {error && <Alert tone="critical">{error}</Alert>}
-          <p className="text-ink-200">Delete <b className="text-white">{removing?.name}</b>? Live view stops, its saved password is erased, and the slot on your plan is freed. Its health history is kept for reports.</p>
+          <p className="text-ink-200">Delete <b className="text-strong">{removing?.name}</b>? Live view stops, its saved password is erased, and the slot on your plan is freed. Its health history is kept for reports.</p>
           <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setRemoving(null)}>Cancel</Button><Button variant="danger" onClick={remove} disabled={busy}>{busy ? "Deleting…" : "Delete camera"}</Button></div>
         </div>
       </Modal>

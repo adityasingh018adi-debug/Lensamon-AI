@@ -23,7 +23,7 @@ export default function ForgotPassword() {
   }
   return (
     <Card className="p-7">
-      <h1 className="text-lg font-semibold text-white">Reset your password</h1>
+      <h1 className="text-lg font-semibold text-strong">Reset your password</h1>
       {done ? (
         <p className="mt-4 text-sm text-ink-200">If an account exists for that email, we&apos;ve sent a reset link. It expires in 30 minutes.</p>
       ) : (

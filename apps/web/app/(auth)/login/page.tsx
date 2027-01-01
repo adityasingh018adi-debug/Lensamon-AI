@@ -60,7 +60,7 @@ function LoginForm() {
   if (challenge) {
     return (
       <Card className="p-7">
-        <h1 className="text-lg font-semibold text-white">Two-factor sign-in</h1>
+        <h1 className="text-lg font-semibold text-strong">Two-factor sign-in</h1>
         <p className="mt-1 text-sm text-ink-300">{useRecovery ? "Enter one of your recovery codes." : "Enter the 6-digit code from your authenticator app."}</p>
         <form onSubmit={submitCode} className="mt-6 space-y-4" key={useRecovery ? "rc" : "totp"}>
           {error && <Alert tone="critical">{error}</Alert>}
@@ -83,7 +83,7 @@ function LoginForm() {
 
   return (
     <Card className="p-7">
-      <h1 className="text-lg font-semibold text-white">Sign in</h1>
+      <h1 className="text-lg font-semibold text-strong">Sign in</h1>
       <p className="mt-1 text-sm text-ink-300">Welcome back to Lensmon AI.</p>
       <form onSubmit={submit} className="mt-6 space-y-4">
         {error && <Alert tone="critical">{error}</Alert>}

@@ -29,7 +29,7 @@ export default function Solutions() {
         <SectionHead title="Inside a central kitchen">What Lensmon can watch in each area.</SectionHead>
         <div className="mt-12"><CentralKitchen /></div>
       </section>
-      <section className="bg-navy-900 text-white" style={{ colorScheme: "dark" }}>
+      <section className="bg-navy-900 text-strong" style={{ colorScheme: "dark" }}>
         <div className={`${container} flex flex-wrap items-center justify-between gap-6 py-14`}>
           <div><h2 className="text-2xl font-bold tracking-tight">See it on your own cameras</h2><p className="mt-2 text-slate-300">Lensmon also works for factories, warehouses and shops.</p></div>
           <Link href="/contact" className="lm-btn rounded-lg bg-brand-600 px-6 py-3.5 text-sm font-semibold text-white hover:bg-brand-700">Request a demo</Link>

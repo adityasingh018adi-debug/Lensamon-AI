@@ -17,7 +17,7 @@ export default function BranchHistory({ params }: { params: Promise<{ id: string
   const scoped = filters.data ? { ...filters.data, cameras: filters.data.cameras.filter((c) => c.branch_id === id) } : null;
   return (
     <>
-      <Link href="/app/reports" className="no-print mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Reports</Link>
+      <Link href="/app/reports" className="no-print mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Reports</Link>
       <PageHeader title={branch ? `${branch.name}: history` : "Branch history"} description="Alerts, camera uptime and AI activity for this branch." />
       {scoped && <FilterBar state={state} filters={scoped} showBranch={false} />}
       {error && <Alert tone="critical">{error}</Alert>}

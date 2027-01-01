@@ -12,7 +12,7 @@ export function DayPicker({ value, onChange }: { value: number[]; onChange: (d: 
         const on = value.includes(n);
         return (
           <button key={n} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== n) : [...value, n].sort())}
-            className={cx("h-9 rounded-lg border px-2.5 text-xs font-medium", on ? "border-accent-500 bg-accent-500/15 text-white" : "border-ink-600 text-ink-300 hover:text-white")}>{label}</button>
+            className={cx("h-9 rounded-lg border px-2.5 text-xs font-medium", on ? "border-accent-500 bg-accent-500/15 text-strong" : "border-ink-600 text-ink-300 hover:text-strong")}>{label}</button>
         );
       })}
     </div>

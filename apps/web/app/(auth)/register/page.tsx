@@ -9,7 +9,7 @@ function Register() {
   const plan = useSearchParams().get("plan");
   return (
     <Card className="p-7">
-      <h1 className="text-lg font-semibold text-white">Start your Lensmon AI trial</h1>
+      <h1 className="text-lg font-semibold text-strong">Start your Lensmon AI trial</h1>
       <p className="mt-1 text-sm text-ink-300">
         Tell us about your business. We verify every new company account, then email your administrator an invitation
         to set a password. This usually takes less than one business day.

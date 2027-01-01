@@ -48,7 +48,7 @@ export default function TeachPage() {
   };
   return (
     <>
-      <Link href="/app/hygiene" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-white"><ArrowLeft className="size-4" /> Kitchen hygiene</Link>
+      <Link href="/app/hygiene" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-strong"><ArrowLeft className="size-4" /> Kitchen hygiene</Link>
       <PageHeader title="Teach AI: cap, uniform, shoes and more" description="Lensmon collects photos of people from your cameras. You mark what they wear. AI learns from your marks." />
       <div className="space-y-4">
         {d.checks.some((c) => c.cameraIds.length && c.test?.passed) ? <Alert tone="good">On now: {d.checks.filter((c) => c.cameraIds.length && c.test?.passed).map((c) => c.name.toLowerCase()).join(", ")}.</Alert>

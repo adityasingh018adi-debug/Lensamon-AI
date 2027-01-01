@@ -34,7 +34,7 @@ export function DueField({ value, onChange }: { value: string; onChange: (v: str
       <Input type="datetime-local" value={value} min={inHours(0)} onChange={(e) => onChange(e.target.value)} />
       <span className="mt-2 flex flex-wrap gap-2">
         {([["1 hour", () => inHours(1)], ["4 hours", () => inHours(4)], ["10 pm", tonight], ["No limit", () => ""]] as const).map(([l, f]) =>
-          <button key={l} type="button" onClick={() => onChange(f())} className="rounded-md border border-ink-600 px-2.5 py-1.5 text-xs text-ink-200 hover:border-ink-400 hover:text-white">{l}</button>)}
+          <button key={l} type="button" onClick={() => onChange(f())} className="rounded-md border border-ink-600 px-2.5 py-1.5 text-xs text-ink-200 hover:border-ink-400 hover:text-strong">{l}</button>)}
       </span>
     </Field>
   );

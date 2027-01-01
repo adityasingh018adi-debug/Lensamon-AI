@@ -56,7 +56,7 @@ export default function ClientDetail({ params }: { params: Promise<{ id: string 
 
   return (
     <>
-      <Link href="/admin/clients" className="mb-4 inline-flex items-center gap-1.5 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> All clients</Link>
+      <Link href="/admin/clients" className="mb-4 inline-flex items-center gap-1.5 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> All clients</Link>
       <PageHeader
         title={t.name}
         description={<span className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs">{t.slug}</span>

@@ -199,7 +199,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
 
         {!NO_ZONE.has(f.type) && f.type !== "area_check" && (
           <Field label={`Minimum confidence: ${Math.round(f.confidence * 100)}%`} hint="Higher means fewer false alarms but more missed detections.">
-            <input type="range" min={0.2} max={0.95} step={0.05} value={f.confidence} onChange={(e) => set({ confidence: Number(e.target.value) })} className="w-full accent-[#3b9eff]" />
+            <input type="range" min={0.2} max={0.95} step={0.05} value={f.confidence} onChange={(e) => set({ confidence: Number(e.target.value) })} className="w-full accent-accent-400" />
           </Field>
         )}
 
@@ -223,7 +223,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
                   <Input type="time" aria-label="From" className="w-28" required value={w.start} onChange={(e) => set({ windows: f.windows.map((x, j) => j === i ? { ...x, start: e.target.value } : x) })} />
                   <span className="text-xs text-ink-400">to</span>
                   <Input type="time" aria-label="To" className="w-28" required value={w.end} onChange={(e) => set({ windows: f.windows.map((x, j) => j === i ? { ...x, end: e.target.value } : x) })} />
-                  {f.windows.length > 1 && <button type="button" aria-label="Remove time window" className="p-1 text-ink-400 hover:text-white" onClick={() => set({ windows: f.windows.filter((_, j) => j !== i) })}><X className="size-4" /></button>}
+                  {f.windows.length > 1 && <button type="button" aria-label="Remove time window" className="p-1 text-ink-400 hover:text-strong" onClick={() => set({ windows: f.windows.filter((_, j) => j !== i) })}><X className="size-4" /></button>}
                 </div>
               ))}
               <p className="text-xs text-ink-400">A window that ends before it starts (e.g. 22:00 to 06:00) runs overnight and belongs to the day it starts.</p>

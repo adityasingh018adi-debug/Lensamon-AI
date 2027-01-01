@@ -23,7 +23,7 @@ function Count({ label, value, sub, icon: I, tone, on, onClick }: { label: strin
   return (
     <button onClick={onClick} aria-pressed={on} data-tilt className={cx("lm-card lm-lift rounded-xl border px-4 py-3.5 text-left", on ? "border-accent-400" : "border-ink-700")}>
       <span className="flex min-h-5 items-center justify-between gap-2 text-xs font-medium text-ink-300">{label}<span className={cx("lm-tile -my-1.5 size-8", tone)}><I className="size-4" aria-hidden /></span></span>
-      <span className="mt-2 block text-2xl font-semibold tabular-nums tracking-tight text-white">{num(value)}</span>
+      <span className="mt-2 block text-2xl font-semibold tabular-nums tracking-tight text-strong">{num(value)}</span>
       <span className="mt-1 block text-xs text-ink-400">{sub}</span>
     </button>
   );
@@ -56,7 +56,7 @@ export default function MonitoringPage() {
           {count("attention", "Need attention", t.attention, "Someone should look", TriangleAlert, t.attention ? "text-warning" : undefined)}
           {t.violations !== null && <Link href="/app/alerts" data-tilt className="lm-card lm-lift col-span-2 rounded-xl border border-ink-700 px-4 py-3.5">
             <span className="flex min-h-5 items-center justify-between gap-2 text-xs font-medium text-ink-300">Active violations<span className={cx("lm-tile -my-1.5 size-8", t.violations ? "text-critical" : "text-good")}>{t.violations ? <CircleAlert className="size-4" aria-hidden /> : <ShieldCheck className="size-4" aria-hidden />}</span></span>
-            <span className="mt-2 block text-2xl font-semibold tabular-nums tracking-tight text-white">{num(t.violations)}</span>
+            <span className="mt-2 block text-2xl font-semibold tabular-nums tracking-tight text-strong">{num(t.violations)}</span>
             <span className="mt-1 block text-xs text-ink-400">{t.violations ? "Open alerts nobody has closed yet" : "No open alerts"}</span></Link>}
         </div>
 

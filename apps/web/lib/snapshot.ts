@@ -10,7 +10,7 @@ export async function saveSnapshot(box: HTMLElement | null, camera: string): Pro
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h + bar;
   const g = canvas.getContext("2d")!;
-  g.fillStyle = "#080d18"; g.fillRect(0, 0, w, h + bar);
+  g.fillStyle = "#0d0f22"; g.fillRect(0, 0, w, h + bar);
   g.drawImage(video, 0, 0, w, h);
   g.fillStyle = "#f5f7fc"; g.textBaseline = "middle"; g.font = `600 ${Math.round(bar * 0.54)}px sans-serif`;
   const time = now.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "medium" }), pad = bar * 0.4;

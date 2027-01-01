@@ -17,7 +17,7 @@ const LAYOUTS = [
   { n: 16, cols: "grid-cols-2 md:grid-cols-3 xl:grid-cols-4", icon: LayoutGrid, label: "16 cameras" },
 ] as const;
 
-const TOOL = "rounded bg-black/65 p-1.5 text-white hover:bg-accent-600";
+const TOOL = "rounded bg-black/65 p-1.5 text-strong hover:bg-accent-600";
 
 export default function LivePage() {
   const { can } = useSession();
@@ -65,7 +65,7 @@ export default function LivePage() {
         <div className="flex rounded-lg border border-ink-600 p-0.5" role="group" aria-label="Grid layout">
           {LAYOUTS.map(({ n, icon: Icon, label }) => (
             <button key={n} onClick={() => setLayout(n)} aria-pressed={layout === n} aria-label={label} title={label}
-              className={cx("rounded-md px-2.5 py-1.5", layout === n ? "bg-accent-500 text-white" : "text-ink-300 hover:text-white")}><Icon className="size-4" /></button>
+              className={cx("rounded-md px-2.5 py-1.5", layout === n ? "bg-accent-500 text-white" : "text-ink-300 hover:text-strong")}><Icon className="size-4" /></button>
           ))}
         </div>
         <Select value={branch} onChange={(e) => setBranch(e.target.value)} className="!w-48" aria-label="Branch">
@@ -93,7 +93,7 @@ export default function LivePage() {
           {!favOnly && !onlineOnly && !branch && (can("cameras.manage") ? <>Add cameras on the <Link href="/app/cameras" className="underline">Cameras</Link> page.</> : "Ask your administrator for access to cameras.")}
         </EmptyState></Card>
       ) : (
-        <div id="live-wall" className={cx("grid gap-2 bg-ink-950", cfg.cols, "[&:fullscreen]:content-center [&:fullscreen]:p-2")}>
+        <div id="live-wall" className={cx("grid gap-2", cfg.cols, "[&:fullscreen]:content-center [&:fullscreen]:bg-black [&:fullscreen]:p-2")}>
           {shown.map((c) => {
             const tileId = `tile-${c.id}`;
             const isFull = fullTile === c.id;
@@ -103,13 +103,13 @@ export default function LivePage() {
                   overlay={boxes ? (size) => <AiBoxes ai={ai[c.id]} size={size} /> : undefined} />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 bg-gradient-to-t from-black/80 to-transparent px-2.5 pb-2 pt-6">
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-white">{c.is_favourite && <Star className="mr-1 inline size-3 fill-warning text-warning" aria-label="Favourite" />}{c.name}</div>
+                    <div className="truncate text-xs font-medium text-strong">{c.is_favourite && <Star className="mr-1 inline size-3 fill-warning text-warning" aria-label="Favourite" />}{c.name}</div>
                     <div className="truncate text-[10px] text-ink-300">{c.branch_name}{c.location ? ` · ${c.location}` : ""}</div>
                   </div>
                   <span className="flex min-w-0 shrink-0 flex-col items-end gap-1"><AiChip ai={ai[c.id]} cameraId={c.id} manage={can("cameras.manage")} status={c.status} />
                   {c.status !== "online" && <span className="pointer-events-auto"><CameraStatusBadge status={c.status} /></span>}</span>
                 </div>
-                {note?.id === c.id && <div role="status" className="lm-pop absolute inset-x-0 top-1/2 mx-auto w-fit rounded bg-black/80 px-3 py-1.5 text-xs text-white">{note.text}</div>}
+                {note?.id === c.id && <div role="status" className="lm-pop absolute inset-x-0 top-1/2 mx-auto w-fit rounded bg-black/80 px-3 py-1.5 text-xs text-strong">{note.text}</div>}
                 <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
                   <Link href={`/app/live/check?camera=${c.id}`} className={TOOL} aria-label={`Check ${c.name}: OK or problem`} title="Check: OK or problem"><ClipboardCheck className="size-3.5" /></Link>
                   <button onClick={() => void snap(c.id, c.name)} className={TOOL} aria-label={`Save a photo from ${c.name}`} title="Save a photo"><CameraIcon className="size-3.5" /></button>

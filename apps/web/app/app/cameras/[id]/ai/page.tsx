@@ -90,7 +90,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
 
   return (
     <>
-      <Link href={`/app/cameras/${id}`} className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> {c.name}</Link>
+      <Link href={`/app/cameras/${id}`} className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> {c.name}</Link>
       <PageHeader title={`AI analysis · ${c.name}`} description="Zones are drawn on the live picture. Rules decide what raises an alert."
         actions={<AiStatusBadge enabled={c.ai_enabled} status={c.ai_status} message={c.ai_status_message} />} />
 
@@ -105,7 +105,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
 
       <Card className="mb-4 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
         <div className="text-sm">
-          <div className="font-medium text-white">{c.ai_enabled ? "AI analysis is on" : "AI analysis is off"}</div>
+          <div className="font-medium text-strong">{c.ai_enabled ? "AI analysis is on" : "AI analysis is off"}</div>
           <div className="mt-0.5 text-xs text-ink-300">
             {!c.ai_enabled ? "When on, the AI service checks this camera continuously and applies the rules below."
               : c.ai_status === "error" ? `Problem: ${c.ai_status_message ?? "analysis error"}`
@@ -123,7 +123,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
       {c.ai_enabled && (
         <Card className="mb-4 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
           <div className="min-w-0 flex-1 basis-64 text-sm">
-            <div className="font-medium text-white">Closer AI {c.ai_quality === "high" ? "is on" : "is off"}</div>
+            <div className="font-medium text-strong">Closer AI {c.ai_quality === "high" ? "is on" : "is off"}</div>
             <div className="mt-0.5 text-xs text-ink-300">Finds smaller and farther people. It needs about four times the computer power, so only a few important cameras can use it.</div>
           </div>
           <Button variant="secondary" disabled={busy} onClick={() => run(() => api(`/tenant/cameras/${id}/ai/quality`, { method: "PUT", body: { quality: c.ai_quality === "high" ? "standard" : "high" } }),
@@ -136,7 +136,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
           <CardHeader title="Quick set-up" description="Choose one, then draw the area on the picture." />
           <div className="flex gap-2 px-5 pt-4" role="group" aria-label="Type of place">
             {([["kitchen", "Kitchen"], ["hotel", "Hotel"]] as const).map(([g, label]) => (
-              <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)} className={cx("rounded-full border px-4 py-1.5 text-sm font-medium", group === g ? "border-accent-400 bg-accent-500/20 text-white" : "border-ink-600 text-ink-300 hover:text-white")}>{label}</button>
+              <button key={g} aria-pressed={group === g} onClick={() => setGroup(g)} className={cx("rounded-full border px-4 py-1.5 text-sm font-medium", group === g ? "border-accent-400 bg-accent-500/20 text-strong" : "border-ink-600 text-ink-300 hover:text-strong")}>{label}</button>
             ))}
           </div>
           <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -145,7 +145,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
               return (
                 <button key={p.key} disabled={!ok} onClick={() => { setMsg(null); setDraft({ ...EMPTY, name: p.zone, preset: p, people: p.people ?? 1, minutes: p.minutes ?? 5, limited: !!p.hours, ...p.hours }); document.getElementById("draw-area")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
                   className="rounded-lg border border-ink-600 p-3 text-left hover:border-accent-400 disabled:opacity-50">
-                  <span className="block text-sm font-semibold text-white">{p.label}</span>
+                  <span className="block text-sm font-semibold text-strong">{p.label}</span>
                   <span className="mt-1 block text-xs text-ink-300">{s.plan.types.includes(p.type) ? p.help : "Not in your plan."}</span>
                 </button>
               );
@@ -223,7 +223,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
                       </div>
                     )}
                   </div>
-                  <button className="rounded p-1.5 text-ink-300 hover:bg-ink-750 hover:text-white" aria-label={`Redraw ${z.name}`} title="Redraw"
+                  <button className="rounded p-1.5 text-ink-300 hover:bg-ink-750 hover:text-strong" aria-label={`Redraw ${z.name}`} title="Redraw"
                     onClick={() => setDraft({ ...EMPTY, id: z.id, name: z.name, kind: z.kind, points: z.polygon })}><Pencil className="size-4" /></button>
                   <button className="rounded p-1.5 text-ink-300 hover:bg-ink-750 hover:text-critical" aria-label={`Delete ${z.name}`} title="Delete"
                     onClick={() => { if (confirm(`Delete zone "${z.name}"?`)) void run(() => api(`/tenant/zones/${z.id}`, { method: "DELETE" }), "Zone deleted."); }}><Trash2 className="size-4" /></button>

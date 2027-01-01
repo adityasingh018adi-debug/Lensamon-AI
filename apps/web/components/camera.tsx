@@ -85,7 +85,7 @@ function HdPlayer({ className, onStats, ...props }: PlayerProps) {
       {normal === "sub" && !failed && <StreamPlayer {...props} onStats={hdLive ? onStats : undefined} stream="main" className={cx("absolute inset-0", !hdLive && "invisible")} onPicture={setHdLive} onGiveUp={giveUp} />}
       {normal === "sub" && !hdLive && (
         <div role="status" className="absolute left-2 top-8 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-x-2 gap-y-1 rounded bg-black/70 px-2 py-1 text-[11px] text-ink-100">
-          {failed ? <>{failed}<button className="underline hover:text-white" onClick={() => setFailed(null)}>Try full quality again</button></>
+          {failed ? <>{failed}<button className="underline hover:text-strong" onClick={() => setFailed(null)}>Try full quality again</button></>
             : <><Loader2 className="size-3 animate-spin" aria-hidden /> Normal quality. Full quality is starting…</>}
         </div>
       )}
@@ -261,7 +261,7 @@ function StreamPlayer({ cameraId, stream = "sub", className, muted = true, overl
         onLoadedMetadata={measured} muted={muted} playsInline autoPlay className="size-full object-contain" aria-label="Live camera video" />
       {state.kind === "playing" && size.w > 0 && overlay?.(size)}
       {state.kind !== "playing" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-ink-950/80 p-3 text-center text-xs text-ink-200">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 lm-stage bg-ink-950/80 p-3 text-center text-xs text-ink-200">
           {state.kind === "connecting" && <><Loader2 className="size-5 animate-spin text-accent-400" aria-hidden /> Connecting…</>}
           {state.kind === "waiting" && <><WifiOff className="size-5 text-warning" aria-hidden /> {state.reason}<span className="text-ink-400">Retrying in {state.retryIn}s</span>
             <button className="rounded border border-ink-600 px-2 py-0.5 text-ink-100 hover:bg-ink-750" onClick={() => { attempt.current = 0; void connect(); }}>Retry now</button></>}
@@ -270,7 +270,7 @@ function StreamPlayer({ cameraId, stream = "sub", className, muted = true, overl
         </div>
       )}
       {state.kind === "playing" && actual && (
-        <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
+        <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-strong">
           <span className="size-1.5 animate-pulse rounded-full bg-[#ef4444]" aria-hidden /> LIVE{actual === "main" ? " · HD" : ""}
           {stats && <QualityMark stats={stats} />}
         </span>
@@ -280,6 +280,6 @@ function StreamPlayer({ cameraId, stream = "sub", className, muted = true, overl
 }
 
 export function NoVideo({ children }: { children: React.ReactNode }) {
-  return <div className="flex size-full flex-col items-center justify-center gap-2 bg-ink-950 p-3 text-center text-xs text-ink-400"><VideoOff className="size-5" aria-hidden />{children}</div>;
+  return <div className="flex size-full flex-col items-center justify-center gap-2 lm-stage bg-ink-950 p-3 text-center text-xs text-ink-400"><VideoOff className="size-5" aria-hidden />{children}</div>;
 }
 export { CircleAlert };

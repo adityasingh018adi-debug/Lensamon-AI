@@ -54,7 +54,7 @@ export function PhoneAlertsCard() {
                 <div className="min-w-0 flex-1"><div className="truncate text-sm text-ink-100">{d.label}{d.id === thisDevice(me.user.id) ? " (this device)" : ""}</div>
                   <div className="text-xs text-ink-400">{d.last_error ? d.last_error : d.last_ok_at ? `Last alert ${relative(d.last_ok_at)}` : "No alert sent yet"}</div></div>
                 {d.last_error ? <Badge tone="warning" dot>Problem</Badge> : <Badge tone="good" dot>On</Badge>}
-                <button className="rounded-md p-2 text-ink-300 hover:bg-ink-750 hover:text-white" disabled={busy} aria-label={`Turn off for ${d.label}`} title="Turn off"
+                <button className="rounded-md p-2 text-ink-300 hover:bg-ink-750 hover:text-strong" disabled={busy} aria-label={`Turn off for ${d.label}`} title="Turn off"
                   onClick={() => void run(async () => {
                     await api(`/tenant/push/devices/${d.id}`, { method: "DELETE" });
                     if (thisDevice(me.user.id) === d.id) await turnOffHere();

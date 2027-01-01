@@ -13,7 +13,7 @@ type Summary = {
 };
 const SHOWN = 20;
 const long = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" });
-const more = (href: string, text: string) => <Link href={href} className="shrink-0 text-xs text-accent-300 hover:text-white">{text}</Link>;
+const more = (href: string, text: string) => <Link href={href} className="shrink-0 text-xs text-accent-300 hover:text-strong">{text}</Link>;
 
 function Page() {
   const router = useRouter(), path = usePathname(), day = useSearchParams().get("day");

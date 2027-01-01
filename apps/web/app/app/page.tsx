@@ -97,11 +97,11 @@ export default function Dashboard() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-5">
         <Card className="flex flex-col xl:col-span-3">
-          <CardHeader title="Camera network" description="Select a camera to open it." action={<Link href="/app/health" className="shrink-0 text-xs text-accent-300 hover:text-white">Camera health</Link>} />
+          <CardHeader title="Camera network" description="Select a camera to open it." action={<Link href="/app/health" className="shrink-0 text-xs text-accent-300 hover:text-strong">Camera health</Link>} />
           <div className="flex-1 p-3">{o.network.length ? <CameraNetwork cameras={o.network} total={c.total} /> : <EmptyState icon={<Camera className="size-6" />} title="No cameras here yet" />}</div>
         </Card>
         <Card className="flex flex-col xl:col-span-2">
-          <CardHeader title="Needs attention" description="Newest open alerts" action={<Link href="/app/alerts" className="shrink-0 text-xs text-accent-300 hover:text-white">All alerts</Link>} />
+          <CardHeader title="Needs attention" description="Newest open alerts" action={<Link href="/app/alerts" className="shrink-0 text-xs text-accent-300 hover:text-strong">All alerts</Link>} />
           {!alerts.data ? <div className="space-y-3 p-5">{alerts.error ? <Alert tone="critical">{alerts.error}</Alert> : [0, 1, 2].map((i) => <Skeleton key={i} className="h-14" />)}</div>
             : alerts.data.alerts.length === 0 ? <EmptyState icon={<ShieldCheck className="size-6 text-good" />} title="Nothing needs attention">New alerts show up here with a photo and the reason.</EmptyState> : (
               <ul className="divide-y divide-ink-700/60">{alerts.data.alerts.map((x) => (
@@ -115,11 +115,11 @@ export default function Dashboard() {
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-5">
         <Card className="xl:col-span-2">
-          <CardHeader title="Live preview" description={preview ? `${preview.name} · ${preview.branch}` : "First online camera"} action={<Link href="/app/live" className="shrink-0 text-xs text-accent-300 hover:text-white">All live cameras</Link>} />
+          <CardHeader title="Live preview" description={preview ? `${preview.name} · ${preview.branch}` : "First online camera"} action={<Link href="/app/live" className="shrink-0 text-xs text-accent-300 hover:text-strong">All live cameras</Link>} />
           <div className="p-4 sm:p-5">{preview ? <Preview id={preview.id} /> : <EmptyState icon={<WifiOff className="size-6" />} title="No camera is online">Live video appears here as soon as a camera is online.</EmptyState>}</div>
         </Card>
         <Card className="xl:col-span-3">
-          <CardHeader title="Hygiene compliance" description="Tasks, temperatures and photos your team recorded in the last 7 days" action={<Link href="/app/compliance" className="shrink-0 text-xs text-accent-300 hover:text-white">Details</Link>} />
+          <CardHeader title="Hygiene compliance" description="Tasks, temperatures and photos your team recorded in the last 7 days" action={<Link href="/app/compliance" className="shrink-0 text-xs text-accent-300 hover:text-strong">Details</Link>} />
           {!k ? <div className="p-5">{comp.error ? <Alert tone="critical">{comp.error}</Alert> : <Skeleton className="h-36" />}</div> : k.score === null ? (
             <EmptyState icon={<ClipboardCheck className="size-6" />} title="No checks to score yet" action={<ButtonLink variant="secondary" href="/app/hygiene">Open food safety</ButtonLink>}>The score starts when tasks, temperatures or photos are recorded.</EmptyState>
           ) : (
@@ -171,13 +171,13 @@ const TODO_EDGE = { critical: "before:bg-critical", warning: "before:bg-warning"
 function ToDo({ items }: { items: Item[] }) {
   return (
     <section aria-labelledby="todo">
-      <h2 id="todo" className="mb-3 text-sm font-semibold text-white">To do now</h2>
+      <h2 id="todo" className="mb-3 text-sm font-semibold text-strong">To do now</h2>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{items.map((x) => { const Icon = x.icon, on = !!x.count; return (
         <Link key={x.href} href={x.href} className={cx("lm-card lm-lift group relative flex flex-col overflow-hidden rounded-xl border border-ink-700 p-4 before:absolute before:inset-y-0 before:left-0 before:w-1", on ? TODO_EDGE[x.tone] : "before:bg-transparent")}>
-          <span className="flex items-center justify-between"><span className={cx("text-3xl font-semibold tabular-nums leading-none", on ? "text-white" : "text-ink-400")}>{x.count === null ? "—" : on ? <CountUp value={x.count} /> : <CircleCheck className="size-7 text-good" aria-label="0" />}</span>
+          <span className="flex items-center justify-between"><span className={cx("text-3xl font-semibold tabular-nums leading-none", on ? "text-strong" : "text-ink-400")}>{x.count === null ? "—" : on ? <CountUp value={x.count} /> : <CircleCheck className="size-7 text-good" aria-label="0" />}</span>
             <Icon className={cx("size-5", on ? TODO_TONE[x.tone] : "text-ink-600")} aria-hidden /></span>
-          <span className={cx("mt-3 text-sm font-medium", on ? "text-white" : "text-ink-200")}>{x.count === 0 ? x.done : x.label}</span>
-          <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-ink-300"><span>{on ? x.sub : x.count === null ? "No numbers yet" : ""}</span>{on && <ArrowRight className="size-4 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5 group-hover:text-white" aria-hidden />}</span>
+          <span className={cx("mt-3 text-sm font-medium", on ? "text-strong" : "text-ink-200")}>{x.count === 0 ? x.done : x.label}</span>
+          <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-ink-300"><span>{on ? x.sub : x.count === null ? "No numbers yet" : ""}</span>{on && <ArrowRight className="size-4 shrink-0 text-ink-400 transition-transform group-hover:translate-x-0.5 group-hover:text-strong" aria-hidden />}</span>
         </Link>); })}</div>
     </section>
   );
@@ -187,7 +187,7 @@ function Fact({ icon, label, value, sub, tone }: { icon: React.ReactNode; label:
   return (
     <div className="flex min-w-0 items-start gap-3">
       <span className={cx("lm-tile mt-0.5 size-8 max-sm:hidden", tone === "good" && "text-good", tone === "critical" && "text-critical", tone === "warning" && "text-warning")}>{icon}</span>
-      <div className="min-w-0"><div className="text-xs text-ink-300">{label}</div><div className="mt-0.5 text-lg font-semibold tabular-nums text-white [&_small]:text-sm [&_small]:font-medium [&_small]:text-ink-400">{value}</div>{sub && <div className="text-xs text-ink-400">{sub}</div>}</div>
+      <div className="min-w-0"><div className="text-xs text-ink-300">{label}</div><div className="mt-0.5 text-lg font-semibold tabular-nums text-strong [&_small]:text-sm [&_small]:font-medium [&_small]:text-ink-400">{value}</div>{sub && <div className="text-xs text-ink-400">{sub}</div>}</div>
     </div>
   );
 }
@@ -198,7 +198,7 @@ function Preview({ id }: { id: string }) {
   return (
     <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
       {play ? <LivePlayer cameraId={id} stream="sub" className="absolute inset-0" /> : (
-        <button onClick={() => setPlay(true)} className="group absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[radial-gradient(60%_80%_at_50%_40%,#1b2b4a,#0a101d)] text-sm text-ink-200 hover:text-white">
+        <button onClick={() => setPlay(true)} className="group absolute inset-0 flex flex-col items-center justify-center gap-3 lm-stage bg-[radial-gradient(60%_80%_at_50%_40%,#2a3060,#0d0f22)] text-sm text-ink-200 hover:text-strong">
           <span className="flex size-14 items-center justify-center rounded-full bg-accent-600 text-white transition-transform group-hover:scale-105"><MonitorPlay className="size-6" aria-hidden /></span>Show live video
         </button>)}
     </div>

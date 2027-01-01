@@ -25,7 +25,7 @@ export function ScoreRing({ score, size = 148 }: { score: number | null; size?: 
         {score !== null && score > 0 && <circle cx="74" cy="74" r={r} fill="none" stroke={b.colour} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(score / 100) * len} ${len}`} style={{ transition: "stroke-dasharray .7s ease-out" }} />}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-3xl font-semibold tabular-nums tracking-tight text-white">{score === null ? "—" : <CountUp value={score} suffix="%" digits={score % 1 ? 1 : 0} />}</span>
+        <span className="text-3xl font-semibold tabular-nums tracking-tight text-strong">{score === null ? "—" : <CountUp value={score} suffix="%" digits={score % 1 ? 1 : 0} />}</span>
         <span className="mt-0.5 text-xs text-ink-300">{b.label}</span>
       </div>
     </div>

@@ -100,7 +100,7 @@ export default function HygienePage() {
       <div className="mb-4 flex flex-wrap gap-1" role="tablist">
         {TABS.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-            className={cx("rounded-lg px-3 py-2 text-sm", tab === t.key ? "bg-ink-750 text-white" : "text-ink-300 hover:text-white")}>{t.label}</button>
+            className={cx("rounded-lg px-3 py-2 text-sm", tab === t.key ? "bg-ink-750 text-strong" : "text-ink-300 hover:text-strong")}>{t.label}</button>
         ))}
       </div>
 
@@ -287,7 +287,7 @@ function ReviewDialog({ photo: p, problems, canRecord, onClose, onSaved, onFix }
             {Object.entries(problems).map(([k, label]) => {
               const on = picked.includes(k);
               return <button key={k} type="button" aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== k) : [...picked, k])}
-                className={cx("h-10 rounded-lg border px-3 text-sm", on ? "border-critical bg-critical/15 text-white" : "border-ink-600 text-ink-300 hover:text-white")}>{label}</button>;
+                className={cx("h-10 rounded-lg border px-3 text-sm", on ? "border-critical bg-critical/15 text-strong" : "border-ink-600 text-ink-300 hover:text-strong")}>{label}</button>;
             })}
           </div>
           <Field label="Note (optional)"><Textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>

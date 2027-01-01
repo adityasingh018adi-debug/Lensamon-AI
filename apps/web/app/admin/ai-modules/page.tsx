@@ -43,7 +43,7 @@ export default function AiModulesPage() {
             <CardHeader title={m.name} action={<Badge tone={m.status === "released" ? "good" : "neutral"}>{m.status === "released" ? "Released" : "Planned"}</Badge>} />
             <div className="space-y-2 px-5 pb-5 text-sm text-ink-200">
               {m.status === "released" ? <>
-                <p>Model: <b className="text-white">{m.model_name} {m.model_version}</b> ({m.model_licence})</p>
+                <p>Model: <b className="text-strong">{m.model_name} {m.model_version}</b> ({m.model_licence})</p>
                 <p>Evaluation: <span className="text-ink-100">{m.evaluation_report}</span></p>
                 <p className="text-xs text-ink-400">Released {relative(m.released_at)} · {m.rules} customer rule{m.rules === 1 ? "" : "s"}</p>
               </> : <p className="text-ink-300">Customers cannot create these rules and the AI service receives none.</p>}

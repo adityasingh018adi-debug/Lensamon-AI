@@ -34,7 +34,7 @@ export default function EdgeDevicesPage() {
   if (error) return <Alert tone="critical">{error}</Alert>;
   return (
     <>
-      <Link href="/app/cameras" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Cameras</Link>
+      <Link href="/app/cameras" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Cameras</Link>
       <PageHeader title="Edge devices"
         description="A small always-on computer at a site that connects that site's cameras and NVRs to Lensmon AI. It only makes outgoing connections, so no port forwarding is needed."
         actions={<Button onClick={() => { setFormError(null); setCreating(true); }} disabled={!meta.data?.branches.length}><Plus className="size-4" /> Add Edge device</Button>} />
@@ -70,14 +70,14 @@ export default function EdgeDevicesPage() {
 
       {!!data?.devices.length && (
         <Card className="mt-4"><div className="space-y-3 p-5">
-          <h2 className="text-base font-semibold text-white">Keep a Windows PC running 24 hours</h2>
+          <h2 className="text-base font-semibold text-strong">Keep a Windows PC running 24 hours</h2>
           <p className="text-sm text-ink-300">For a PC you set up before: run this once in PowerShell as Administrator. Without it, Windows stops Lensmon after 3 days and may put the PC to sleep. Then keep the PC plugged in.</p>
           <CopyBlock label="Keep running commands" text={keepRunning.join("\n")} />
         </div></Card>
       )}
       {!!data?.devices.length && (
         <Card className="mt-4"><div className="space-y-3 p-5">
-          <h2 className="text-base font-semibold text-white">Update Lensmon on a Windows PC</h2>
+          <h2 className="text-base font-semibold text-strong">Update Lensmon on a Windows PC</h2>
           <p className="text-sm text-ink-300">Version 1.1.0 or newer is needed to change camera picture settings from Lensmon. Run this in PowerShell as Administrator. Video stops for about 20 seconds and comes back by itself.</p>
           <CopyBlock label="Update commands" text={updateAgent} />
         </div></Card>
@@ -102,16 +102,16 @@ export default function EdgeDevicesPage() {
           <Alert tone="warning">This code is shown only once and expires in 24 hours. It can be used once.</Alert>
           <div className="rounded-lg border border-accent-500/40 bg-accent-500/8 p-4 text-center">
             <div className="text-xs text-ink-300">Enrolment code</div>
-            <div className="mt-1 font-mono text-2xl font-semibold tracking-wider text-white">{enrollment.code}</div>
+            <div className="mt-1 font-mono text-2xl font-semibold tracking-wider text-strong">{enrollment.code}</div>
           </div>
           <div className="flex gap-1 border-b border-ink-700" role="tablist" aria-label="Site computer">
             {([["windows", "Windows PC (e.g. the SmartPSS computer)"], ["docker", "Linux / Docker"]] as const).map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={os === k} onClick={() => setOs(k)}
-                className={os === k ? "-mb-px border-b-2 border-accent-500 px-3 py-2 text-xs font-medium text-white" : "px-3 py-2 text-xs text-ink-400 hover:text-white"}>{label}</button>
+                className={os === k ? "-mb-px border-b-2 border-accent-500 px-3 py-2 text-xs font-medium text-strong" : "px-3 py-2 text-xs text-ink-400 hover:text-strong"}>{label}</button>
             ))}
           </div>
           {os === "windows" ? <WindowsSteps apiUrl={enrollment.apiUrl} code={enrollment.code} /> : <div>
-            <p className="mb-2 font-medium text-white">On the site computer, with Docker installed, run:</p>
+            <p className="mb-2 font-medium text-strong">On the site computer, with Docker installed, run:</p>
             <CopyBlock label="Docker command" text={`docker run -d --name lensmon-edge --restart unless-stopped --network host \\\n  -e LENSMON_API_URL=${enrollment.apiUrl} \\\n  -e LENSMON_ENROLL_CODE=${enrollment.code} \\\n  -v lensmon-edge:/data ${IMAGE}`} />
             <p className="mt-2 text-xs text-ink-400">Without Docker (Node.js 20+ and ffmpeg installed): <code className="text-ink-200">lensmon-edge enroll --api {enrollment.apiUrl} --code {enrollment.code}</code>, then <code className="text-ink-200">lensmon-edge run</code>.</p>
           </div>}
@@ -131,8 +131,8 @@ export default function EdgeDevicesPage() {
       <Modal open={!!revoking} title="Revoke Edge device" onClose={() => setRevoking(null)}>
         <div className="space-y-4 text-sm">
           {formError && <Alert tone="critical">{formError}</Alert>}
-          <p className="text-ink-200">Revoke <b className="text-white">{revoking?.name}</b>? It is disconnected immediately and can no longer send video or receive camera details.
-            {revoking && revoking.cameras > 0 && <> Its <b className="text-white">{revoking.cameras}</b> camera{revoking.cameras === 1 ? "" : "s"} will go offline until moved to another device.</>}</p>
+          <p className="text-ink-200">Revoke <b className="text-strong">{revoking?.name}</b>? It is disconnected immediately and can no longer send video or receive camera details.
+            {revoking && revoking.cameras > 0 && <> Its <b className="text-strong">{revoking.cameras}</b> camera{revoking.cameras === 1 ? "" : "s"} will go offline until moved to another device.</>}</p>
           <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setRevoking(null)}>Cancel</Button>
             <Button variant="danger" disabled={busy} onClick={async () => { const ok = await run(() => api(`/tenant/edge-devices/${revoking!.id}/revoke`, { method: "POST" })); if (ok !== undefined) setRevoking(null); }}>Revoke device</Button></div>
         </div>

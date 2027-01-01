@@ -26,7 +26,7 @@ export function CommandSearch({ pages, cameras, onClose }: { pages: Pick<NavItem
   useEffect(() => { setAt(0); }, [q]);
   useEffect(() => { list.current?.children[at]?.scrollIntoView({ block: "nearest" }); }, [at]);
   return (
-    <div className="lm-page fixed inset-0 z-50 flex items-start justify-center bg-ink-950/75 p-3 pt-[10vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="lm-page fixed inset-0 z-50 flex items-start justify-center bg-navy-950/70 p-3 pt-[10vh] backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Search" className="lm-pop w-full max-w-xl overflow-hidden rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/60"
         onKeyDown={(e) => {
           if (e.key === "Escape") onClose();

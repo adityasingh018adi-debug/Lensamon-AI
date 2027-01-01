@@ -146,7 +146,7 @@ function CheckCard({ cam, res, busy, again }: { cam: Cam; res: Result | { error:
         {res !== "waiting" && (
           <div className="mt-auto flex gap-2 pt-2">
             <Button variant="secondary" disabled={busy} onClick={again}>Check again</Button>
-            <Link href={`/app/cameras/${cam.id}/ai`} className="inline-flex items-center px-2 text-xs text-accent-300 hover:text-white">Rules</Link>
+            <Link href={`/app/cameras/${cam.id}/ai`} className="inline-flex items-center px-2 text-xs text-accent-300 hover:text-strong">Rules</Link>
           </div>
         )}
       </div>

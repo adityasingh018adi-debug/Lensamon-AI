@@ -68,14 +68,14 @@ export default function AiOverviewPage() {
             <tbody>
               {data.cameras.map((c) => (
                 <tr key={c.id} className="hover:bg-ink-800/60">
-                  <Td><Link href={`/app/cameras/${c.id}/ai`} className="font-medium text-ink-100 hover:text-white">{c.name}</Link><div className="text-xs text-ink-400">{c.branch_name}</div></Td>
+                  <Td><Link href={`/app/cameras/${c.id}/ai`} className="font-medium text-ink-100 hover:text-strong">{c.name}</Link><div className="text-xs text-ink-400">{c.branch_name}</div></Td>
                   <Td label="Camera status"><CameraStatusBadge status={c.status} /></Td>
                   <Td label="AI"><AiStatusBadge enabled={c.ai_enabled} status={c.ai_status} message={c.ai_status_message} />
                     {c.ai_enabled && c.ai_status === "error" && c.ai_status_message && <div className="mt-1 max-w-56 text-xs text-ink-400">{c.ai_status_message}</div>}</Td>
                   <Td label="Active rules" className="text-right tabular-nums">{c.active_rules}</Td>
                   <Td label="Alerts (7 days)" className="text-right tabular-nums">{c.alerts_7d}</Td>
                   <Td label="Last analysed" className="text-xs">{c.ai_enabled ? relative(c.ai_last_seen_at) : "—"}</Td>
-                  <Td className="text-right"><Link href={`/app/cameras/${c.id}/ai`} className="inline-flex items-center text-xs text-accent-300 hover:text-white">Set up <ChevronRight className="size-3.5" /></Link></Td>
+                  <Td className="text-right"><Link href={`/app/cameras/${c.id}/ai`} className="inline-flex items-center text-xs text-accent-300 hover:text-strong">Set up <ChevronRight className="size-3.5" /></Link></Td>
                 </tr>
               ))}
             </tbody>

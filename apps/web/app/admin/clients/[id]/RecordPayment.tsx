@@ -54,7 +54,7 @@ export function RecordPayment({ tenantId, plans, onDone }: { tenantId: string; p
           {quote && (
             <div className="rounded-lg border border-ink-700 bg-ink-900 p-3 text-sm">
               <div className="flex justify-between"><span>{humanize(quote.kind)}: {quote.plan.name}</span><span className="tabular-nums">{money(quote.subtotalPaise)} + GST {money(quote.cgstPaise + quote.sgstPaise + quote.igstPaise)}</span></div>
-              <div className="mt-1 flex justify-between font-semibold text-white"><span>Amount that must have been received</span><span className="tabular-nums">{money(quote.totalPaise)}</span></div>
+              <div className="mt-1 flex justify-between font-semibold text-strong"><span>Amount that must have been received</span><span className="tabular-nums">{money(quote.totalPaise)}</span></div>
               <div className="mt-1 text-xs text-ink-400">Period {date(quote.periodStart)} – {date(quote.periodEnd)}{quote.creditPaise ? ` · credit ${money(quote.creditPaise)}` : ""}{quote.discountPaise ? ` · discount ${money(quote.discountPaise)}` : ""}</div>
             </div>
           )}

@@ -205,7 +205,7 @@ export function MfaSetupGate({ email, isSuperAdmin, onDone, onLogout }: { email:
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-lg p-7">
-        <h1 className="flex items-center gap-2 text-lg font-semibold text-white"><ShieldCheck className="size-5 text-accent-400" aria-hidden /> Set up two-factor sign-in</h1>
+        <h1 className="flex items-center gap-2 text-lg font-semibold text-strong"><ShieldCheck className="size-5 text-accent-400" aria-hidden /> Set up two-factor sign-in</h1>
         <p className="mt-1 mb-6 text-sm text-ink-300">
           {isSuperAdmin ? "Lensmon AI requires two-factor sign-in for platform administrators." : "Your company requires two-factor sign-in for every user."} It takes about a minute.
         </p>

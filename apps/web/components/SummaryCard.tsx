@@ -36,7 +36,7 @@ export function SummaryCard() {
           <div className="flex flex-wrap items-center gap-2"><Button disabled={busy}>Save</Button>
             <Button type="button" variant="secondary" disabled={busy} onClick={() => void run(() => api("/tenant/summary/send", { method: "POST" }), "Sent. It is in your notifications, and on devices with phone alerts.")}>Send yesterday&rsquo;s now</Button></div>
         </form>}
-        <Link href="/app/summary" className="text-xs text-accent-300 hover:text-white">Open the daily summary</Link>
+        <Link href="/app/summary" className="text-xs text-accent-300 hover:text-strong">Open the daily summary</Link>
       </div>
     </Card>
   );

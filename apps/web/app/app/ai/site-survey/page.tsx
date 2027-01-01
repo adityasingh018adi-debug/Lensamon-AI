@@ -67,7 +67,7 @@ export default function SiteSurveyPage() {
         {data.modules.map((m) => (
           <Card key={m.code} className="px-5 py-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-sm font-medium text-white">{m.name}</div>
+              <div className="text-sm font-medium text-strong">{m.name}</div>
               <Badge tone={m.status === "released" ? "good" : "neutral"}>{m.status === "released" ? "Available" : "Planned"}</Badge>
             </div>
             <div className="mt-2 text-xs text-ink-300">
@@ -77,7 +77,7 @@ export default function SiteSurveyPage() {
           </Card>
         ))}
         <Card className="px-5 py-4">
-          <div className="text-sm font-medium text-white">Site survey</div>
+          <div className="text-sm font-medium text-strong">Site survey</div>
           <div className="mt-2 text-xs text-ink-300">{surveyed} of {data.cameras.length} cameras marked. PPE needs cameras at entries or work tables;
             handwashing needs a camera directly over each sink.</div>
         </Card>
@@ -110,7 +110,7 @@ export default function SiteSurveyPage() {
                         {v.codec ? ` · ${v.codec}` : ""}{v.usesSubStream ? <div className="text-ink-400">sub-stream</div> : null}</Td>
                       {c.suitability.map((s) => <Td key={s.module}><Badge tone={VERDICT[s.verdict].tone}>{VERDICT[s.verdict].label}</Badge></Td>)}
                       <Td className="text-right">
-                        <button type="button" className="inline-flex items-center gap-1 text-xs text-accent-300 hover:text-white" aria-expanded={isOpen}
+                        <button type="button" className="inline-flex items-center gap-1 text-xs text-accent-300 hover:text-strong" aria-expanded={isOpen}
                           onClick={() => setOpen(isOpen ? null : c.id)}>{isOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />} Details</button>
                       </Td>
                     </tr>
@@ -139,7 +139,7 @@ export default function SiteSurveyPage() {
                               <Input className="mt-1" maxLength={500} value={notes[c.id] ?? c.notes ?? ""} placeholder="e.g. Sink by packing line 2, camera 1.5 m above"
                                 onChange={(e) => setNotes((p) => ({ ...p, [c.id]: e.target.value }))} disabled={!c.role} />
                             </label>
-                            <button type="button" className="rounded-md bg-ink-700 px-3 py-2 text-xs text-white hover:bg-ink-600 disabled:opacity-50"
+                            <button type="button" className="rounded-md bg-ink-700 px-3 py-2 text-xs text-strong hover:bg-ink-600 disabled:opacity-50"
                               disabled={!c.role || saving === c.id} onClick={() => void save(c.id, c.role!, notes[c.id] ?? c.notes ?? "")}>Save note</button>
                           </div>
                           {!c.role && <p className="mt-1 text-xs text-ink-400">Mark what the camera looks at to add a note.</p>}

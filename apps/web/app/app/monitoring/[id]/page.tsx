@@ -31,7 +31,7 @@ export default function CameraMonitoring({ params }: { params: Promise<{ id: str
     try { await api(`/tenant/monitoring/cameras/${id}/tests`, { method: "POST", body: { detection: k.key, correct } }); setMsg({ tone: "good", text: correct ? `Saved: ${k.name} works on this camera.` : `Saved: ${k.name} was wrong here. Adjust its rule, then test again.` }); await reload(); }
     catch (e) { setMsg({ tone: "critical", text: errorMessage(e) }); } finally { setBusy(false); }
   };
-  const fix = (k: Capability) => k.fix === "teach" ? <ButtonLink variant="ghost" href="/app/hygiene/teach">Teach AI</ButtonLink> : k.fix === "rules" ? <ButtonLink variant="ghost" href={`/app/cameras/${id}/ai`}>Open rules</ButtonLink> : k.fix === "picture" ? <a href="#quality" className="inline-flex min-h-10 items-center px-2 text-sm text-accent-300 hover:text-white">See picture</a> : null;
+  const fix = (k: Capability) => k.fix === "teach" ? <ButtonLink variant="ghost" href="/app/hygiene/teach">Teach AI</ButtonLink> : k.fix === "rules" ? <ButtonLink variant="ghost" href={`/app/cameras/${id}/ai`}>Open rules</ButtonLink> : k.fix === "picture" ? <a href="#quality" className="inline-flex min-h-10 items-center px-2 text-sm text-accent-300 hover:text-strong">See picture</a> : null;
   const facts: [string, string][] = [
     ["Measured", q.measuredAt ? `${relative(q.measuredAt)}, ${q.source === "ai" ? "from live video" : "from one photo"}` : "Not yet"],
     ["Video height", q.height ? `${q.height} lines` : "—"],
@@ -41,7 +41,7 @@ export default function CameraMonitoring({ params }: { params: Promise<{ id: str
   ];
   return (
     <>
-      <Link href="/app/monitoring" className="-mt-2 mb-1 inline-flex min-h-10 items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> All-camera monitoring</Link>
+      <Link href="/app/monitoring" className="-mt-2 mb-1 inline-flex min-h-10 items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> All-camera monitoring</Link>
       <PageHeader title={c.name} description={[c.branch, c.location].filter(Boolean).join(" · ")} actions={<><CameraStatusBadge status={c.status} /><Badge tone={c.aiRunning ? "good" : c.aiOn ? "warning" : "neutral"} dot>{c.aiRunning ? "AI running" : c.aiOn ? "AI not running" : "AI off"}</Badge>
         {canManage && <ButtonLink href={`/app/cameras/${id}/ai`}><Brain className="size-4" /> Areas, hours and rules</ButtonLink>}</>} />
       {msg && <div className="mb-3"><Alert tone={msg.tone}>{msg.text}</Alert></div>}

@@ -16,7 +16,7 @@ export function ViolationList({ items, className }: { items: Violation[]; classN
           <li key={v.id} className="overflow-hidden rounded-lg border border-ink-700 bg-ink-850">
             <div className="relative aspect-video bg-black">
               {v.snapshot_url ? <img src={v.snapshot_url} alt="" loading="lazy" className="size-full object-cover" /> : <div className="flex size-full items-center justify-center text-ink-400"><ImageOff className="size-5" aria-hidden /></div>}
-              {v.clip?.status === "ready" ? <button onClick={() => setOpen(v)} className="lm-key lm-key-steel absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-md min-h-10 px-3 text-xs sm:min-h-8 font-medium text-white" aria-label={`Play the clip: ${v.title}, ${v.camera}`}><Play className="size-3.5 fill-current" /> {Math.round(v.clip.seconds ?? 10)} s clip</button>
+              {v.clip?.status === "ready" ? <button onClick={() => setOpen(v)} className="lm-key lm-key-steel absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-md min-h-10 px-3 text-xs sm:min-h-8 font-medium text-strong" aria-label={`Play the clip: ${v.title}, ${v.camera}`}><Play className="size-3.5 fill-current" /> {Math.round(v.clip.seconds ?? 10)} s clip</button>
                 : <span className="absolute bottom-2 left-2"><Badge>{v.clip?.status === "waiting" ? "Saving clip" : v.clip?.status === "deleted" ? "Clip deleted" : "No clip"}</Badge></span>}
             </div>
             <div className="space-y-1.5 p-3">

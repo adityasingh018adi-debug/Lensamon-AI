@@ -140,7 +140,7 @@ export function NotificationBell() {
   const unread = data?.unread ?? 0;
   return (
     <div className="relative" ref={box}>
-      <button onClick={() => { setOpen(!open); if (!open) void load(); }} className="relative rounded-md p-2 text-ink-200 hover:bg-ink-800 hover:text-white"
+      <button onClick={() => { setOpen(!open); if (!open) void load(); }} className="relative rounded-md p-2 text-ink-200 hover:bg-ink-800 hover:text-strong"
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} aria-expanded={open}>
         <Bell className="size-5" />
         {unread > 0 && <span className="absolute right-1 top-1 min-w-4 rounded-full bg-critical-strong px-1 text-center text-[10px] font-semibold leading-4 text-white">{unread > 99 ? "99+" : unread}</span>}
@@ -148,8 +148,8 @@ export function NotificationBell() {
       {open && (
         <div className="fixed inset-x-3 top-16 z-40 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[22rem] overflow-hidden rounded-xl border border-ink-600 bg-ink-850 shadow-2xl shadow-black/50">
           <div className="flex items-center justify-between border-b border-ink-700 px-4 py-2.5">
-            <span className="text-sm font-semibold text-white">Notifications</span>
-            {unread > 0 && <button className="flex items-center gap-1 text-xs text-accent-300 hover:text-white"
+            <span className="text-sm font-semibold text-strong">Notifications</span>
+            {unread > 0 && <button className="flex items-center gap-1 text-xs text-accent-300 hover:text-strong"
               onClick={async () => { await api("/tenant/notifications/read", { method: "POST", body: {} }).catch(() => {}); void load(); }}><CheckCheck className="size-3.5" /> Mark all read</button>}
           </div>
           {!data ? <p className="px-4 py-6 text-center text-xs text-ink-400">Loading…</p>
@@ -173,8 +173,8 @@ export function NotificationBell() {
                 ))}
               </ul>
             )}
-          <div className="flex justify-between border-t border-ink-700 px-4 py-2.5 text-xs text-accent-300"><Link href="/app/alerts" onClick={() => setOpen(false)} className="hover:text-white">All alerts</Link>
-            <Link href="/app/settings#phone-alerts" onClick={() => setOpen(false)} className="hover:text-white">Get alerts on your phone</Link></div>
+          <div className="flex justify-between border-t border-ink-700 px-4 py-2.5 text-xs text-accent-300"><Link href="/app/alerts" onClick={() => setOpen(false)} className="hover:text-strong">All alerts</Link>
+            <Link href="/app/settings#phone-alerts" onClick={() => setOpen(false)} className="hover:text-strong">Get alerts on your phone</Link></div>
         </div>
       )}
     </div>

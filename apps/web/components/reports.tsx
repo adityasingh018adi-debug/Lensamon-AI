@@ -166,7 +166,7 @@ function ChartCard({ title, description, children, table }: { title: string; des
   return (
     <Card>
       <CardHeader title={title} description={description} action={table ? (
-        <button type="button" onClick={() => setAsTable((v) => !v)} className="no-print rounded-md px-2 py-1 text-xs text-ink-300 hover:bg-ink-750 hover:text-white" aria-pressed={asTable}>
+        <button type="button" onClick={() => setAsTable((v) => !v)} className="no-print rounded-md px-2 py-1 text-xs text-ink-300 hover:bg-ink-750 hover:text-strong" aria-pressed={asTable}>
           {asTable ? "Show chart" : "Show table"}
         </button>
       ) : undefined} />
@@ -263,7 +263,7 @@ export function SummaryView({ s, cameraLinks = true, branchLinks = true, hideCam
                     <Td className="text-right tabular-nums">{pct(c.uptime_pct)}</Td>
                     <Td className="text-right tabular-nums">{num(c.outages)}</Td>
                     <Td className="text-right tabular-nums">{num(c.ai_events)}</Td>
-                    <Td className="text-right tabular-nums">{num(c.alerts)}{c.critical ? <span className="ml-1 text-xs text-[#f87171]">({c.critical} critical)</span> : null}</Td>
+                    <Td className="text-right tabular-nums">{num(c.alerts)}{c.critical ? <span className="ml-1 text-xs text-critical">({c.critical} critical)</span> : null}</Td>
                     <Td className="text-ink-300">{c.last_connected_at ? dateTime(c.last_connected_at) : "Never"}</Td>
                   </tr>
                 ))}

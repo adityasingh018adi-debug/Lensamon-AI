@@ -24,18 +24,18 @@ export function FeatureShowcase() {
         }}>
         {FEATURES.map(({ id, icon: Icon, title }, n) => (
           <button key={id} ref={(el) => { tabs.current[n] = el; }} id={`f-tab-${id}`} role="tab" aria-selected={n === i} aria-controls="f-panel" tabIndex={n === i ? 0 : -1} onClick={() => setI(n)}
-            className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium transition-colors lg:w-full ${n === i ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-brand-50 lg:border-transparent lg:bg-transparent"}`}>
+            className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg border px-3.5 py-2.5 text-left text-sm font-medium transition-colors lg:w-full ${n === i ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-panel text-slate-700 hover:bg-brand-50 lg:border-transparent lg:bg-transparent"}`}>
             <Icon className="size-4 shrink-0" aria-hidden />{title}
           </button>
         ))}
       </div>
       <div id="f-panel" role="tabpanel" aria-labelledby={`f-tab-${f.id}`} className="lg:col-span-8">
-        <div key={f.id} className="lm-fade overflow-hidden lm-slab rounded-2xl border border-slate-200 bg-white shadow-xl shadow-navy-900/10">
+        <div key={f.id} className="lm-fade overflow-hidden lm-slab rounded-2xl border border-slate-200 bg-panel shadow-xl shadow-navy-900/10">
           <FeatureVisual feature={f} sizes="(min-width: 1024px) 800px, 100vw" />
           <div className="grid gap-5 p-5 sm:grid-cols-5 sm:p-6">
             <div className="sm:col-span-3">
               <StatusBadge status={f.status} />
-              <h3 className="mt-3 text-xl font-semibold text-navy-900">{f.title}</h3>
+              <h3 className="mt-3 text-xl font-semibold text-strong">{f.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.body}</p>
             </div>
             <div className="sm:col-span-2"><AlertExample feature={f} /></div>

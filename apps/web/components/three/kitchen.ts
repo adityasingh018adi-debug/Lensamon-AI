@@ -1,7 +1,7 @@
 /** A small cut-away kitchen: two cameras watch it, and one person walks into a closed area. Built in code, no model files. */
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { BLUE, corners, CYAN, figures, flat, RED } from "./parts";
+import { FLAME, BLUE, corners, CYAN, figures, flat, RED } from "./parts";
 import { openStage, type Options, type SceneLabel } from "./stage";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -83,7 +83,7 @@ export function startKitchen(host: HTMLElement, o: Options): () => void {
   const cams = [V(-4.3, 2.72, -3.1), V(4.35, 2.72, -3.1)].map((at) => {
     const head = put(new THREE.Group(), at.x, at.y, at.z), REACH = 3.4;
     solid(new THREE.CapsuleGeometry(0.14, 0.34, 6, 24).rotateX(Math.PI / 2), shell, 0, 0, 0, head); solid(new THREE.CylinderGeometry(0.115, 0.115, 0.05, 28).rotateX(Math.PI / 2), black, 0, 0, 0.3, head);
-    const iris = put(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 10, 28), new THREE.MeshBasicMaterial({ color: BLUE, toneMapped: false })), 0, 0, 0.33, head);
+    const iris = put(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 10, 28), new THREE.MeshBasicMaterial({ color: FLAME, toneMapped: false })), 0, 0, 0.33, head);
     solid(new THREE.CylinderGeometry(0.035, 0.035, 0.3, 12), steelDark, at.x, at.y + 0.2, at.z);
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { tint: { value: new THREE.Color(CYAN) } },
@@ -138,7 +138,7 @@ export function startKitchen(host: HTMLElement, o: Options): () => void {
     cams.forEach((c, i) => {
       v.copy((i ? guest : s < 9 ? prep : cook).body.position).setY(0.9); c.look.lerp(v, dt ? Math.min(1, dt * 2.6) : 1); c.head.lookAt(c.look);
       const hot = i === 1 && danger > 0.5;
-      (c.mat.uniforms.tint!.value as THREE.Color).setHex(hot ? RED : CYAN); (c.iris.material as THREE.MeshBasicMaterial).color.setHex(hot ? RED : BLUE);
+      (c.mat.uniforms.tint!.value as THREE.Color).setHex(hot ? RED : CYAN); (c.iris.material as THREE.MeshBasicMaterial).color.setHex(hot ? RED : FLAME);
     });
     flames.forEach((f, i) => f.scale.setScalar(1 + Math.sin(t * 9 + i * 2) * 0.03));
     steam.forEach((m, i) => { const k = (t * 0.22 + i / steam.length) % 1; m.position.y = (i % 2 ? 1.45 : 1.2) + k * 0.85; m.position.x = (i % 2 ? -2.8 : -0.8) + Math.sin(k * 5 + i) * 0.08; m.scale.setScalar(0.6 + k * 1.7); (m.material as THREE.MeshBasicMaterial).opacity = 0.1 * Math.sin(k * Math.PI); });

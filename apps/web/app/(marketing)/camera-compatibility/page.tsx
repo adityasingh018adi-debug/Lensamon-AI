@@ -27,7 +27,7 @@ export default function Compatibility() {
             <tbody>
               {rows.map(([a, b, c]) => (
                 <tr key={a} className="border-t border-slate-200">
-                  <td className="px-5 py-3 font-medium text-navy-text">{a}</td><td className="px-5 py-3 text-slate-600">{b}</td>
+                  <td className="px-5 py-3 font-medium text-strong">{a}</td><td className="px-5 py-3 text-slate-600">{b}</td>
                   <td className="px-5 py-3 text-slate-700">{c}</td>
                 </tr>
               ))}
@@ -35,22 +35,22 @@ export default function Compatibility() {
           </table>
         </div>
 
-        <h2 className="mt-16 text-xl font-semibold text-navy-900">Two ways to connect</h2>
+        <h2 className="mt-16 text-xl font-semibold text-strong">Two ways to connect</h2>
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           <div className="rounded-xl border border-brand-100 bg-brand-600/5 p-6">
-            <Router className="size-6 text-brand-600" aria-hidden />
-            <h3 className="mt-3 font-semibold text-navy-900">Lensmon Edge (recommended)</h3>
+            <Router className="size-6 text-link" aria-hidden />
+            <h3 className="mt-3 font-semibold text-strong">Lensmon Edge (recommended)</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">A small gateway device on your premises connects to cameras on your local network and
               sends video securely out to Lensmon AI. No port forwarding, no public IP, and AI can run on-site to save bandwidth.</p>
           </div>
-          <div className="lm-slab rounded-xl border border-slate-200 bg-white p-6">
-            <Server className="size-6 text-brand-600" aria-hidden />
-            <h3 className="mt-3 font-semibold text-navy-900">Direct connection</h3>
+          <div className="lm-slab rounded-xl border border-slate-200 bg-panel p-6">
+            <Server className="size-6 text-link" aria-hidden />
+            <h3 className="mt-3 font-semibold text-strong">Direct connection</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">For cameras or NVRs with a public, static address. For security, Lensmon AI
               never connects to private network addresses directly.</p>
           </div>
         </div>
-        <h2 className="mt-16 text-xl font-semibold text-navy-900">Before you start</h2>
+        <h2 className="mt-16 text-xl font-semibold text-strong">Before you start</h2>
         <ul className="mt-4 space-y-2 text-sm text-slate-700">
           {["Camera or NVR username and password (stored encrypted)", "RTSP enabled in the camera's network settings", "Stable upload bandwidth: roughly 0.5–1 Mbps per camera sub-stream for cloud monitoring",
             "Permission from the premises owner, and visible CCTV notices where required"].map((x) => (

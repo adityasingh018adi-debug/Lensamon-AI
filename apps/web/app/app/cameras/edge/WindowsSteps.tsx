@@ -48,30 +48,30 @@ export function WindowsSteps({ apiUrl, code }: { apiUrl: string; code: string })
   return (
     <ol className="list-decimal space-y-4 pl-5">
       <li>
-        <p className="font-medium text-white">Install Node.js and ffmpeg</p>
+        <p className="font-medium text-strong">Install Node.js and ffmpeg</p>
         <p className="mt-1 text-xs text-ink-300">Node.js 22 LTS from nodejs.org (default options). ffmpeg for Windows from ffmpeg.org (Download → Windows builds),
           unzipped so that <code className="text-ink-200">C:\ffmpeg\bin\ffmpeg.exe</code> exists.</p>
       </li>
       <li>
-        <p className="font-medium text-white">Download the agent</p>
+        <p className="font-medium text-strong">Download the agent</p>
         <p className="mt-1 text-xs text-ink-300">Create the folder <code className="text-ink-200">C:\LensmonEdge</code> and save{" "}
-          <a className="text-accent-300 underline hover:text-white" href="/downloads/lensmon-edge.mjs" download>lensmon-edge.mjs</a> into it.</p>
+          <a className="text-accent-300 underline hover:text-strong" href="/downloads/lensmon-edge.mjs" download>lensmon-edge.mjs</a> into it.</p>
       </li>
       <li>
-        <p className="mb-2 font-medium text-white">Enrol: open PowerShell as Administrator and run</p>
+        <p className="mb-2 font-medium text-strong">Enrol: open PowerShell as Administrator and run</p>
         <CopyBlock label="PowerShell enrolment commands" text={enrol} />
         <p className="mt-1 text-xs text-ink-400">The last line lets only Windows itself and administrators read the device key.</p>
       </li>
       <li>
-        <p className="mb-2 font-medium text-white">Save this as <code className="text-ink-200">C:\LensmonEdge\run-edge.cmd</code></p>
+        <p className="mb-2 font-medium text-strong">Save this as <code className="text-ink-200">C:\LensmonEdge\run-edge.cmd</code></p>
         <CopyBlock label="run-edge.cmd" text={runCmd} />
       </li>
       <li>
-        <p className="mb-2 font-medium text-white">Start it now and at every start-up (PowerShell as Administrator)</p>
+        <p className="mb-2 font-medium text-strong">Start it now and at every start-up (PowerShell as Administrator)</p>
         <CopyBlock label="Scheduled task commands" text={task} />
       </li>
       <li>
-        <p className="font-medium text-white">Keep the PC awake</p>
+        <p className="font-medium text-strong">Keep the PC awake</p>
         <p className="mt-1 text-xs text-ink-300">Step 5 already turned sleep off while the PC is plugged in. Keep it plugged in, and keep the lid of a laptop free for cooling. A UPS is recommended. If something goes wrong, the log is in{" "}
           <code className="text-ink-200">C:\LensmonEdge\data\edge.log</code>.</p>
       </li>

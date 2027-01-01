@@ -35,7 +35,7 @@ export default function CameraHistory({ params }: { params: Promise<{ id: string
   const [shown, setShown] = useState(25);
   return (
     <>
-      <Link href="/app/reports" className="no-print mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Reports</Link>
+      <Link href="/app/reports" className="no-print mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Reports</Link>
       <PageHeader title={cam ? `${cam.name}: history` : "Camera history"}
         description={cam ? <span className="inline-flex flex-wrap items-center gap-2">{cam.branch}{cam.location ? ` · ${cam.location}` : ""} · <CameraStatusBadge status={cam.status} /> · added {dateTime(cam.created_at)}</span> : undefined} />
       {filters.data && <FilterBar state={state} filters={filters.data} showBranch={false} showCamera={false} />}

@@ -79,7 +79,7 @@ export function NvrImport({ meta, onClose, onSaved }: { meta: Meta; onClose: () 
         {steps.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
             <span className={cx("flex size-5 items-center justify-center rounded-full font-semibold", i <= step ? "bg-accent-500 text-white" : "bg-ink-700 text-ink-300")}>{i + 1}</span>
-            <span className={i === step ? "text-white" : "text-ink-400"}>{s}</span>
+            <span className={i === step ? "text-strong" : "text-ink-400"}>{s}</span>
             {i < steps.length - 1 && <span className="h-px w-6 bg-ink-600" aria-hidden />}
           </li>
         ))}
@@ -103,7 +103,7 @@ export function NvrImport({ meta, onClose, onSaved }: { meta: Meta; onClose: () 
               ] as const).map(([m, Icon, title, desc]) => (
                 <label key={m} className={cx("cursor-pointer rounded-lg border p-3 text-sm", mode === m ? "border-accent-500 bg-accent-500/8" : "border-ink-600 hover:border-ink-400")}>
                   <input type="radio" name="nvr-mode" className="sr-only" checked={mode === m} onChange={() => setMode(m)} />
-                  <span className="flex items-center gap-2 font-medium text-white"><Icon className="size-4 text-accent-400" aria-hidden />{title}</span>
+                  <span className="flex items-center gap-2 font-medium text-strong"><Icon className="size-4 text-accent-400" aria-hidden />{title}</span>
                   <span className="mt-1 block text-xs leading-relaxed text-ink-300">{desc}</span>
                 </label>
               ))}

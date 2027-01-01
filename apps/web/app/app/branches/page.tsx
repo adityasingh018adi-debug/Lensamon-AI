@@ -86,7 +86,7 @@ export default function BranchesPage() {
       <Modal open={deleting !== null} onClose={() => setDeleting(null)} title="Delete branch">
         <div className="space-y-4">
           {formError && <Alert tone="critical">{formError}</Alert>}
-          <p className="text-sm text-ink-200">Delete <b className="text-white">{deleting?.name}</b>? Branches that still have cameras cannot be deleted.</p>
+          <p className="text-sm text-ink-200">Delete <b className="text-strong">{deleting?.name}</b>? Branches that still have cameras cannot be deleted.</p>
           <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setDeleting(null)}>Cancel</Button>
             <Button variant="danger" disabled={busy} onClick={() => deleting && run(() => api(`/tenant/branches/${deleting.id}`, { method: "DELETE" }))}>Delete</Button></div>
         </div>

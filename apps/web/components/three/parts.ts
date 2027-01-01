@@ -1,7 +1,7 @@
 /** Pieces shared by the 3D scenes. Colours match the theme: ice for the scan, cobalt for the system, red for an alert. */
 import * as THREE from "three";
 
-export const CYAN = 0xa9d4ff, BLUE = 0x5b78ff, RED = 0xf05252, GREEN = 0x22c98b;
+export const CYAN = 0xb6c4ff, BLUE = 0x6f86ff, FLAME = 0xff4b1f, RED = 0xf05252, GREEN = 0x22c98b;
 
 /** Returns a maker of simple standing figures. Kitchen staff wear a hat. */
 export function figures() {
@@ -37,10 +37,10 @@ export function materials() {
   const M = THREE.MeshPhysicalMaterial;
   return {
     shell: new M({ color: 0xdfe6f0, metalness: 0.12, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.2 }),
-    dark: new M({ color: 0x17181d, metalness: 0.4, roughness: 0.26, clearcoat: 1 }),
+    dark: new M({ color: 0x14162e, metalness: 0.4, roughness: 0.26, clearcoat: 1 }),
     steel: new M({ color: 0x8d99ab, metalness: 0.85, roughness: 0.34 }),
-    plate: new M({ color: 0x2b2e37, metalness: 0.5, roughness: 0.42, clearcoat: 0.5 }),
-    blue: new M({ color: BLUE, metalness: 0.2, roughness: 0.28, clearcoat: 1, emissive: BLUE, emissiveIntensity: 0.35 }),
+    plate: new M({ color: 0x2b3059, metalness: 0.5, roughness: 0.42, clearcoat: 0.5 }),
+    blue: new M({ color: FLAME, metalness: 0.2, roughness: 0.28, clearcoat: 1, emissive: FLAME, emissiveIntensity: 0.35 }),
     glow: new THREE.MeshBasicMaterial({ color: CYAN, toneMapped: false }),
   };
 }

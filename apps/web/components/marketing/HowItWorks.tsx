@@ -31,7 +31,7 @@ export function HowItWorks() {
       <ol className="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
         {STEPS.map((s, i) => (
           <li key={s.id} id={`step-${s.id}`} className="scroll-mt-28 border-t border-white/15 pt-4">
-            <h3 className="font-semibold text-white">{i + 1}. {s.name}</h3><p className="mt-1.5 text-sm leading-relaxed text-slate-300">{s.about}</p>
+            <h3 className="font-semibold text-strong">{i + 1}. {s.name}</h3><p className="mt-1.5 text-sm leading-relaxed text-slate-300">{s.about}</p>
           </li>))}
       </ol>
     </div>

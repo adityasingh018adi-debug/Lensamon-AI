@@ -101,7 +101,7 @@ export function CreateClientModal({ open, onClose, onCreated }: { open: boolean;
     <Modal open={open} onClose={close} title={result ? "Client created" : "New client"} width="max-w-2xl">
       {result ? (
         <div className="space-y-4">
-          <p className="text-sm text-ink-200"><b className="text-white">{result.tenant.name}</b> has been created and its administrator invited.</p>
+          <p className="text-sm text-ink-200"><b className="text-strong">{result.tenant.name}</b> has been created and its administrator invited.</p>
           <InviteResult invitation={result.invitation} />
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={close}>Close</Button>

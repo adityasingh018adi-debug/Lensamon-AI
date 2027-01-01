@@ -36,7 +36,7 @@ export default function HygieneSetupPage() {
   const place = d.branches.find((b) => b.id === starter) ?? free[0] ?? d.branches[0]!;
   return (
     <>
-      <Link href="/app/hygiene" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-white"><ArrowLeft className="size-4" /> Kitchen hygiene</Link>
+      <Link href="/app/hygiene" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-300 hover:text-strong"><ArrowLeft className="size-4" /> Kitchen hygiene</Link>
       <PageHeader title="Set up kitchen hygiene" description="Choose the tasks, temperature limits and photo times. Changes apply from now on; past days stay as they were." />
       {msg && !remove && !replacing && <div className="mb-4"><Alert tone="critical">{msg}</Alert></div>}
       <div className="space-y-4">
@@ -47,7 +47,7 @@ export default function HygieneSetupPage() {
               action={d.branches.length > 1 ? <Select aria-label="Location for the template" className="w-auto" value={place.id} onChange={(e) => setStarter(e.target.value)}>{d.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</Select> : undefined} />
             <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">{d.templates.map((t) => (
               <div key={t.id} className={`flex flex-col gap-3 rounded-lg border p-4 ${place.industry === t.id ? "border-accent-500" : "border-ink-600"}`}>
-                <div><div className="flex items-center justify-between gap-2 text-sm font-semibold text-white">{t.label}{place.industry === t.id && <Badge tone="good">In use</Badge>}</div><p className="mt-1 text-sm text-ink-300">{t.description}</p></div>
+                <div><div className="flex items-center justify-between gap-2 text-sm font-semibold text-strong">{t.label}{place.industry === t.id && <Badge tone="good">In use</Badge>}</div><p className="mt-1 text-sm text-ink-300">{t.description}</p></div>
                 <details className="text-xs text-ink-300"><summary className="cursor-pointer text-accent-300">See {t.items.length} tasks and {t.points.length} temperature points</summary>
                   <ul className="mt-2 list-disc space-y-1 pl-5">{[...t.items, ...t.points].map((x) => <li key={x}>{x}</li>)}</ul></details>
                 <details className="text-xs text-ink-300"><summary className="cursor-pointer text-accent-300">Camera checks that fit</summary>
@@ -74,7 +74,7 @@ export default function HygieneSetupPage() {
                 + p.points.filter((t) => !d.points.some((i) => i.branch_id === b && i.name.toLowerCase() === t.toLowerCase())).length;
               return (
                 <div key={p.id} className="flex flex-col gap-3 rounded-lg border border-ink-600 p-4">
-                  <div><div className="text-sm font-semibold text-white">{p.label}</div><p className="mt-1 text-sm text-ink-300">{p.description}</p></div>
+                  <div><div className="text-sm font-semibold text-strong">{p.label}</div><p className="mt-1 text-sm text-ink-300">{p.description}</p></div>
                   <details className="text-xs text-ink-300"><summary className="cursor-pointer text-accent-300">See {p.items.length} tasks and {p.points.length} temperature points</summary>
                     <ul className="mt-2 list-disc space-y-1 pl-5">{[...p.items, ...p.points].map((t) => <li key={t}>{t}</li>)}</ul></details>
                   <Button variant="secondary" className="mt-auto self-start" disabled={busy || !left} onClick={() => void run(async () => {
@@ -132,7 +132,7 @@ export default function HygieneSetupPage() {
       {dialog?.kind === "cameras" && <CamerasDialog d={d} onClose={() => setDialog(null)} onSaved={done} />}
       <Modal open={!!replacing} title={`Use the ${replacing?.template.label ?? ""} list?`} onClose={() => setReplacing(null)}>
         <div className="space-y-4">
-          <p className="text-sm text-ink-200">All current tasks and temperature points of <strong className="text-white">{replacing?.branch.name}</strong> are removed, with any changes you made, and the {replacing?.template.label} ones are added. Past records stay in your reports. Camera photo times do not change.</p>
+          <p className="text-sm text-ink-200">All current tasks and temperature points of <strong className="text-strong">{replacing?.branch.name}</strong> are removed, with any changes you made, and the {replacing?.template.label} ones are added. Past records stay in your reports. Camera photo times do not change.</p>
           {msg && <Alert tone="critical">{msg}</Alert>}
           <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setReplacing(null)}>Cancel</Button><Button disabled={busy} onClick={() => void run(() => api("/tenant/hygiene/starter", { method: "POST", body: { branchId: replacing!.branch.id, template: replacing!.template.id, replace: true } }))}>Replace list</Button></div>
         </div>

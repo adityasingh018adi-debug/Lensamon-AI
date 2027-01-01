@@ -20,17 +20,17 @@ export default function Contact() {
         Tell us about your kitchens, outlets and cameras. We&apos;ll get back to you within one business day.
       </PageHero>
       <section className="mx-auto grid max-w-5xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-5">
-        <div className="rounded-2xl bg-navy-900 p-6 text-white shadow-xl shadow-navy-900/20 sm:p-8 lg:col-span-3" style={{ colorScheme: "dark" }}><DemoRequestForm /></div>
+        <div className="rounded-2xl bg-navy-900 p-6 text-strong shadow-xl shadow-navy-900/20 sm:p-8 lg:col-span-3" style={{ colorScheme: "dark" }}><DemoRequestForm /></div>
         {items.length > 0 && (
           <ul className="space-y-4 lg:col-span-2">
             {items.map(({ icon: Icon, label, value, href }) => (
-              <li key={label} className="flex items-start gap-4 lm-slab rounded-2xl border border-slate-200 bg-white p-5">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Icon className="size-5" aria-hidden /></span>
+              <li key={label} className="flex items-start gap-4 lm-slab rounded-2xl border border-slate-200 bg-panel p-5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-link"><Icon className="size-5" aria-hidden /></span>
                 <span>
                   <span className="block text-xs font-medium uppercase tracking-wider text-slate-500">{label}</span>
                   {href
-                    ? <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" className="mt-0.5 block break-all font-semibold text-navy-900 hover:text-brand-600">{value}</a>
-                    : <span className="mt-0.5 block font-semibold text-navy-900">{value}</span>}
+                    ? <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" className="mt-0.5 block break-all font-semibold text-strong hover:text-link">{value}</a>
+                    : <span className="mt-0.5 block font-semibold text-strong">{value}</span>}
                 </span>
               </li>
             ))}

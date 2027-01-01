@@ -116,7 +116,7 @@ export default function UsersPage() {
                 {KINDS.map((k) => (
                   <label key={k.id} className={cx("flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5", kind === k.id ? "border-accent-500 bg-accent-500/10" : "border-ink-700 hover:border-ink-500")}>
                     <input type="radio" name="kind" className="mt-1" checked={kind === k.id} onChange={() => setKind(k.id)} />
-                    <span className="min-w-0"><span className="block text-sm font-medium text-white">{k.name}</span><span className="block text-xs text-ink-300">{k.can}</span></span>
+                    <span className="min-w-0"><span className="block text-sm font-medium text-strong">{k.name}</span><span className="block text-xs text-ink-300">{k.can}</span></span>
                   </label>
                 ))}
               </div>
@@ -160,7 +160,7 @@ export default function UsersPage() {
       <Modal open={resetting !== null} onClose={() => setResetting(null)} title="Reset two-factor sign-in">
         <div className="space-y-4">
           {formError && <Alert tone="critical">{formError}</Alert>}
-          <p className="text-sm text-ink-200">Use this when <b className="text-white">{resetting?.full_name}</b> has lost their phone and their recovery codes.
+          <p className="text-sm text-ink-200">Use this when <b className="text-strong">{resetting?.full_name}</b> has lost their phone and their recovery codes.
             Two-factor sign-in is turned off for them, they are signed out everywhere and get an email. If your company requires two-factor sign-in, they must set it up again at their next sign-in.</p>
           <p className="text-xs text-ink-400">Check it is really them (for example by phone) before resetting.</p>
           <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setResetting(null)}>Cancel</Button>
@@ -177,7 +177,7 @@ export default function UsersPage() {
           if (handing) void run(async () => { await api(`/tenant/users/${handing.id}/make-owner`, { method: "POST", body: { password } }); setHanding(null); }, false);
         }}>
           {formError && <Alert tone="critical">{formError}</Alert>}
-          <p className="text-sm text-ink-200"><b className="text-white">{handing?.full_name}</b> becomes the owner. You stay a Client Admin, and only the new owner can give the account back.</p>
+          <p className="text-sm text-ink-200"><b className="text-strong">{handing?.full_name}</b> becomes the owner. You stay a Client Admin, and only the new owner can give the account back.</p>
           <Field label="Your password"><Input name="password" type="password" autoComplete="current-password" required /></Field>
           <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setHanding(null)}>Cancel</Button><Button disabled={busy}>Make owner</Button></div>
         </form>
@@ -186,7 +186,7 @@ export default function UsersPage() {
       <Modal open={removing !== null} onClose={() => setRemoving(null)} title="Remove user">
         <div className="space-y-4">
           {formError && <Alert tone="critical">{formError}</Alert>}
-          <p className="text-sm text-ink-200">Remove <b className="text-white">{removing?.full_name}</b>? They will be signed out and lose access immediately.</p>
+          <p className="text-sm text-ink-200">Remove <b className="text-strong">{removing?.full_name}</b>? They will be signed out and lose access immediately.</p>
           <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setRemoving(null)}>Cancel</Button>
             <Button variant="danger" disabled={busy} onClick={() => removing && run(() => api(`/tenant/users/${removing.id}`, { method: "DELETE" }))}>Remove user</Button></div>
         </div>

@@ -33,7 +33,7 @@ export default function StandardRulesPage() {
   };
   return (
     <>
-      <Link href="/app/cameras" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Cameras</Link>
+      <Link href="/app/cameras" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Cameras</Link>
       <PageHeader title="Standard rules" description="What must be right on your cameras. The list shows next to each camera, for the person who checks it." />
       <div className="mb-4"><Alert>People check these rules. Adding a rule here does not make AI watch it. For what AI can watch, open <Link href="/app/ai" className="underline">AI detection</Link>.</Alert></div>
       <Card>

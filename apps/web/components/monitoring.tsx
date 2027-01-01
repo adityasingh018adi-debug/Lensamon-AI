@@ -21,7 +21,7 @@ export type Violation = { id: string; title: string; detection_type: string; pri
 
 export const CAP: Record<CapStatus, { label: string; tone: "good" | "accent" | "warning" | "serious" | "neutral"; icon: typeof Check; text: string; help: string }> = {
   active: { label: "Active", tone: "good", icon: Check, text: "text-good", help: "Running now, and confirmed on this camera" },
-  supported: { label: "Supported", tone: "accent", icon: Check, text: "text-accent-300", help: "Confirmed on this camera, but not running now" },
+  supported: { label: "Supported", tone: "accent", icon: Check, text: "text-info", help: "Confirmed on this camera, but not running now" },
   testing_required: { label: "Testing required", tone: "warning", icon: FlaskConical, text: "text-warning", help: "Nobody has confirmed it on this camera yet" },
   needs_calibration: { label: "Needs calibration", tone: "warning", icon: SlidersHorizontal, text: "text-warning", help: "An area, photo or rule needs work" },
   insufficient_visibility: { label: "Insufficient visibility", tone: "serious", icon: EyeOff, text: "text-serious", help: "The camera cannot see this well enough" },
@@ -66,7 +66,7 @@ export function ClipPlayer({ clip, poster, reload }: { clip: Clip; poster?: stri
   );
 }
 export function ClipDownload({ clip }: { clip: Clip }) {
-  return clip?.status !== "ready" ? null : <a href={`/api/tenant/clips/${clip.id}/video?download=1`} className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-ink-200 hover:text-white sm:min-h-8"><Download className="size-4" /> Download clip</a>;
+  return clip?.status !== "ready" ? null : <a href={`/api/tenant/clips/${clip.id}/video?download=1`} className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-ink-200 hover:text-strong sm:min-h-8"><Download className="size-4" /> Download clip</a>;
 }
 
 type Evidence = { on: boolean; days: number; choices: number[]; canChange: boolean };
@@ -102,7 +102,7 @@ export const settingText = (v: Values) => Object.entries(v).map(([k, x]) => `${(
 
 function Slide({ label, range, value, onChange }: { label: string; range: Range; value: number; onChange: (n: number) => void }) {
   const step = range.max - range.min > 10 ? 1 : (range.max - range.min) / 100;
-  return <Field label={`${label}: ${Math.round(value * 100) / 100}`}><input type="range" className="w-full accent-[#5b78ff]" min={range.min} max={range.max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} /></Field>;
+  return <Field label={`${label}: ${Math.round(value * 100) / 100}`}><input type="range" className="w-full accent-accent-400" min={range.min} max={range.max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} /></Field>;
 }
 
 export function PictureControls({ cameraId, edge }: { cameraId: string; edge: boolean }) {

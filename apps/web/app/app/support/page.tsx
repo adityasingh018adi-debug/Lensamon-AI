@@ -24,7 +24,7 @@ export default function SupportPage() {
       <div className="mb-4 flex gap-1" role="tablist">
         {TABS.map((t) => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-            className={cx("rounded-lg px-3 py-1.5 text-sm", tab === t.key ? "bg-ink-750 text-white" : "text-ink-300 hover:text-white")}>{t.label}</button>
+            className={cx("rounded-lg px-3 py-1.5 text-sm", tab === t.key ? "bg-ink-750 text-strong" : "text-ink-300 hover:text-strong")}>{t.label}</button>
         ))}
       </div>
       {error && <Alert tone="critical">{error}</Alert>}

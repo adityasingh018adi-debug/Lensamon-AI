@@ -38,7 +38,7 @@ export default function StaffTicket({ params }: { params: Promise<{ id: string }
 
   return (
     <>
-      <Link href="/admin/support" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Support tickets</Link>
+      <Link href="/admin/support" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Support tickets</Link>
       <PageHeader title={`#${t.ticket_no} ${t.subject}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><TicketStatus status={t.status} staff /><PriorityBadge priority={t.priority} /> {categoryLabel(t.category)} · opened {dateTime(t.created_at)}</span>} />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_300px]">

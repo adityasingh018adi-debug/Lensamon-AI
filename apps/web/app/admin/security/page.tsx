@@ -90,7 +90,7 @@ export default function SecurityPage() {
             </tbody>
           </Table>
         )}
-        <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">Everything people change is in the <Link href="/admin/audit" className="text-accent-300 hover:text-white">audit log</Link>.</p>
+        <p className="border-t border-ink-700 px-5 py-3 text-xs text-ink-400">Everything people change is in the <Link href="/admin/audit" className="text-accent-300 hover:text-strong">audit log</Link>.</p>
       </Card>
     </>
   );

@@ -31,7 +31,7 @@ export default function TicketPage({ params }: { params: Promise<{ id: string }>
   }
   return (
     <>
-      <Link href="/app/support" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Support</Link>
+      <Link href="/app/support" className="mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Support</Link>
       <PageHeader title={`#${t.ticket_no} ${t.subject}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><TicketStatus status={t.status} /><PriorityBadge priority={t.priority} /> {categoryLabel(t.category)} · opened by {t.created_by_name ?? "a former user"} on {dateTime(t.created_at)}</span>}
         actions={t.status !== "closed" ? <Button variant="secondary" onClick={close}>Close ticket</Button> : undefined} />

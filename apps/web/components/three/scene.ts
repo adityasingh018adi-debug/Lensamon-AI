@@ -1,6 +1,6 @@
 /** The 3D scene behind CameraScene. Everything is built in code: no model or texture files to download. */
 import * as THREE from "three";
-import { BLUE, corners, CYAN, figures, flat, GREEN, RED } from "./parts";
+import { FLAME, BLUE, corners, CYAN, figures, flat, GREEN, RED } from "./parts";
 import { openStage, type Options, type SceneLabel } from "./stage";
 
 const HEAD = new THREE.Vector3(0.1, 3.35, 0); // where the camera head turns
@@ -11,14 +11,14 @@ const PEOPLE = [
 /** Returns a stop function. Throws when WebGL is not available. */
 export function startScene(host: HTMLElement, o: Options): () => void {
   const { scene, eye, run } = openStage(host, o);
-  scene.fog = new THREE.Fog(0x15161a, 9, 17);
+  scene.fog = new THREE.Fog(0x12142b, 9, 17);
 
   const key = new THREE.DirectionalLight(0xffffff, 2.1); key.position.set(-3, 6, 6);
   const rim = new THREE.DirectionalLight(BLUE, 3.2); rim.position.set(4, 3, -4);
   scene.add(key, rim);
 
   // ---- floor: fine grid that fades out, with the closed area marked
-  const grid = new THREE.GridHelper(16, 32, 0x50535c, 0x2c2e35);
+  const grid = new THREE.GridHelper(16, 32, 0x464c78, 0x262a4d);
   (grid.material as THREE.Material).transparent = true; (grid.material as THREE.Material).opacity = 0.6;
   scene.add(grid);
   const zone = flat(new THREE.RingGeometry(0.86, 0.9, 4, 1, Math.PI / 4), RED, 0.75); zone.position.set(2.15, 0.012, 1.75);
@@ -39,7 +39,7 @@ export function startScene(host: HTMLElement, o: Options): () => void {
   add(new THREE.CylinderGeometry(0.415, 0.415, 0.05, 48).rotateX(Math.PI / 2), dark, 0.81);
   add(new THREE.TorusGeometry(0.425, 0.022, 12, 56), metal, 0.83);
   add(new THREE.TorusGeometry(0.2, 0.032, 16, 48), metal, 0.845);
-  const iris = add(new THREE.TorusGeometry(0.15, 0.012, 12, 48), new THREE.MeshBasicMaterial({ color: BLUE }), 0.862);
+  const iris = add(new THREE.TorusGeometry(0.15, 0.012, 12, 48), new THREE.MeshBasicMaterial({ color: FLAME }), 0.862);
   add(new THREE.SphereGeometry(0.17, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.45), new THREE.MeshPhysicalMaterial({ color: 0x10244d, metalness: 0.2, roughness: 0.04, clearcoat: 1, iridescence: 0.7, emissive: 0x16337a, emissiveIntensity: 0.7 }), 0.84);
   const led = new THREE.SphereGeometry(0.021, 10, 8), ledMat = new THREE.MeshStandardMaterial({ color: 0x31405c, roughness: 0.3, emissive: 0x13294f });
   for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; const m = add(led, ledMat, 0.84); m.position.x = Math.cos(a) * 0.31; m.position.y = Math.sin(a) * 0.31; }
@@ -113,7 +113,7 @@ export function startScene(host: HTMLElement, o: Options): () => void {
     });
     const danger = people[2]!.seen;
     (zoneFill.material as THREE.MeshBasicMaterial).opacity = 0.08 + danger * (0.16 + 0.08 * Math.sin(t * 7));
-    (iris.material as THREE.MeshBasicMaterial).color.setHex(danger > 0.5 ? RED : BLUE); (beamMat.uniforms.tint!.value as THREE.Color).setHex(danger > 0.5 ? RED : CYAN);
+    (iris.material as THREE.MeshBasicMaterial).color.setHex(danger > 0.5 ? RED : FLAME); (beamMat.uniforms.tint!.value as THREE.Color).setHex(danger > 0.5 ? RED : CYAN);
     (status.material as THREE.MeshBasicMaterial).color.setHex(Math.sin(t * 4) > -0.6 ? GREEN : 0x0d3b2a);
     for (const n of net) n.pulse.position.lerpVectors(n.at, HEAD, (t * 0.3 + n.offset) % 1);
     const pos = dust.attributes.position as THREE.BufferAttribute;

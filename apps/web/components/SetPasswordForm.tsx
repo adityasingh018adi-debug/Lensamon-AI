@@ -30,7 +30,7 @@ export function SetPasswordForm({ mode }: { mode: "reset" | "invite" }) {
 
   return (
     <Card className="p-7">
-      <h1 className="text-lg font-semibold text-white">{mode === "reset" ? "Choose a new password" : "Welcome to Lensmon AI"}</h1>
+      <h1 className="text-lg font-semibold text-strong">{mode === "reset" ? "Choose a new password" : "Welcome to Lensmon AI"}</h1>
       {mode === "invite" && !done && <p className="mt-1 text-sm text-ink-300">Set a password to activate your account.</p>}
       {!token ? (
         <div className="mt-5"><Alert tone="critical">This link is incomplete. Open the link from your email again.</Alert></div>

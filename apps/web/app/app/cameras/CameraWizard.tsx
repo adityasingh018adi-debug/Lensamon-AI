@@ -105,7 +105,7 @@ export function CameraWizard({ meta, camera, onClose, onSaved }: { meta: Meta; c
         {steps.map((s, i) => (
           <li key={s} className="flex items-center gap-2">
             <span className={cx("flex size-5 items-center justify-center rounded-full font-semibold", i <= step ? "bg-accent-500 text-white" : "bg-ink-700 text-ink-300")}>{i + 1}</span>
-            <span className={i === step ? "text-white" : "text-ink-400"}>{s}</span>
+            <span className={i === step ? "text-strong" : "text-ink-400"}>{s}</span>
             {i < steps.length - 1 && <span className="h-px w-6 bg-ink-600" aria-hidden />}
           </li>
         ))}
@@ -132,7 +132,7 @@ export function CameraWizard({ meta, camera, onClose, onSaved }: { meta: Meta; c
               ] as const).map(([mode, Icon, title, desc]) => (
                 <label key={mode} className={cx("cursor-pointer rounded-lg border p-3 text-sm", f.connectionMode === mode ? "border-accent-500 bg-accent-500/8" : "border-ink-600 hover:border-ink-400")}>
                   <input type="radio" name="mode" className="sr-only" checked={f.connectionMode === mode} onChange={() => set("connectionMode", mode)} />
-                  <span className="flex items-center gap-2 font-medium text-white"><Icon className="size-4 text-accent-400" aria-hidden />{title}</span>
+                  <span className="flex items-center gap-2 font-medium text-strong"><Icon className="size-4 text-accent-400" aria-hidden />{title}</span>
                   <span className="mt-1 block text-xs leading-relaxed text-ink-300">{desc}</span>
                 </label>
               ))}
@@ -194,7 +194,7 @@ export function CameraWizard({ meta, camera, onClose, onSaved }: { meta: Meta; c
 
       {step === 2 && f.connectionMode === "direct" && (
         <div className="space-y-4">
-          {!report && !busy && <p className="text-sm text-ink-300">Lensmon AI will connect to <b className="text-white">{f.host}</b> and check the login and video streams. This takes a few seconds.</p>}
+          {!report && !busy && <p className="text-sm text-ink-300">Lensmon AI will connect to <b className="text-strong">{f.host}</b> and check the login and video streams. This takes a few seconds.</p>}
           {busy && !report && <p className="text-sm text-ink-300">Testing the connection…</p>}
           {report && <TestReport report={report} />}
           <div className="flex gap-2"><Button type="button" variant="secondary" onClick={runTest} disabled={busy}>{report ? "Test again" : "Run test"}</Button></div>
@@ -202,7 +202,7 @@ export function CameraWizard({ meta, camera, onClose, onSaved }: { meta: Meta; c
       )}
       {step === 2 && f.connectionMode === "edge" && (
         <div className="space-y-3 text-sm text-ink-200">
-          <p>The Edge device <b className="text-white">{devices.find((d) => d.id === f.edgeDeviceId)?.name}</b> will connect to <b className="text-white">{f.host}</b> on the site network, check it, and start sending video.</p>
+          <p>The Edge device <b className="text-strong">{devices.find((d) => d.id === f.edgeDeviceId)?.name}</b> will connect to <b className="text-strong">{f.host}</b> on the site network, check it, and start sending video.</p>
           <p className="text-ink-300">Its status appears on the Cameras page within about a minute of saving. If it shows a problem, edit the camera and correct the details.</p>
         </div>
       )}

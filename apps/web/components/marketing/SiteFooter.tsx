@@ -6,9 +6,9 @@ import { CONTACT } from "./contact";
 export function SiteFooter() {
   const col = (title: string, items: [string, string][]) => (
     <div>
-      <div className="text-xs font-semibold uppercase tracking-wider text-white">{title}</div>
+      <div className="text-xs font-semibold uppercase tracking-wider text-strong">{title}</div>
       <ul className="mt-4 space-y-2.5 text-sm">
-        {items.map(([href, label]) => <li key={href}><Link href={href} className="text-slate-300 hover:text-white">{label}</Link></li>)}
+        {items.map(([href, label]) => <li key={href}><Link href={href} className="text-slate-300 hover:text-strong">{label}</Link></li>)}
       </ul>
     </div>
   );
@@ -16,15 +16,15 @@ export function SiteFooter() {
     <footer className="bg-navy-950 text-slate-300">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-5 lg:px-8">
         <div className="lg:col-span-2">
-          <span className="text-white"><Logo size={34} tagline taglineClass="text-brand-100" /></span>
+          <Logo size={32} tagline />
           <p className="mt-5 max-w-sm text-sm leading-relaxed">
             Every Kitchen. Every Outlet. Every Standard. Monitored Intelligently. AI camera monitoring for cafés, restaurants, hotels and central kitchens.
           </p>
           <ul className="mt-5 space-y-2 text-sm">
-            {CONTACT.phone && <li><a href={`tel:${CONTACT.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-2 hover:text-white"><Phone className="size-4 text-brand-100" aria-hidden />{CONTACT.phone}</a></li>}
-            {CONTACT.email && <li><a href={`mailto:${CONTACT.email}`} className="inline-flex items-center gap-2 hover:text-white"><Mail className="size-4 text-brand-100" aria-hidden />{CONTACT.email}</a></li>}
+            {CONTACT.phone && <li><a href={`tel:${CONTACT.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-2 hover:text-strong"><Phone className="size-4 text-brand-100" aria-hidden />{CONTACT.phone}</a></li>}
+            {CONTACT.email && <li><a href={`mailto:${CONTACT.email}`} className="inline-flex items-center gap-2 hover:text-strong"><Mail className="size-4 text-brand-100" aria-hidden />{CONTACT.email}</a></li>}
             {CONTACT.address && <li className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-brand-100" aria-hidden /><span>{CONTACT.address.map((l) => <span key={l} className="block">{l}</span>)}</span></li>}
-            <li><Link href="/contact" className="font-medium text-white hover:underline">Request a demo</Link></li>
+            <li><Link href="/contact" className="font-medium text-strong hover:underline">Request a demo</Link></li>
           </ul>
         </div>
         {col("Product", [["/features", "Platform"], ["/solutions", "Solutions"], ["/ai-monitoring", "AI monitoring"], ["/camera-compatibility", "Camera compatibility"], ["/pricing", "Pricing"]])}

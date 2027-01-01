@@ -14,7 +14,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
   if (!data) return <Spinner />;
   return (
     <>
-      <Link href="/admin/billing" className="no-print mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-white"><ArrowLeft className="size-3.5" /> Billing</Link>
+      <Link href="/admin/billing" className="no-print mb-3 inline-flex items-center gap-1 text-xs text-ink-300 hover:text-strong"><ArrowLeft className="size-3.5" /> Billing</Link>
       <InvoiceView invoice={data.invoice} payments={data.payments} states={GST_STATE_NAMES} />
     </>
   );

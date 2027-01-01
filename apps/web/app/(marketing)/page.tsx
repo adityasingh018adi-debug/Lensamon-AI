@@ -28,7 +28,7 @@ export default async function Home() {
     <>
       <KitchenHero />
 
-      <section aria-label="What Lensmon gives you" className="border-b border-slate-200 bg-white">
+      <section aria-label="What Lensmon gives you" className="border-b border-slate-200 bg-panel">
         <ul className={`${container} grid grid-cols-2 gap-x-6 gap-y-7 py-9 lg:grid-cols-4`}>
           {[
             { icon: ScanEye, t: "AI-powered monitoring", b: "On the cameras you own" },
@@ -38,7 +38,7 @@ export default async function Home() {
           ].map(({ icon: Icon, t, b }) => (
             <li key={t} className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <span className="lm-tile size-12"><Icon className="size-6" aria-hidden /></span>
-              <span><span className="block font-semibold text-navy-900">{t}</span><span className="block text-sm text-slate-600">{b}</span></span>
+              <span><span className="block font-semibold text-strong">{t}</span><span className="block text-sm text-slate-600">{b}</span></span>
             </li>
           ))}
         </ul>
@@ -56,14 +56,14 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="how-it-works" className="scroll-mt-16 bg-navy-900 text-white" style={{ colorScheme: "dark" }}>
+      <section id="how-it-works" className="scroll-mt-16 bg-navy-900 text-strong" style={{ colorScheme: "dark" }}>
         <div className={`${container} py-20 lg:py-28`}>
           <SectionHead dark title="From your camera to your phone">Six steps, day and night. If video stops on the way, Lensmon tells you within minutes.</SectionHead>
           <div className="mt-10"><HowItWorks /></div>
         </div>
       </section>
 
-      <section id="dashboard" className="scroll-mt-16 bg-navy-900 text-white" style={{ colorScheme: "dark" }}>
+      <section id="dashboard" className="scroll-mt-16 bg-navy-900 text-strong" style={{ colorScheme: "dark" }}>
         <div className={`${container} py-20 lg:py-28`}>
           <SectionHead dark title="Your whole operation on one screen">Cameras, alerts, hygiene checks and every outlet, together.</SectionHead>
           <div className="mt-12" style={{ colorScheme: "light" }}><HospitalityDashboard /></div>
@@ -99,7 +99,7 @@ export default async function Home() {
       <section id="pricing" className={`${container} scroll-mt-16 py-20 lg:py-28`}>
         <SectionHead title="Pay for cameras, never for staff">Choose by the number of cameras you connect. GST extra.</SectionHead>
         <div className="mt-10">
-          {plans?.length ? <PricingTable plans={plans} /> : <p className="text-slate-600">Prices are not loading right now. <Link href="/contact" className="font-semibold text-brand-600">Ask us for a quote</Link>.</p>}
+          {plans?.length ? <PricingTable plans={plans} /> : <p className="text-slate-600">Prices are not loading right now. <Link href="/contact" className="font-semibold text-link">Ask us for a quote</Link>.</p>}
         </div>
       </section>
 
@@ -109,9 +109,9 @@ export default async function Home() {
             <SectionHead title="What our customers say" />
             <ul className="mt-12 grid gap-6 md:grid-cols-3">
               {TESTIMONIALS.map((t) => (
-                <li key={t.name} className="lm-slab rounded-2xl border border-brand-100 bg-white p-7">
+                <li key={t.name} className="lm-slab rounded-2xl border border-brand-100 bg-panel p-7">
                   <p className="text-slate-700">&ldquo;{t.quote}&rdquo;</p>
-                  <p className="mt-5 text-sm font-semibold text-navy-900">{t.name}</p>
+                  <p className="mt-5 text-sm font-semibold text-strong">{t.name}</p>
                   <p className="text-xs text-slate-600">{t.role}, {t.company}</p>
                 </li>
               ))}
@@ -128,8 +128,8 @@ export default async function Home() {
         <div className={`${container} grid gap-12 py-20 lg:grid-cols-5 lg:py-28`}>
           <div className="lg:col-span-2">
             <SectionHead title="Common questions" />
-            <h3 className="mt-10 font-semibold text-navy-900">Works with your cameras and recorders</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">{BRANDS.join(", ")}. <Link href="/camera-compatibility" className="font-semibold text-brand-600">Check compatibility</Link></p>
+            <h3 className="mt-10 font-semibold text-strong">Works with your cameras and recorders</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">{BRANDS.join(", ")}. <Link href="/camera-compatibility" className="font-semibold text-link">Check compatibility</Link></p>
           </div>
           <div className="lg:col-span-3">
             <Faq items={[
@@ -144,10 +144,10 @@ export default async function Home() {
         </div>
       </section>
 
-      <section id="demo" className="scroll-mt-16 bg-navy-900 text-white" style={{ colorScheme: "dark" }}>
+      <section id="demo" className="scroll-mt-16 bg-navy-900 text-strong" style={{ colorScheme: "dark" }}>
         <div className={`${container} grid gap-12 py-20 lg:grid-cols-2 lg:py-28`}>
           <div>
-            <h2 className="text-3xl font-bold leading-tight tracking-tight sm:text-5xl">Every Kitchen. Every Outlet. Every Standard. <span className="text-[#a9b8ff]">Monitored Intelligently.</span></h2>
+            <h2 className="text-3xl font-bold leading-tight tracking-tight sm:text-5xl">Every Kitchen. Every Outlet. Every Standard. <span className="text-[#ff9a7c]">Monitored Intelligently.</span></h2>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-slate-300">Tell us about your kitchens and outlets. We&apos;ll set up a guided demo on your own CCTV and reply within one business day.</p>
           </div>
           <div className="lm-slab-dark rounded-2xl border border-white/10 p-6 sm:p-8">

@@ -43,32 +43,32 @@ export function PricingTable({ plans, full = false }: { plans: PublicPlan[]; ful
   return (
     <div>
       <div className="mb-10 flex justify-center">
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 text-sm" role="group" aria-label="Billing cycle">
+        <div className="inline-flex rounded-lg border border-slate-200 bg-panel p-1 text-sm" role="group" aria-label="Billing cycle">
           {(["monthly", "yearly"] as const).map((c) => (
             <button key={c} aria-pressed={cycle === c} onClick={() => setCycle(c)}
-              className={`rounded-md px-4 py-1.5 font-medium transition-colors ${cycle === c ? "bg-brand-600 text-white" : "text-slate-700 hover:text-brand-600"}`}>
+              className={`rounded-md px-4 py-1.5 font-medium transition-colors ${cycle === c ? "bg-brand-600 text-white" : "text-slate-700 hover:text-link"}`}>
               {cap(c)}
             </button>
           ))}
         </div>
       </div>
-      <div className="mb-8 grid gap-5 lm-slab rounded-2xl border border-slate-200 bg-white p-6 md:grid-cols-[1fr_auto] md:items-center">
+      <div className="mb-8 grid gap-5 lm-slab rounded-2xl border border-slate-200 bg-panel p-6 md:grid-cols-[1fr_auto] md:items-center">
         <div>
-          <label htmlFor="cams" className="font-semibold text-navy-900">How many cameras do you have?</label>
+          <label htmlFor="cams" className="font-semibold text-strong">How many cameras do you have?</label>
           <div className="mt-3 flex items-center gap-4">
             <input id="cams" type="range" min={1} max={64} value={Math.min(cameras, 64)} onChange={(e) => setCameras(Number(e.target.value))} className="h-10 w-full max-w-md accent-brand-600" />
             <input type="number" min={1} max={1000} value={cameras} aria-label="Number of cameras" onChange={(e) => setCameras(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))}
-              className="h-10 w-20 rounded-lg border border-slate-300 px-3 text-center font-semibold tabular-nums text-navy-900" />
+              className="h-10 w-20 rounded-lg border border-slate-300 px-3 text-center font-semibold tabular-nums text-strong" />
           </div>
         </div>
         <div className="md:min-w-72 md:text-right" aria-live="polite">
           {fit ? <>
             <p className="text-sm text-slate-600">{fit.plan.name} plan{fit.extra ? ` + ${fit.extra} extra camera${fit.extra > 1 ? "s" : ""}` : `, up to ${fit.plan.camera_limit} cameras`}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-navy-900">{rupees(fit.total)}<span className="text-sm font-normal text-slate-600"> /{per}, plus GST</span></p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-strong">{rupees(fit.total)}<span className="text-sm font-normal text-slate-600"> /{per}, plus GST</span></p>
             <p className="text-sm tabular-nums text-slate-600">About {rupees(Math.round(fit.total / cameras / (cycle === "yearly" ? 12 : 1)))} per camera each month</p>
           </> : <>
-            <p className="font-semibold text-navy-900">This size gets its own price</p>
-            <Link href="/contact" className="text-sm font-semibold text-brand-600 hover:text-brand-700">Ask us for a quote</Link>
+            <p className="font-semibold text-strong">This size gets its own price</p>
+            <Link href="/contact" className="text-sm font-semibold text-link hover:text-link">Ask us for a quote</Link>
           </>}
         </div>
       </div>
@@ -77,36 +77,36 @@ export function PricingTable({ plans, full = false }: { plans: PublicPlan[]; ful
           const hl = p.code === "business";
           const amount = price(p);
           return (
-            <li key={p.code} data-tilt className={`lm-reveal flex flex-col rounded-2xl border p-7 ${hl ? "lm-slab-dark border-navy-900 text-white lg:-my-3 lg:py-10" : "lm-slab border-slate-200"}`}>
-              <h3 className={`text-xl font-semibold ${hl ? "" : "text-navy-900"}`}>{p.name}</h3>
+            <li key={p.code} data-tilt className={`lm-reveal flex flex-col rounded-2xl border p-7 ${hl ? "lm-slab-dark border-navy-900 text-strong lg:-my-3 lg:py-10" : "lm-slab border-slate-200"}`}>
+              <h3 className={`text-xl font-semibold ${hl ? "" : "text-strong"}`}>{p.name}</h3>
               <p className={`mt-1 text-sm ${hl ? "text-slate-300" : "text-slate-600"}`}>{p.description}</p>
               <p className="mt-6">
-                <span className={`text-4xl font-bold tabular-nums ${hl ? "" : "text-navy-900"}`}>{p.is_custom || amount == null ? "Custom" : rupees(amount)}</span>
+                <span className={`text-4xl font-bold tabular-nums ${hl ? "" : "text-strong"}`}>{p.is_custom || amount == null ? "Custom" : rupees(amount)}</span>
                 {!p.is_custom && amount != null && <span className={hl ? "text-slate-300" : "text-slate-600"}> /{per}, plus GST</span>}
               </p>
               <dl className={`mt-6 text-sm ${full ? "" : "flex-1"}`}>
                 {details(p).map(([k, v]) => (
                   <div key={k} className={`grid grid-cols-[104px_1fr] gap-3 border-t py-2.5 ${hl ? "border-white/15" : "border-slate-200"}`}>
-                    <dt className={hl ? "text-slate-300" : "text-slate-600"}>{k}</dt><dd className={`font-medium ${hl ? "" : "text-navy-900"}`}>{v}</dd>
+                    <dt className={hl ? "text-slate-300" : "text-slate-600"}>{k}</dt><dd className={`font-medium ${hl ? "" : "text-strong"}`}>{v}</dd>
                   </div>
                 ))}
               </dl>
-              {full && <ul className={`mt-4 flex-1 space-y-2 border-t pt-5 text-sm ${hl ? "border-white/15 text-slate-200" : "border-slate-200 text-slate-700"}`}>{p.features.map((f) => <PlanFeature key={f} feature={f} iconClass={hl ? "text-[#a9b8ff]" : "text-brand-600"} />)}</ul>}
-              <Link href={cta(p).href} className={`lm-btn mt-6 rounded-lg px-4 py-3 text-center text-sm font-semibold ${hl ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-slate-300 text-navy-900 hover:border-brand-600 hover:text-brand-600"}`}>{cta(p).label}</Link>
+              {full && <ul className={`mt-4 flex-1 space-y-2 border-t pt-5 text-sm ${hl ? "border-white/15 text-slate-200" : "border-slate-200 text-slate-700"}`}>{p.features.map((f) => <PlanFeature key={f} feature={f} iconClass={hl ? "text-[#ff9a7c]" : "text-link"} />)}</ul>}
+              <Link href={cta(p).href} className={`lm-btn mt-6 rounded-lg px-4 py-3 text-center text-sm font-semibold ${hl ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-slate-300 text-strong hover:border-brand-600 hover:text-link"}`}>{cta(p).label}</Link>
             </li>
           );
         })}
       </ul>
       {other.length > 0 && (
-        <div className="mt-8 lm-slab rounded-2xl border border-slate-200 bg-white p-6">
-          <h3 className="font-semibold text-navy-900">Need a size in between?</h3>
+        <div className="mt-8 lm-slab rounded-2xl border border-slate-200 bg-panel p-6">
+          <h3 className="font-semibold text-strong">Need a size in between?</h3>
           <ul className="mt-3 divide-y divide-slate-100">
             {other.map((p) => (
               <li key={p.code} className="flex flex-wrap items-center gap-x-6 gap-y-1 py-3 text-sm">
-                <span className="w-28 font-semibold text-navy-900">{p.name}</span>
+                <span className="w-28 font-semibold text-strong">{p.name}</span>
                 <span className="text-slate-600">{p.camera_limit ? `Up to ${p.camera_limit} cameras` : "Custom camera limit"}</span>
-                <span className="tabular-nums text-navy-900">{price(p) == null ? "Custom" : `${rupees(price(p)!)} /${per}`}</span>
-                <Link href={cta(p).href} className="ml-auto font-semibold text-brand-600 hover:text-brand-700">{cta(p).label}<span className="sr-only"> on {p.name}</span></Link>
+                <span className="tabular-nums text-strong">{price(p) == null ? "Custom" : `${rupees(price(p)!)} /${per}`}</span>
+                <Link href={cta(p).href} className="ml-auto font-semibold text-link hover:text-link">{cta(p).label}<span className="sr-only"> on {p.name}</span></Link>
               </li>
             ))}
           </ul>

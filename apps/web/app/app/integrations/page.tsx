@@ -32,7 +32,7 @@ export default function IntegrationsPage() {
 function Item({ icon: Icon, title, badge, action, children }: { icon: LucideIcon; title: string; badge: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Card className="flex flex-col p-5">
-      <div className="flex flex-wrap items-center gap-3"><Icon className="size-5 text-accent-400" aria-hidden /><h2 className="flex-1 text-sm font-semibold text-white">{title}</h2>{badge}</div>
+      <div className="flex flex-wrap items-center gap-3"><Icon className="size-5 text-accent-400" aria-hidden /><h2 className="flex-1 text-sm font-semibold text-strong">{title}</h2>{badge}</div>
       <p className="mb-4 mt-3 text-sm leading-relaxed text-ink-300">{children}</p>
       {action && <div className="mt-auto">{action}</div>}
     </Card>

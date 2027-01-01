@@ -48,7 +48,7 @@ export default function BillingAdminPage() {
       <div className="lm-tabs mb-4 flex gap-1 overflow-x-auto border-b border-ink-700" role="tablist">
         {TABS.map(([v, l]) => (
           <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
-            className={cx("shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm", tab === v ? "border-accent-500 text-white" : "border-transparent text-ink-300 hover:text-white")}>{l}</button>
+            className={cx("shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm", tab === v ? "border-accent-500 text-strong" : "border-transparent text-ink-300 hover:text-strong")}>{l}</button>
         ))}
       </div>
       {tab === "setup" && <SellerProfile onSaved={ov.reload} />}
