@@ -192,7 +192,7 @@ checked to enrol with `LENSMON_DATA_DIR` and to save its key with mode 0600.
 - **Turn off B-frames** (sometimes called "smart codec", "H.264+", or a "high" profile with
   B-frames) on the stream used for live view. Browsers cannot play H.264 with B-frames over WebRTC:
   the gateway closes the session and the player keeps reconnecting.
-- The sub-stream is also what AI analyses. 640×360 to 704×576 at 10–15 fps is plenty.
+- The sub-stream is also what AI analyses. 704×576 at 10–15 fps is right; below 480 lines Lensmon reports low resolution. Clips use it too (docs/monitoring.md).
 - H.265 cameras: live view needs a browser with H.265 WebRTC support. Use H.264 for the sub-stream.
 
 ## What was verified, and what was not

@@ -6,7 +6,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { edgeOnline, relative } from "@/lib/format";
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select, Spinner, Table, Td, Th } from "@/components/ui";
-import { keepRunning, WindowsSteps } from "./WindowsSteps";
+import { keepRunning, updateAgent, WindowsSteps } from "./WindowsSteps";
 import { CopyBlock } from "./CopyBlock";
 
 type Device = { id: string; name: string; branch_id: string; branch_name: string; status: string; agent_version: string | null; hostname: string | null;
@@ -73,6 +73,13 @@ export default function EdgeDevicesPage() {
           <h2 className="text-base font-semibold text-white">Keep a Windows PC running 24 hours</h2>
           <p className="text-sm text-ink-300">For a PC you set up before: run this once in PowerShell as Administrator. Without it, Windows stops Lensmon after 3 days and may put the PC to sleep. Then keep the PC plugged in.</p>
           <CopyBlock label="Keep running commands" text={keepRunning.join("\n")} />
+        </div></Card>
+      )}
+      {!!data?.devices.length && (
+        <Card className="mt-4"><div className="space-y-3 p-5">
+          <h2 className="text-base font-semibold text-white">Update Lensmon on a Windows PC</h2>
+          <p className="text-sm text-ink-300">Version 1.1.0 or newer is needed to change camera picture settings from Lensmon. Run this in PowerShell as Administrator. Video stops for about 20 seconds and comes back by itself.</p>
+          <CopyBlock label="Update commands" text={updateAgent} />
         </div></Card>
       )}
 

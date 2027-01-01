@@ -15,6 +15,14 @@ export const keepRunning = [
   "powercfg /setactive SCHEME_CURRENT",
 ];
 
+/** Newest agent over the old one. run-edge.cmd starts it again within 10 seconds; the camera list and login stay. */
+export const updateAgent = [
+  '$ErrorActionPreference = "Stop"',
+  'Invoke-WebRequest https://app.lensmonai.com/downloads/lensmon-edge.mjs -OutFile C:\\LensmonEdge\\lensmon-edge.new -UseBasicParsing',
+  'Move-Item -Force C:\\LensmonEdge\\lensmon-edge.new C:\\LensmonEdge\\lensmon-edge.mjs',
+  `Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq "node.exe" -and $_.CommandLine -like "*lensmon-edge.mjs*") -or $_.ExecutablePath -eq "C:\\ffmpeg\\bin\\ffmpeg.exe" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`,
+].join("\n");
+
 export function WindowsSteps({ apiUrl, code }: { apiUrl: string; code: string }) {
   const enrol = [
     "cd C:\\LensmonEdge",

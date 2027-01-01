@@ -48,7 +48,7 @@ export function capability(key: Detection, i: CapInput, now = new Date()): Capab
   if (key === "unsafe") return out("model_unavailable", "Falls, fights, running and smoking are not detected. Use restricted areas and people count for dangerous places.");
   if (cloth) {
     const t = i.taught[key as Clothing];
-    if (!t?.passed) return out("model_unavailable", t ? `The last test found only ${Math.round(t.caughtPct)}% of missing items, which is not enough. Mark more photos.` : i.marked ? `AI is still learning this from your kitchen. ${i.marked} photos marked so far.` : "AI must first learn this from photos of your own kitchen.", "teach");
+    if (!t?.passed) return out("model_unavailable", t ? `The last test found only ${Math.round(t.caughtPct)}% of missing items, which is not enough. Mark more photos.` : i.marked ? `AI is still learning this from your kitchen. Photos marked so far: ${i.marked}.` : "AI must first learn this from photos of your own kitchen.", "teach");
   }
 
   const q = i.quality;

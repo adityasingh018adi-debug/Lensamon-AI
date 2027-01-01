@@ -132,6 +132,15 @@ describe("monitoring", () => {
     expect((await other.get(`/api/tenant/monitoring/cameras/${cam}`)).statusCode).toBe(404);
   });
 
+  it("counts a camera that still sends video as connected", async () => {
+    await sys("UPDATE cameras SET status = 'unstable' WHERE id = $1", [cam2]);
+    await sys("UPDATE cameras SET status = 'not_configured' WHERE id = $1", [cam]);
+    expect((await page()).totals).toMatchObject({ connected: 2, offline: 0, poorQuality: 1 });
+    await sys("UPDATE cameras SET status = 'offline' WHERE id = $1", [cam2]);
+    expect((await page()).totals).toMatchObject({ connected: 1, offline: 1, attention: 1 });
+    await sys("UPDATE cameras SET status = 'online' WHERE id = ANY($1)", [[cam, cam2]]);
+  });
+
   it("names picture problems and remembers since when", async () => {
     await status({ issues: ["dark"], brightness: 20 });
     const since = (await sys("SELECT problem_since FROM camera_quality WHERE camera_id = $1", [cam]))[0].problem_since;

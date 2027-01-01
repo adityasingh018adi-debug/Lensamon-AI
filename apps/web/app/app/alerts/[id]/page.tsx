@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { useSession } from "@/lib/session";
 import { dateTime, humanize } from "@/lib/format";
 import { Alert, Badge, Button, ButtonLink, Card, CardHeader, PageHeader, Select, Spinner, Table, Td, Textarea, Th } from "@/components/ui";
+import { ClipDownload, ClipPlayer, type Clip } from "@/components/monitoring";
 import { TaskForm, TaskStatus, type Task } from "@/components/tasks";
 import { AlertStatusBadge, PriorityBadge, TYPE_LABEL, VerificationBadge, alertRef } from "@/components/ai";
 
@@ -16,7 +17,7 @@ type Detail = {
     detection_type: string; priority: string; status: string; verification: string; title: string; description: string | null;
     first_seen_at: string; last_seen_at: string; event_count: number; max_confidence: number | null; snapshot_url: string | null; snapshot_expired: boolean;
     acknowledged_at: string | null; acknowledged_by_name: string | null; resolved_at: string | null; resolved_by_name: string | null; resolution_note: string | null;
-    assigned_to: string | null; assigned_name: string | null; escalated_at: string | null;
+    assigned_to: string | null; assigned_name: string | null; escalated_at: string | null; clip?: Clip;
   };
   events: { id: string; label: string | null; confidence: number; frame_ts: string; message: string | null; object_count: number; inference_ms: number | null;
     model_name: string | null; model_version: string | null; snapshot_url: string | null }[];
@@ -38,6 +39,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "good" | "critical"; text: string } | null>(null);
+  const [view, setView] = useState<"photo" | "clip">("photo");
   const [shown, setShown] = useState<string | null>(null);
 
   if (error) return <Alert tone="critical">{error}</Alert>;
@@ -64,15 +66,17 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="self-start overflow-hidden lg:col-span-2">
+          {a.clip && <div className="flex gap-1 border-b border-ink-700 p-2" role="group" aria-label="Evidence">
+            {(["photo", "clip"] as const).map((v) => <Button key={v} variant={view === v ? "secondary" : "ghost"} aria-pressed={view === v} onClick={() => setView(v)}>{v === "photo" ? "Photo" : "10-second video"}</Button>)}</div>}
           <div className="aspect-video bg-black">
-            {image ? <img src={image} alt={`Evidence snapshot for ${a.title}`} className="size-full object-contain" />
+            {view === "clip" && a.clip ? <ClipPlayer clip={a.clip} poster={a.snapshot_url} reload={reload} /> : image ? <img src={image} alt={`Evidence snapshot for ${a.title}`} className="size-full object-contain" />
               : <div className="flex size-full flex-col items-center justify-center gap-2 text-xs text-ink-400"><ImageOff className="size-5" />
                   {a.snapshot_expired ? "The snapshot was deleted after the retention period." : "No snapshot for this alert."}</div>}
           </div>
           {a.description && <p className="border-b border-ink-700 px-4 py-3 text-sm text-ink-100"><span className="font-semibold">Reason:</span> {a.description}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs text-ink-300">
-            <span>{shown ? "Showing a selected detection." : "Snapshot from the first detection."} The box marks what the AI detected{a.zone_name ? "; the shaded area is the zone" : ""}.</span>
-            <ButtonLink variant="ghost" href={`/app/cameras/${a.camera_id}`}>Open live camera</ButtonLink>
+            <span>{view === "clip" ? "The video runs from 5 seconds before to 5 seconds after the AI saw it. It has no boxes and no sound." : <>{shown ? "Showing a selected detection." : "Snapshot from the first detection."} The box marks what the AI detected{a.zone_name ? "; the shaded area is the zone" : ""}.</>}</span>
+            <span className="flex flex-wrap items-center"><ClipDownload clip={a.clip ?? null} /><ButtonLink variant="ghost" href={`/app/cameras/${a.camera_id}`}>Open live camera</ButtonLink></span>
           </div>
         </Card>
 
@@ -146,7 +150,7 @@ export default function AlertDetailPage({ params }: { params: Promise<{ id: stri
             <thead><tr><Th>Time</Th><Th>What</Th><Th className="text-right">Confidence</Th><Th>Model</Th><Th /></tr></thead>
             <tbody>
               {events.map((e) => (
-                <tr key={e.id} className={e.snapshot_url ? "cursor-pointer hover:bg-ink-800/60" : undefined} onClick={() => e.snapshot_url && setShown(e.snapshot_url)}>
+                <tr key={e.id} className={e.snapshot_url ? "cursor-pointer hover:bg-ink-800/60" : undefined} onClick={() => { if (e.snapshot_url) { setShown(e.snapshot_url); setView("photo"); } }}>
                   <Td label="Time" className="whitespace-nowrap text-xs">{dateTime(e.frame_ts)}</Td>
                   <Td label="What" className="text-xs">{e.message ?? humanize(e.label ?? "")}</Td>
                   <Td label="Confidence" className="text-right tabular-nums text-xs">{e.label === "people_low" ? "–" : `${Math.round(e.confidence * 100)}%`}</Td>

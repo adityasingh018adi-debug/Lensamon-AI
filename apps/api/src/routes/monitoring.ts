@@ -63,8 +63,10 @@ export default async function monitoringRoutes(app: FastifyInstance) {
     const now = Date.now(), recent = (d: Date | null, min: number) => !!d && now - new Date(d).getTime() < min * 60_000;
 
     return rows.map((r) => {
-      const online = r.status === "online", on = rules.filter((x) => x.camera_id === r.id);
+      const on = rules.filter((x) => x.camera_id === r.id);
       const aiRunning = r.ai_enabled && r.ai_status === "active" && recent(r.ai_last_seen_at, 5);
+      // An unstable camera still sends video, and so does a new one whose video AI already reads.
+      const online = ["online", "unstable"].includes(r.status) || (r.status === "not_configured" && aiRunning);
       const fresh = recent(r.measured_at, FRESH_MIN);
       // AI reads a copy of at most 1280 wide, so the camera's own size is what counts.
       const height: number | null = r.sub_height && r.has_sub ? r.sub_height : parseResolution(r.resolution)?.height ?? r.q_height ?? null;
@@ -112,7 +114,7 @@ export default async function monitoringRoutes(app: FastifyInstance) {
         at: new Date().toISOString(), canManage: a.permissions.has("cameras.manage"), detections: DETECTIONS.map((key) => ({ key, name: DETECTION_NAME[key] })),
         totals: { cameras: cams.length, connected: n((x) => x.online), processing: n((x) => x.aiRunning), detectionOn: n((x) => x.aiOn && x.rulesOn > 0), offline: n((x) => x.attention.includes("offline")),
           poorQuality: n((x) => x.quality.problems.length > 0), attention: n((x) => x.attention.length > 0), violations: active },
-        cameras: cams, violations: await violations(c, a, null, 12), clips: await clipSettings(c),
+        cameras: cams, violations: await violations(c, a, null, 6), clips: await clipSettings(c),
       };
     });
   });
@@ -130,7 +132,7 @@ export default async function monitoringRoutes(app: FastifyInstance) {
       const camera = await one(c, a, id), canManage = a.permissions.has("cameras.manage");
       const changes = canManage ? (await c.query(`SELECT k.id, k.change, k.before, k.after, k.status, k.message, k.created_at, u.full_name AS by FROM camera_commands k LEFT JOIN tenant_users u ON u.id = k.created_by
         WHERE k.camera_id = $1 AND k.change IS NOT NULL ORDER BY k.created_at DESC LIMIT 5`, [id])).rows : [];
-      return { camera, canManage, violations: await violations(c, a, id, 12), changes };
+      return { camera, canManage, violations: await violations(c, a, id, 6), changes };
     });
   });
 
@@ -216,7 +218,7 @@ export default async function monitoringRoutes(app: FastifyInstance) {
       if (cam.connection_mode === "edge") {
         const d = (await c.query("SELECT id, agent_version, status = 'active' AND last_seen_at > now() - interval '3 minutes' AS up FROM edge_devices WHERE id = $1", [cam.edge_device_id])).rows[0];
         if (!d?.up) throw conflict("The Edge computer at this location is not connected now.", "edge_offline");
-        if (!agentCanControl(d.agent_version)) throw conflict("The Lensmon program on the Edge computer is too old for this. Update it there first (Edge devices page, step 6).", "agent_too_old");
+        if (!agentCanControl(d.agent_version)) throw conflict("The Lensmon program on the Edge computer is too old for this. Update it first: the commands are on the Edge devices page.", "agent_too_old");
         await c.query("DELETE FROM camera_commands WHERE camera_id = $1 AND status = 'pending'", [id]);
       }
       const k = (await c.query("INSERT INTO camera_commands (tenant_id, camera_id, edge_device_id, change, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING *",

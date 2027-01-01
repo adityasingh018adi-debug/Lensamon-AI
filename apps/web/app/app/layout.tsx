@@ -12,7 +12,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const reports = can("reports.view"), setUp = can("cameras.manage");
   const nav: NavItem[] = [
     { href: "/app", label: "Overview", tab: "Home", icon: LayoutDashboard },
-    { href: "/app/live", label: "Live monitoring", tab: "Live", icon: MonitorPlay },
+    { href: "/app/live", label: "Live monitoring", tab: "Live", icon: MonitorPlay, subs: [{ href: "/app/live", label: "Live video" }, { href: "/app/monitoring", label: "All-camera status" }] },
     { href: "/app/alerts", label: "Alerts", tab: "Alerts", icon: Bell, show: can("alerts.view") },
     { href: "/app/cameras", label: setUp ? "Cameras and AI" : "Cameras", icon: Camera, subs: [
       { href: "/app/cameras", label: "Cameras" }, { href: "/app/ai", label: "AI detection", show: setUp }, { href: "/app/health", label: "Camera health" }, { href: "/app/branches", label: "Locations" }] },

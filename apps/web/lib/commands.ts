@@ -11,6 +11,7 @@ export type Command =
 
 const PAGES: [href: string, label: string, phrases: string[]][] = [
   ["/app/live/check", "Camera round", ["camera round", "round", "all camera check", "check all camera", "check camera", "check all"]],
+  ["/app/monitoring", "All-camera monitoring", ["monitoring", "all camera monitoring", "camera quality", "picture quality"]],
   ["/app/health", "Camera health", ["camera health", "health"]],
   ["/app/cameras/rules", "Standard rules", ["standard rule", "camera rule", "rule"]],
   ["/app/live", "Live monitoring", ["live", "live monitoring", "live camera", "live video", "all camera", "all live camera", "camera wall"]],
