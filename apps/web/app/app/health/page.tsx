@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useApi } from "@/lib/useApi";
 import { edgeOnline, relative } from "@/lib/format";
 import { Alert, Badge, Card, CardHeader, EmptyState, PageHeader, Spinner, Stat, Table, Td, Th } from "@/components/ui";
+import { OutageCard, type Outage, type OutageAlert } from "@/components/OutageCard";
 import { StatusStack } from "@/components/charts";
 import { CameraStatusBadge, STATUS, type CameraStatus } from "@/components/camera";
 
@@ -33,7 +34,7 @@ function CheckStrip({ checks }: { checks: string[] | null }) {
 
 
 export default function HealthPage() {
-  const { data, error, reload } = useApi<{ cameras: Row[]; edgeDevices: Edge[] }>("/tenant/camera-health");
+  const { data, error, reload } = useApi<{ cameras: Row[]; edgeDevices: Edge[]; outages: Outage[]; outageAlert: OutageAlert }>("/tenant/camera-health");
   useEffect(() => { const t = setInterval(() => void reload(), 30_000); return () => clearInterval(t); }, [reload]);
 
   if (error) return <Alert tone="critical">{error}</Alert>;
@@ -60,6 +61,7 @@ export default function HealthPage() {
           <Stat label="Waiting for first check" value={count("not_configured")} />
           <Stat label="Edge devices online" value={`${data.edgeDevices.filter(edgeOnline).length} / ${data.edgeDevices.length}`} />
         </div>
+        <OutageCard alert={data.outageAlert} outages={data.outages} reload={reload} />
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card className="lg:col-span-1">
             <CardHeader title="By branch" description="Current status of cameras at each branch." />

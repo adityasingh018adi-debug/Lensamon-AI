@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell, ClipboardCheck, ScanEye, Store } from "lucide-react";
 import { Faq } from "@/components/marketing/blocks";
+import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { KitchenHero } from "@/components/marketing/KitchenHero";
 import { FeatureShowcase } from "@/components/marketing/FeatureShowcase";
 import { OutletExplorer } from "@/components/marketing/OutletExplorer";
@@ -52,6 +53,13 @@ export default async function Home() {
         <div className={`${container} py-20 lg:py-28`}>
           <SectionHead title="What Lensmon watches for">Each one shows what works today and what is still being developed, so you know exactly what you are buying.</SectionHead>
           <div className="mt-12"><FeatureShowcase /></div>
+        </div>
+      </section>
+
+      <section id="how-it-works" className="scroll-mt-16 bg-navy-900 text-white" style={{ colorScheme: "dark" }}>
+        <div className={`${container} py-20 lg:py-28`}>
+          <SectionHead dark title="From your camera to your phone">Six steps, day and night. If video stops on the way, Lensmon tells you within minutes.</SectionHead>
+          <div className="mt-10"><HowItWorks /></div>
         </div>
       </section>
 

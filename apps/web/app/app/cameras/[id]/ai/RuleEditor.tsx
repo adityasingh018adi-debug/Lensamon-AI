@@ -20,7 +20,7 @@ const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const VEHICLES = [["car", "Cars"], ["motorcycle", "Motorcycles"], ["bus", "Buses"], ["truck", "Trucks"]] as const;
 const NO_ZONE = new Set(["tamper", "obstruction"]);
 const ZONE_REQUIRED = new Set(["intrusion", "hand_hygiene", "area_check"]);
-const PPE = [["mask", "Face mask"], ["hairnet", "Hairnet or cap"], ["gloves", "Gloves"], ["uniform", "Uniform"]] as const;
+const PPE = [["head", "Cap or hairnet"], ["uniform", "Uniform"], ["shoes", "Kitchen shoes"], ["mask", "Mask"], ["gloves", "Gloves"]] as const;
 
 type Form = {
   name: string; type: string; zoneId: string; classes: string[]; confidence: number; minDuration: number; dwell: number;
@@ -35,7 +35,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
   const fromType = (type: string): Partial<Form> => {
     const d = setup.ruleTypes.find((t) => t.type === type)?.defaults ?? {};
     return { minDuration: d.minDurationSec ?? 0, cooldown: d.cooldownSec ?? 300, priority: d.priority ?? "medium", dwell: d.params?.dwellSec ?? 60,
-      ppeItems: d.params?.ppeItems ?? [], minWash: d.params?.minWashSec ?? 20, windowMin: d.params?.windowMin ?? 30, targetRate: d.params?.targetRatePct ?? 90, mode: d.params?.mode ?? "items", minChanged: d.params?.minChangedPct ?? 10,
+      ppeItems: setup.taught.slice(0, 1), minWash: d.params?.minWashSec ?? 20, windowMin: d.params?.windowMin ?? 30, targetRate: d.params?.targetRatePct ?? 90, mode: d.params?.mode ?? "items", minChanged: d.params?.minChangedPct ?? 10,
       countMode: d.params?.countMode ?? "below", people: d.params?.people ?? 1 };
   };
   const [f, setF] = useState<Form>(() => rule ? {
@@ -140,7 +140,7 @@ export function RuleEditor({ cameraId, setup, rule, onClose, onSaved }: {
           <fieldset>
             <legend className="mb-1.5 text-xs font-medium text-ink-200">Required in this area</legend>
             <div className="flex flex-wrap gap-4 text-sm text-ink-200">
-              {PPE.map(([v, label]) => (
+              {PPE.filter(([v]) => setup.taught.includes(v) || f.ppeItems.includes(v)).map(([v, label]) => (
                 <label key={v} className="flex items-center gap-2"><input type="checkbox" checked={f.ppeItems.includes(v)}
                   onChange={(e) => set({ ppeItems: e.target.checked ? [...f.ppeItems, v] : f.ppeItems.filter((x) => x !== v) })} /> {label}</label>
               ))}

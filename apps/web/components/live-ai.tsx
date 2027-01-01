@@ -13,7 +13,7 @@ export type LiveZone = {
 };
 export type LiveAi = {
   state: "on" | "off" | "no_rules" | "starting" | "problem"; looksForPeople: boolean;
-  detections: { label: string; confidence: number; box: Box }[]; zones: LiveZone[];
+  detections: { label: string; confidence: number; box: Box; missing?: string[] }[]; zones: LiveZone[];
 };
 
 /** Polls the newest AI results for the shown cameras, about once a second, only while the page is visible. */
@@ -40,6 +40,7 @@ export function useLiveAi(ids: string[], enabled = true): Record<string, LiveAi>
   return enabled ? data : {};
 }
 
+const MISSING: Record<string, string> = { head: "No cap", uniform: "No uniform", shoes: "Wrong shoes", mask: "No mask", gloves: "No gloves" };
 const RED = "#ef4444", GREEN = "#22c55e", BLUE = "#3b9eff", AMBER = "#f59e0b";
 const zoneColour = (z: LiveZone) => z.alert ? RED : z.type !== "area_check" ? BLUE : z.state === "clear" ? GREEN : AMBER;
 
@@ -79,11 +80,11 @@ export function AiBoxes({ ai, size }: { ai: LiveAi | undefined; size: { w: numbe
         </g>
       ))}
       {ai.detections.map((d, i) => {
-        const [x1, y1, x2, y2] = d.box;
+        const [x1, y1, x2, y2] = d.box, gone = d.missing?.length ? d.missing.map((m) => MISSING[m] ?? m).join(", ") : null, colour = gone ? RED : GREEN;
         return (
           <g key={i}>
-            <rect x={x1 * w} y={y1 * h} width={(x2 - x1) * w} height={(y2 - y1) * h} fill="none" stroke={GREEN} strokeWidth={2} strokeDasharray={d.confidence < 0.5 ? "4 3" : undefined} vectorEffect="non-scaling-stroke" />
-            {tag(x1 * w, y1 * h, `${d.label} ${Math.round(d.confidence * 100)}%`, GREEN)}
+            <rect x={x1 * w} y={y1 * h} width={(x2 - x1) * w} height={(y2 - y1) * h} fill="none" stroke={colour} strokeWidth={gone ? 3 : 2} strokeDasharray={d.confidence < 0.5 ? "4 3" : undefined} vectorEffect="non-scaling-stroke" />
+            {tag(x1 * w, y1 * h, gone ?? `${d.label} ${Math.round(d.confidence * 100)}%`, colour)}
           </g>
         );
       })}

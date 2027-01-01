@@ -98,8 +98,12 @@ export class Agent {
   async start() {
     log.info(`Lensmon Edge ${AGENT_VERSION} starting as "${this.state.name}"`);
     // Check logins before any video relay starts, so a wrong password costs one failed login, not one per channel.
-    this.cfg = await api<Config>(this.state, "GET", "/config");
-    await this.health();
+    // After a power cut the PC is often up before the internet is, so keep asking instead of giving up.
+    for (let wait = 2000; !this.stopping; wait = Math.min(wait * 2, 30_000)) {
+      try { this.cfg = await api<Config>(this.state, "GET", "/config"); break; } catch (e) { this.onError(e); await new Promise((r) => setTimeout(r, wait)); }
+    }
+    if (this.stopping) return;
+    try { await this.health(); } catch (e) { this.onError(e); }
     this.applyRelays();
     this.loop(() => this.refresh(), () => (this.cfg?.pollSeconds ?? 30) * 1000);
     this.loop(() => this.health(), () => (this.cfg?.healthSeconds ?? 60) * 1000);

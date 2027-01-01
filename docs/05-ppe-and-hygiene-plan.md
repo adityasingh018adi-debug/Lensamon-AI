@@ -155,7 +155,12 @@ Measured on the held-out site, published in `ai-evaluation.md`, and agreed with 
 | Collecting and marking training photos (off until a Client Admin confirms staff were told; deleted after 180 days or on request; stops at 3,000 photos) | migration `0019`, `/api/tenant/training`, `workers/training.ts`, Kitchen hygiene → Teach AI |
 | Tests | `apps/api/test/ai-modules.test.ts`, `services/ai/tests/test_rules.py` |
 
-Not built: the models, the PPE classifier, the handwashing recogniser, writing `hygiene_events`, compliance
+Built since (January 2027): clothing checks (cap or hairnet, uniform, shoes, mask, gloves) that a customer teaches with their own marked photos.
+Kitchen hygiene → Teach AI trains each item and tests it on photos it did not learn from. It can be turned on only when it finds at least 85% of
+missing items and at least 90% of what it reports is right, with at least 100 photos with and 100 without from 5 or more different hours
+(`services/ai/lensmon_ai/clothing.py`, `apps/api/src/ai/clothing.ts`, migration `0031`). No item has been measured on a customer's photos yet.
+
+Not built: the handwashing recogniser, writing `hygiene_events`, compliance
 rollups and reports. These are stages P2–P5.
 
 P3 and P4 can run in parallel once data exists. Work that does not need footage can start straight away:

@@ -6,6 +6,7 @@ import { relative } from "@/lib/format";
 import { Alert, Badge, ButtonLink, Card, CardHeader, EmptyState, PageHeader, Spinner, Table, Td, Th } from "@/components/ui";
 import { CameraStatusBadge } from "@/components/camera";
 import { AiStatusBadge, TYPE_LABEL } from "@/components/ai";
+import { AiFlow } from "@/components/AiFlow";
 import { AiCheck, StartAll, type Starter } from "./AiCheck";
 
 type Overview = {
@@ -14,6 +15,7 @@ type Overview = {
   plan: { active: boolean; status: string | null; types: string[]; email: boolean };
   aiAvailable: boolean;
   clothingPhotos: number;
+  clothing: { item: string; passed: boolean; used: boolean }[];
   model: { name: string; version: string; licence: string } | null;
   cameras: { id: string; name: string; branch_name: string; status: string; ai_enabled: boolean; ai_status: string; ai_status_message: string | null;
     ai_last_seen_at: string | null; active_rules: number; area_checks: number; alerts_7d: number }[];
@@ -27,12 +29,13 @@ export default function AiOverviewPage() {
   return (
     <>
       <PageHeader title="AI detection" description="Turn on AI analysis per camera, draw zones and choose what raises an alert."
-        actions={<ButtonLink href="/app/ai/site-survey" variant="secondary">PPE &amp; hygiene readiness</ButtonLink>} />
+        actions={<><ButtonLink href="/app/ai/accuracy">Check accuracy</ButtonLink><ButtonLink href="/app/ai/site-survey" variant="secondary">Hygiene readiness</ButtonLink></>} />
       <div className="mb-4 space-y-3">
         {!data.aiAvailable && <Alert tone="warning">AI analysis is not set up on this Lensmon AI installation yet. Your administrator needs to start the AI service. Rules can be prepared now.</Alert>}
         {!plan.active && <Alert tone="warning">Your subscription is {plan.status ?? "missing"}. AI analysis runs only on an active subscription.</Alert>}
         {plan.active && plan.types.length === 0 && <Alert tone="warning">Your plan does not include AI analysis. <Link className="underline" href="/app/subscription">Upgrade your plan</Link> to use it.</Alert>}
       </div>
+      <AiFlow />
       {data.cameras.length > 0 && <WhatWorks d={data} />}
       {data.cameras.length > 0 && data.aiAvailable && plan.active && plan.types.length > 0 && (
         <>
@@ -88,11 +91,17 @@ function WhatWorks({ d }: { d: Overview }) {
   const all = d.cameras.length, people = d.cameras.filter((c) => c.ai_enabled && c.active_rules > 0).length, clean = d.cameras.filter((c) => c.ai_enabled && c.area_checks > 0).length;
   const next = d.cameras.find((c) => !c.area_checks);
   const on = (n: number) => <Badge tone={n ? "good" : "warning"} dot>{n ? `On: ${n} of ${all} cameras` : "Not set up"}</Badge>;
+  const used = d.clothing.filter((x) => x.passed && x.used), ready = d.clothing.filter((x) => x.passed && !x.used);
+  const names = (x: { item: string }[]) => x.map((i) => (i.item === "head" ? "cap or hairnet" : i.item === "shoes" ? "kitchen shoes" : i.item)).join(", ");
   const rows = [
     { name: "People and restricted areas", text: "A box is drawn around each person.", state: on(people), link: null },
     { name: "Cleaning: dirty, cluttered or blocked area", text: "Needs two steps on each camera: draw the area, then approve a photo of it when it is clean. The area turns red when it looks different.", state: on(clean),
       link: next ? { href: `/app/cameras/${next.id}/ai`, text: `Set up ${next.name}` } : null },
-    { name: "Cap, hairnet, uniform, shoes, mask, gloves", text: `AI has to learn these from photos of your kitchen first. ${d.clothingPhotos} photos marked so far; a first test needs about 200, half of them without the item.`, state: <Badge tone="neutral" dot>Not working yet</Badge>, link: { href: "/app/hygiene/teach", text: "Teach AI" } },
+    { name: "Cap, hairnet, uniform, shoes, mask, gloves", link: { href: "/app/hygiene/teach", text: "Teach AI" },
+      text: used.length ? `On now: ${names(used)}. Only checks that passed a test on your own photos can be on.` : ready.length ? `Passed the test: ${names(ready)}. Choose cameras on the Teach AI page to turn it on.`
+        : `AI has to learn these from photos of your kitchen first. ${d.clothingPhotos} photos marked so far; a first test needs about 200, half of them without the item.`,
+      state: used.length ? <Badge tone="good" dot>On</Badge> : ready.length ? <Badge tone="accent" dot>Ready to turn on</Badge> : <Badge tone="neutral" dot>Not working yet</Badge> },
+    { name: "Handwashing", text: "Not built. It needs a camera right above the sink and many recorded examples of real handwashing.", state: <Badge tone="neutral" dot>Not available</Badge>, link: null },
   ];
   return (
     <Card className="mb-4">

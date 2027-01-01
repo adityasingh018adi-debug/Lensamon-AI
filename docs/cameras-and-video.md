@@ -176,7 +176,8 @@ on **Cameras → Edge devices** shows these steps with the real API address and 
 4. Save `run-edge.cmd`. It sets `LENSMON_DATA_DIR` and `FFMPEG_PATH`, runs the agent, and restarts it after 10 s if it
    stops. The pause uses `ping`, because `timeout` fails without a console.
 5. Register a scheduled task that runs at start-up as SYSTEM (`schtasks /SC ONSTART /RU SYSTEM`), and start it.
-6. Set Windows Sleep to Never. A UPS is recommended. The log is `C:\LensmonEdge\data\edge.log`.
+6. The commands in step 5 also keep the PC running: without them Windows stops a scheduled task after 3 days, does not start it on
+   battery, and may put the PC to sleep. Keep the PC plugged in. A UPS is recommended. The log is `C:\LensmonEdge\data\edge.log`.
 
 Agent details for Windows:
 * It uses `os.homedir()` when `LENSMON_DATA_DIR` is not set.
@@ -218,3 +219,11 @@ second MediaMTX in `infra/lab/camera-sim.yml`, the real Edge agent, a real brows
   (see deployment).
 * Docker images were written but not built (no Docker daemon in the build environment).
 * RTSPS (encrypted ingest) is supported by MediaMTX but not enabled in the default config.
+
+## Cameras stopped
+
+`apps/api/src/workers/outages.ts` runs with the health sweep. When an active camera has sent no working video for the chosen time (3, 5, 10 or 30 minutes;
+5 by default), or its AI has stopped, each person who looks after it gets one message per location: in the app, on their phone if they turned on
+phone alerts, and by email if the plan has it. A second message follows after an hour, and one more when the video is back and steady for 3 minutes.
+Camera health shows the last 30 days and the setting. If the whole Lensmon server is down it cannot send this message; use the outside monitor
+in `docs/operations/monitoring.md` for that.

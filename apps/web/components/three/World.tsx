@@ -21,8 +21,8 @@ export function World<T extends WorldItem>({ items, load, fallback, hint, legend
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [over, setOver] = useState<string | null>(null);
   const router = useRouter();
-  const key = JSON.stringify(items);
-  // The page reloads its numbers often; build the scene again only when something really changed.
+  // The page reloads its numbers often; build the scene again only when something drawn changed, not its text.
+  const key = JSON.stringify(items.map(({ about: _, ...x }) => x));
   const stable = useMemo(() => items, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = host.current, box = tags.current;
@@ -42,14 +42,14 @@ export function World<T extends WorldItem>({ items, load, fallback, hint, legend
     return () => { gone = true; clearTimeout(wait); handle.current?.stop(); handle.current = null; };
   }, [stable, router]); // eslint-disable-line react-hooks/exhaustive-deps
   if (state === "failed") return <>{fallback}</>;
-  const now = stable.find((i) => i.id === over);
+  const now = items.find((i) => i.id === over);
   return (
     <div className="flex h-full flex-col">
       <div className={cx("relative isolate flex-1 overflow-hidden rounded-lg bg-[radial-gradient(75%_70%_at_50%_45%,#2c3040,#17181c_78%)]", className)}>
         <div ref={host} className={cx("absolute inset-0 transition-opacity duration-700", state === "ready" ? "opacity-100" : "opacity-0")} aria-hidden data-world={state} />
         <div ref={tags} className="pointer-events-none absolute inset-0" aria-hidden />
         <ul className="sr-only" aria-label={label}>
-          {stable.map((i) => <li key={i.id}><Link href={i.href} onFocus={() => { setOver(i.id); handle.current?.highlight(i.id); }} onBlur={() => { setOver(null); handle.current?.highlight(null); }}>{i.name}, {i.about}</Link></li>)}
+          {items.map((i) => <li key={i.id}><Link href={i.href} onFocus={() => { setOver(i.id); handle.current?.highlight(i.id); }} onBlur={() => { setOver(null); handle.current?.highlight(null); }}>{i.name}, {i.about}</Link></li>)}
         </ul>
       </div>
       <div className="mt-2 flex min-h-5 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-ink-300">

@@ -77,10 +77,10 @@ export function openStage(host: HTMLElement, o: Options, shadows = false) {
       clock += dt;
       update(clock, dt); draw();
       // Weak graphics: first draw fewer pixels, then stop and keep one still picture.
-      if (gap < 1000) slow = gap > 55 ? slow + 1 : Math.max(0, slow - 1);
+      if (gap < 1000) slow = gap > 55 ? slow + Math.ceil(gap / 100) : Math.max(0, slow - 1);
       if (slow > 40) {
         slow = 0;
-        if (ratio > 0.8) { ratio = Math.max(0.75, ratio / 1.6); renderer.setPixelRatio(ratio); resize(); } else { o.still = true; pause(); }
+        if (ratio > 0.8) { ratio = Math.max(0.75, ratio / 1.6); renderer.setPixelRatio(ratio); resize(); } else { o.still = true; pause(); clock = stillAt; update(clock, 0); draw(); }
       }
     };
     const pause = () => { cancelAnimationFrame(raf); raf = 0; };

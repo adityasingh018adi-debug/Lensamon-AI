@@ -6,6 +6,15 @@
  */
 import { CopyBlock } from "./CopyBlock";
 
+/** Without the first line, Windows stops a scheduled task after 3 days, and does not start it on battery. The rest keeps the PC awake, also with the lid closed. */
+export const keepRunning = [
+  'Set-ScheduledTask -TaskName "Lensmon Edge" -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable)',
+  "powercfg /change standby-timeout-ac 0",
+  "powercfg /change hibernate-timeout-ac 0",
+  "powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0",
+  "powercfg /setactive SCHEME_CURRENT",
+];
+
 export function WindowsSteps({ apiUrl, code }: { apiUrl: string; code: string }) {
   const enrol = [
     "cd C:\\LensmonEdge",
@@ -25,6 +34,7 @@ export function WindowsSteps({ apiUrl, code }: { apiUrl: string; code: string })
   ].join("\r\n");
   const task = [
     'schtasks /Create /TN "Lensmon Edge" /SC ONSTART /RU SYSTEM /RL HIGHEST /TR "C:\\LensmonEdge\\run-edge.cmd"',
+    ...keepRunning,
     'schtasks /Run /TN "Lensmon Edge"',
   ].join("\n");
   return (
@@ -54,7 +64,7 @@ export function WindowsSteps({ apiUrl, code }: { apiUrl: string; code: string })
       </li>
       <li>
         <p className="font-medium text-white">Keep the PC awake</p>
-        <p className="mt-1 text-xs text-ink-300">Settings → System → Power: set Sleep to <b>Never</b>. A UPS is recommended. If something goes wrong, the log is in{" "}
+        <p className="mt-1 text-xs text-ink-300">Step 5 already turned sleep off while the PC is plugged in. Keep it plugged in, and keep the lid of a laptop free for cooling. A UPS is recommended. If something goes wrong, the log is in{" "}
           <code className="text-ink-200">C:\LensmonEdge\data\edge.log</code>.</p>
       </li>
       <li className="list-none text-xs text-ink-400">These Windows steps have not been tried on a real PC yet. If a step fails, contact support with the message shown.</li>

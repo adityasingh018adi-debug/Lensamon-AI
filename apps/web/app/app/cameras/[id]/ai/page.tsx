@@ -15,9 +15,9 @@ import { RuleEditor, type Rule, type RuleType } from "./RuleEditor";
 
 export type Zone = { id: string; name: string; kind: "include" | "exclude"; polygon: Point[]; reference_at?: string | null };
 export type AiSetup = {
-  camera: { id: string; name: string; ai_enabled: boolean; ai_status: string; ai_status_message: string | null; ai_last_seen_at: string | null; ai_fps: number | null; has_sub: boolean };
+  camera: { id: string; name: string; ai_enabled: boolean; ai_status: string; ai_status_message: string | null; ai_last_seen_at: string | null; ai_fps: number | null; ai_quality: "standard" | "high"; has_sub: boolean };
   plan: { active: boolean; status: string | null; types: string[]; email: boolean };
-  zones: Zone[]; rules: Rule[]; aiAvailable: boolean; emailDelivery: boolean; ruleTypes: RuleType[];
+  zones: Zone[]; rules: Rule[]; taught: string[]; aiAvailable: boolean; emailDelivery: boolean; ruleTypes: RuleType[];
 };
 
 type Draft = { id?: string; name: string; kind: "include" | "exclude"; points: Point[]; preset?: AiPreset; people: number; minutes: number; limited: boolean; start: string; end: string };
@@ -119,6 +119,17 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
           {c.ai_enabled ? "Turn off" : "Turn on AI analysis"}
         </Button>
       </Card>
+
+      {c.ai_enabled && (
+        <Card className="mb-4 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+          <div className="min-w-0 flex-1 basis-64 text-sm">
+            <div className="font-medium text-white">Closer AI {c.ai_quality === "high" ? "is on" : "is off"}</div>
+            <div className="mt-0.5 text-xs text-ink-300">Finds smaller and farther people. It needs about four times the computer power, so only a few important cameras can use it.</div>
+          </div>
+          <Button variant="secondary" disabled={busy} onClick={() => run(() => api(`/tenant/cameras/${id}/ai/quality`, { method: "PUT", body: { quality: c.ai_quality === "high" ? "standard" : "high" } }),
+            c.ai_quality === "high" ? "Back to standard AI within a minute." : "Closer AI starts within a minute.")}>{c.ai_quality === "high" ? "Use standard AI" : "Use closer AI"}</Button>
+        </Card>
+      )}
 
       {!draft && (
         <Card className="mb-4">
@@ -231,7 +242,7 @@ export default function CameraAiPage({ params }: { params: Promise<{ id: string 
         ) : (
           <ul className="divide-y divide-ink-700/60">
             {s.rules.map((r) => {
-              const inPlan = s.plan.types.includes(r.detection_type);
+              const inPlan = s.ruleTypes.some((t) => t.type === r.detection_type && t.allowed);
               return (
                 <li key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <div className="min-w-0 flex-1">
