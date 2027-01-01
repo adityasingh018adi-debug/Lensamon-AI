@@ -11,7 +11,11 @@ type Run = {
   update: (time: number, dt: number) => void; labels: () => SceneLabel[];
   /** Vertical field of view, and the width/height below which it widens so the scene still fits. */
   fov: number; fit: number; stillAt: number;
+  /** Seconds of movement before the scene rests to save battery. It moves again after wake() or when it comes back into view. */
+  rest?: number;
 };
+/** Stops the scene when called. redraw() paints once if nothing is moving. */
+export type Running = (() => void) & { redraw: () => void; wake: () => void };
 
 /** Throws when WebGL is not available. `run` returns a stop function. */
 export function openStage(host: HTMLElement, o: Options, shadows = false) {
@@ -32,8 +36,8 @@ export function openStage(host: HTMLElement, o: Options, shadows = false) {
   room.dispose(); pmrem.dispose();
   const eye = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
 
-  function run({ update, labels, fov, fit, stillAt }: Run): () => void {
-    let raf = 0, last = 0, clock = o.still ? stillAt : 0, visible = true, dead = false, slow = 0;
+  function run({ update, labels, fov, fit, stillAt, rest }: Run): Running {
+    let raf = 0, woke = 0, last = 0, clock = o.still ? stillAt : 0, visible = true, dead = false, slow = 0;
     const draw = () => { renderer.render(scene, eye); o.onLabels(labels()); };
     function resize() {
       const w = host.clientWidth, h = host.clientHeight;
@@ -50,6 +54,7 @@ export function openStage(host: HTMLElement, o: Options, shadows = false) {
       const gap = now - last;
       if (gap < FRAME - 2) return;
       last = now;
+      if (rest && now - woke > rest * 1000) { pause(); return; }
       const dt = Math.min(0.05, gap / 1000);
       clock += dt;
       update(clock, dt); draw();
@@ -63,7 +68,7 @@ export function openStage(host: HTMLElement, o: Options, shadows = false) {
     const pause = () => { cancelAnimationFrame(raf); raf = 0; };
     const sync = () => {
       if (dead || o.still) return;
-      if (visible && document.visibilityState === "visible") { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } } else pause();
+      if (visible && document.visibilityState === "visible") { if (!raf) { last = woke = performance.now(); raf = requestAnimationFrame(loop); } } else pause();
     };
     const watch = new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; sync(); }); watch.observe(host);
     const size = new ResizeObserver(resize); size.observe(host);
@@ -75,10 +80,10 @@ export function openStage(host: HTMLElement, o: Options, shadows = false) {
       dead = true; pause(); watch.disconnect(); size.disconnect(); document.removeEventListener("visibilitychange", sync);
       renderer.domElement.removeEventListener("webglcontextlost", lost);
       scene.traverse((x) => { const m = x as THREE.Mesh; m.geometry?.dispose(); for (const mat of [m.material].flat()) mat?.dispose(); });
-      env.dispose(); renderer.dispose(); renderer.domElement.remove();
+      env.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); // browsers allow only a few 3D contexts at once
     }
     resize(); sync();
-    return stop;
+    return Object.assign(stop, { redraw: () => { if (!raf && !dead) { update(clock, 0); draw(); } }, wake: () => { woke = performance.now(); sync(); } });
   }
   return { scene, eye, run };
 }

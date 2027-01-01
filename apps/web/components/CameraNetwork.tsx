@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { Key, World } from "./three/World";
 import { cx } from "./ui";
 
 export type NetCamera = { id: string; name: string; branch: string; status: string; ai_enabled: boolean; ai_status: string };
@@ -13,11 +14,20 @@ const stateOf = (s: string): keyof typeof STATE => s === "online" ? "online" : s
 
 const flowing = (c: NetCamera, state: string) => (state === "online" || state === "unstable") && c.ai_enabled && c.ai_status === "active";
 
+/** The company's real cameras in 3D. Falls back to the drawing below when 3D is not available. */
+export function CameraNetwork({ cameras, total }: { cameras: NetCamera[]; total: number }) {
+  const items = cameras.map((c) => { const state = stateOf(c.status); return { id: c.id, name: c.name, href: `/app/cameras/${c.id}`, state, flows: flowing(c, state), about: `${c.branch} · ${STATE[state].label} · AI ${c.ai_enabled ? "on" : "off"}` }; });
+  const used = (Object.keys(STATE) as (keyof typeof STATE)[]).filter((k) => items.some((n) => n.state === k));
+  return <World items={items} load={async () => (await import("./three/network")).startNetwork} className="aspect-[4/3] sm:aspect-[16/9]" label={`${total} cameras connected to Lensmon AI`}
+    hint={cameras.length < total ? `Showing ${cameras.length} of ${total} cameras` : items.some((i) => i.flows) ? "Moving light: AI is analysing that camera" : "Select a camera to open it"}
+    legend={used.map((k) => <Key key={k} colour={STATE[k].colour}>{STATE[k].label}</Key>)} fallback={<FlatNetwork cameras={cameras} total={total} />} />;
+}
+
 /**
  * The company's real cameras around the AI service, drawn at an angle for depth (SVG, no WebGL).
  * A line moves only while that camera is online and AI is analysing it.
  */
-export function CameraNetwork({ cameras, total }: { cameras: NetCamera[]; total: number }) {
+function FlatNetwork({ cameras, total }: { cameras: NetCamera[]; total: number }) {
   const [hover, setHover] = useState<NetCamera | null>(null);
   const W = 640, H = 330, cx0 = W / 2, cy0 = 176;
   const inner = cameras.length > 14 ? Math.ceil(cameras.length / 3) : 0;

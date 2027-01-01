@@ -37,12 +37,14 @@ export class Agent {
   cookie: string | null = null;
   csrf: string | null = null;
   readonly ip = `10.9.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  private email: string | null = null;
   constructor(private app: FastifyInstance) {}
 
-  async request(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, body?: unknown, opts: { csrf?: boolean; origin?: string } = {}): Promise<LightMyRequestResponse> {
+  async request(method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", url: string, body?: unknown, opts: { csrf?: boolean; origin?: string; otp?: string } = {}): Promise<LightMyRequestResponse> {
     const headers: Record<string, string> = { origin: opts.origin ?? ORIGIN };
     if (this.cookie) headers.cookie = this.cookie;
     if (this.csrf && opts.csrf !== false && method !== "GET") headers["x-csrf-token"] = this.csrf;
+    if (opts.otp) headers["x-otp"] = opts.otp;
     const res = await this.app.inject({ method, url, payload: body as object | undefined, headers, remoteAddress: this.ip });
     const set = res.headers["set-cookie"];
     const list = Array.isArray(set) ? set : set ? [set] : [];
@@ -50,11 +52,17 @@ export class Agent {
       const [pair] = c.split(";");
       if (pair!.startsWith("lm_session=")) this.cookie = pair!.endsWith("=") ? null : pair!;
     }
+    // Like the web app: answer a request for a fresh code. Tests that check the code itself pass `otp`.
+    const t = this.email ? TOTP_USERS.get(this.email) : undefined;
+    if (opts.otp === undefined && t && res.statusCode === 403 && res.json().error?.code === "otp_required") {
+      await t.db.tx(SYSTEM_CONTEXT, (c) => c.query("UPDATE tenant_users SET totp_last_step = NULL WHERE email = $1", [this.email]));
+      return this.request(method, url, body, { ...opts, otp: totpCode(t.secret) });
+    }
     return res;
   }
 
   get = (url: string) => this.request("GET", url);
-  post = (url: string, body?: unknown, opts?: { csrf?: boolean; origin?: string }) => this.request("POST", url, body ?? {}, opts);
+  post = (url: string, body?: unknown, opts?: { csrf?: boolean; origin?: string; otp?: string }) => this.request("POST", url, body ?? {}, opts);
   patch = (url: string, body: unknown) => this.request("PATCH", url, body);
   put = (url: string, body: unknown) => this.request("PUT", url, body);
   del = (url: string) => this.request("DELETE", url);
@@ -70,6 +78,7 @@ export class Agent {
     }
     if (res.statusCode !== 200) throw new Error(`login failed for ${email}: ${res.statusCode} ${res.body}`);
     this.csrf = res.json().csrfToken;
+    this.email = email.toLowerCase();
     return this;
   }
 }
@@ -89,12 +98,15 @@ export async function enableTotp(db: Db, email: string, secret = newTotpSecret()
   return secret;
 }
 
-/** Super Admins must use 2FA (platform default), so test owners are created with it on. */
-export async function createSuperAdmin(db: Db, email = `owner-${randomUUID().slice(0, 8)}@lensmon.test`, opts: { totp?: boolean } = {}) {
+/** Super Admins must use 2FA (platform default), so test owners are created with it on. The newest one is the platform owner. */
+export async function createSuperAdmin(db: Db, email = `owner-${randomUUID().slice(0, 8)}@lensmon.test`, opts: { totp?: boolean; owner?: boolean } = {}) {
   const hash = await hashPassword(PASSWORD);
-  await db.tx(SYSTEM_CONTEXT, (c) => c.query(
-    "INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status) VALUES (NULL, 'super_admin', $1, 'Owner', $2, 'active')",
-    [email, hash]));
+  await db.tx(SYSTEM_CONTEXT, async (c) => {
+    const u = (await c.query(
+      "INSERT INTO tenant_users (tenant_id, role, email, full_name, password_hash, status) VALUES (NULL, 'super_admin', $1, 'Owner', $2, 'active') RETURNING id",
+      [email, hash])).rows[0];
+    if (opts.owner !== false) await c.query("INSERT INTO platform_owner (user_id) VALUES ($1) ON CONFLICT (only_one) DO UPDATE SET user_id = $1", [u.id]);
+  });
   if (opts.totp !== false) await enableTotp(db, email);
   return email;
 }

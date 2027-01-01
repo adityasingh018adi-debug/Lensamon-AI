@@ -39,6 +39,22 @@ controls is in [`security-checklist.md`](security-checklist.md).
 * Turning 2FA on revokes your other sessions. Turning it off needs your password and a code, and
   is refused when policy requires 2FA.
 
+### One owner, and a code for each sensitive action
+
+* **One platform owner.** The `platform_owner` table can hold one row. Only that account can create a
+  client; any other Super Admin gets `403 owner_only`. No API route changes the owner. The
+  `create-super-admin` command refuses a second Super Admin; with `--replace` it hands over and switches
+  every other Super Admin account off.
+* **A fresh code.** Creating or deleting a client, inviting a Client Admin, changing a company's owner,
+  resetting a user's 2FA, refunds, and the `security.*` and `audit.*` settings need a new authenticator
+  code (`x-otp` header) even when signed in. A code works once. Wrong codes count towards the account
+  lock, are audited (`auth.action_code_failed`) and appear on the Security page.
+* **Security page** (`/admin/security`): failed and successful sign-ins with IP and reason, locked
+  accounts, Super Admin accounts, and what is weak.
+* **Where you are signed in** (Settings, every user): your devices, with sign out for one or all others.
+* **Emails** for a sign-in from a new device, a changed password, and a new client.
+* The sign-in lock and session settings have safe limits, so they cannot be switched off by mistake.
+
 ## 2. Browser hardening
 
 * **Content-Security-Policy** (`apps/web/proxy.ts`) uses a fresh nonce on every page request:

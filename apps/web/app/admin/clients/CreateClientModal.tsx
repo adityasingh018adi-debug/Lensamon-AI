@@ -133,7 +133,8 @@ export function CreateClientModal({ open, onClose, onCreated }: { open: boolean;
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-400">Subscription</h3>
             {plansData ? <SubscriptionFields plans={plansData.plans} value={sub} onChange={setSub} /> : <p className="text-sm text-ink-400">Loading plans…</p>}
           </section>
-          <div className="flex justify-end gap-2 border-t border-ink-700 pt-4">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-ink-700 pt-4">
+            <p className="min-w-0 flex-1 basis-56 text-xs text-ink-400">Next, you will be asked for a code from your authenticator app.</p>
             <Button type="button" variant="secondary" onClick={close}>Cancel</Button>
             <Button type="submit" disabled={busy || !plansData}>{busy ? "Creating…" : "Create client & send invitation"}</Button>
           </div>

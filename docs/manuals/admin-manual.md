@@ -3,6 +3,11 @@
 The Super Admin console (`/admin`) is your private area as platform owner. Only accounts created
 with the `create-super-admin` command can open it.
 
+There is **one** Super Admin, the platform owner, and only the owner can create clients. Creating or deleting
+a client, inviting an administrator and other sensitive steps ask for a new code from your authenticator app.
+To move the owner to another email, run `create-super-admin.js --replace` on the server. See **Security** in
+the menu for failed sign-ins, and **Audit log** to search every change.
+
 ## Overview
 Live figures from the database: clients, active/trial/expired subscriptions, **MRR** (monthly
 value of active paid subscriptions) and **ARR** (MRR × 12), cameras online/offline, AI events,

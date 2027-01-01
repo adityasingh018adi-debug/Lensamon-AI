@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { useApi } from "@/lib/useApi";
+import { useSession } from "@/lib/session";
 import { date, daysUntil, num } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Input, PageHeader, Select, Spinner, Alert, SubscriptionBadge, Table, Td, Th } from "@/components/ui";
 import { CreateClientModal } from "./CreateClientModal";
@@ -25,6 +26,7 @@ function Ending({ at }: { at: string | null }) {
 }
 
 export default function ClientsPage() {
+  const { me } = useSession();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
@@ -36,7 +38,7 @@ export default function ClientsPage() {
   return (
     <>
       <PageHeader title="Clients" description="Every company subscribed to Lensmon AI."
-        actions={<Button onClick={() => setCreating(true)}><Plus className="size-4" /> New client</Button>} />
+        actions={me.user.isOwner && <Button onClick={() => setCreating(true)}><Plus className="size-4" /> New client</Button>} />
 
       <Card>
         <form className="flex flex-wrap items-center gap-3 border-b border-ink-700 p-4" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search.trim()); }}>

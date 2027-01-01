@@ -50,7 +50,7 @@ const step = async (name, fn) => { try { await fn(); results.push(["PASS", name]
     await admin.fill("input[name=adminName]", "Meera Iyer"); await admin.fill("input[name=adminEmail]", `meera.${RUN}@coastalpharma.test`);
     const dlg = admin.getByRole("dialog"); await dlg.locator("select").nth(0).selectOption("professional"); await dlg.locator("select").nth(1).selectOption("active");
     await admin.screenshot({ path: `${OUT}/05-admin-new-client.png` });
-    await admin.getByRole("button", { name: /Create client/ }).click(); await admin.getByText("has been created").waitFor();
+    await admin.getByRole("button", { name: /Create client/ }).click(); await require("./lib/two-factor.cjs").confirmAction(admin, process.env.E2E_ADMIN_TOTP_SECRET); await admin.getByText("has been created").waitFor();
     inviteLink = await admin.locator("input[aria-label='Invitation link']").inputValue();
     if (!inviteLink.includes("/accept-invite?token=")) throw new Error("no invite link");
     await admin.getByRole("link", { name: "Open client" }).click(); await admin.getByText("Subscription history").waitFor();

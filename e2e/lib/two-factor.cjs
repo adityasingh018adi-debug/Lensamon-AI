@@ -52,4 +52,19 @@ async function login(page, base, email, password, landing, secret) {
   }
 }
 
-module.exports = { totp, login, enterCode, msToNextStep };
+/** Answers the "Confirm it is you" box that sensitive Super Admin actions open. */
+async function confirmAction(page, secret) {
+  const box = page.getByRole("dialog", { name: "Confirm it is you" });
+  await box.waitFor();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await box.locator("input[name=code]").fill(totp(secret));
+    await box.getByRole("button", { name: "Confirm", exact: true }).click();
+    const r = await Promise.race([box.waitFor({ state: "hidden", timeout: 5000 }).then(() => page.waitForTimeout(1200)).then(() => box.isVisible()).then((v) => (v ? "rejected" : "ok")),
+      box.getByRole("alert").waitFor({ timeout: 5000 }).then(() => "rejected")]).catch(() => "timeout");
+    if (r === "ok") return;
+    await page.waitForTimeout(msToNextStep());
+  }
+  throw new Error("the confirmation code was not accepted");
+}
+
+module.exports = { totp, login, confirmAction, enterCode, msToNextStep };

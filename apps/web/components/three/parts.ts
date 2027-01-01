@@ -31,3 +31,35 @@ export function corners(w: number, h: number, c: number) {
   for (const x of [-1, 1]) for (const y of [-1, 1]) { const X = (x * w) / 2, Y = (y * h) / 2; p.push(X, Y, 0, X - x * c, Y, 0, X, Y, 0, X, Y - y * c, 0); }
   return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
 }
+
+/** The materials every object inside the app is made of: white shell, dark glass, steel, and one blue. */
+export function materials() {
+  const M = THREE.MeshPhysicalMaterial;
+  return {
+    shell: new M({ color: 0xdfe6f0, metalness: 0.12, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.2 }),
+    dark: new M({ color: 0x17181d, metalness: 0.4, roughness: 0.26, clearcoat: 1 }),
+    steel: new M({ color: 0x8d99ab, metalness: 0.85, roughness: 0.34 }),
+    plate: new M({ color: 0x2b2e37, metalness: 0.5, roughness: 0.42, clearcoat: 0.5 }),
+    blue: new M({ color: BLUE, metalness: 0.2, roughness: 0.28, clearcoat: 1, emissive: BLUE, emissiveIntensity: 0.35 }),
+    glow: new THREE.MeshBasicMaterial({ color: CYAN, toneMapped: false }),
+  };
+}
+
+export type Actions = { onHover: (id: string | null) => void; onPick: (id: string) => void };
+/** Mouse and touch on objects that carry userData.id. Returns a function that stops listening. */
+export function pointer(host: HTMLElement, eye: THREE.Camera, targets: THREE.Object3D[], a: Actions) {
+  const ray = new THREE.Raycaster(), at = new THREE.Vector2(); let over: string | null = null, down: string | null = null;
+  const find = (e: PointerEvent) => {
+    const r = host.getBoundingClientRect(); at.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
+    ray.setFromCamera(at, eye);
+    let hit: THREE.Object3D | null = ray.intersectObjects(targets, true)[0]?.object ?? null;
+    while (hit && !hit.userData.id) hit = hit.parent;
+    return (hit?.userData.id as string) ?? null;
+  };
+  const set = (id: string | null) => { if (id !== over) { over = id; host.style.cursor = id ? "pointer" : ""; a.onHover(id); } };
+  const move = (e: PointerEvent) => set(find(e)), leave = () => set(null);
+  const press = (e: PointerEvent) => { down = find(e); };
+  const up = (e: PointerEvent) => { const id = find(e); if (id && id === down) a.onPick(id); down = null; };
+  host.addEventListener("pointermove", move); host.addEventListener("pointerleave", leave); host.addEventListener("pointerdown", press); host.addEventListener("pointerup", up);
+  return () => { host.removeEventListener("pointermove", move); host.removeEventListener("pointerleave", leave); host.removeEventListener("pointerdown", press); host.removeEventListener("pointerup", up); };
+}

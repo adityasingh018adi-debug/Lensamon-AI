@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { AlertTriangle, Building2, Camera, CircleDollarSign, Cpu, HardDrive, Inbox, ScanEye, Wifi, WifiOff } from "lucide-react";
 import { useApi } from "@/lib/useApi";
+import { ClientMap } from "./ClientMap";
 import { RenewPlan } from "./clients/RenewPlan";
 import { bytes, date, daysUntil, humanize, num, relative, rupees } from "@/lib/format";
 import { Alert, Badge, Card, CardHeader, EmptyState, PageHeader, Spinner, Stat, SubscriptionBadge, Table, Td, Th } from "@/components/ui";
@@ -39,6 +40,8 @@ export default function AdminOverview() {
         <Stat label="Offline" value={num(o.cameras.offline)} icon={<WifiOff className="size-4" />} tone={o.cameras.offline ? "critical" : undefined} sub={`${o.cameras.not_configured} not configured`} />
         <Stat label="AI events" value={num(o.aiEvents.last_30d)} icon={<ScanEye className="size-4" />} sub={`${o.aiEvents.last_24h} in last 24 h`} />
       </div>
+
+      <ClientMap />
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

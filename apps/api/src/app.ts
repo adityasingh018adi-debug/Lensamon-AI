@@ -86,7 +86,7 @@ export async function buildApp(config: Config, overrides: Partial<Deps> = {}): P
       level: config.LOG_LEVEL,
       // The media gateway sends its key in the address: never write it to the log.
       serializers: { req: (r: { method: string; url: string; host?: string; ip?: string }) => ({ method: r.method, url: r.url.replace(/([?&]key=)[^&]*/g, "$1[hidden]"), host: r.host, remoteAddress: r.ip }) },
-      redact: ["req.headers.cookie", "req.headers.authorization", "req.headers['x-csrf-token']", "res.headers['set-cookie']"],
+      redact: ["req.headers.cookie", "req.headers.authorization", "req.headers['x-csrf-token']", "req.headers['x-otp']", "res.headers['set-cookie']"],
     },
     trustProxy: config.TRUST_PROXY,
     bodyLimit: 256 * 1024,

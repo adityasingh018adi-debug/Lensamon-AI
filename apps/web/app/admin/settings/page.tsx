@@ -6,6 +6,7 @@ import { useSession } from "@/lib/session";
 import { dateTime, humanize } from "@/lib/format";
 import { Alert, Button, Card, CardHeader, Input, PageHeader, Spinner } from "@/components/ui";
 import { ChangePasswordCard } from "@/components/ChangePasswordCard";
+import { SessionsCard } from "@/components/SessionsCard";
 import { MyDataCard, TwoFactorCard } from "@/components/security";
 
 type S = { key: string; value: number; description: string; updated_at: string };
@@ -27,10 +28,10 @@ export default function SettingsPage() {
             <CardHeader title={humanize(g)} />
             <ul className="divide-y divide-ink-700/60">
               {items!.map((s) => (
-                <li key={s.key} className="flex items-center gap-4 px-5 py-3">
-                  <div className="min-w-0 flex-1">
+                <li key={s.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                  <div className="min-w-0 flex-1 basis-60">
                     <div className="text-sm text-ink-100">{s.description}</div>
-                    <div className="font-mono text-[11px] text-ink-400">{s.key} · updated {dateTime(s.updated_at)}</div>
+                    <div className="break-words font-mono text-[11px] text-ink-400">{s.key} · updated {dateTime(s.updated_at)}</div>
                   </div>
                   <form className="flex gap-2" onSubmit={async (e) => {
                     e.preventDefault();
@@ -50,6 +51,7 @@ export default function SettingsPage() {
         ))}
         <TwoFactorCard email={me.user.email} />
         <ChangePasswordCard />
+        <SessionsCard />
         <MyDataCard />
       </div>
     </>

@@ -11,6 +11,7 @@ import { dbContext, requireAuth } from "../auth/context.js";
 import { sessionCookieName } from "../auth/plugin.js";
 import { hashRecoveryCode, openTotpSecret, verifyTotp } from "../security/totp.js";
 import { sendSecurityEmail } from "../lib/security-email.js";
+import { deviceName } from "../lib/device.js";
 import mfaRoutes from "./mfa.js";
 
 const MAX_CHALLENGE_ATTEMPTS = 5;
@@ -90,15 +91,20 @@ export default async function authRoutes(app: FastifyInstance) {
     const s = await settings.get();
     const ctx: DbContext = { tenantId: user.tenant_id, userId: user.id, isPlatformAdmin: user.tenant_id === null };
     const token = randomToken(32);
-    const session = await db.tx(ctx, async (c) => {
+    const device = deviceName(req.headers["user-agent"]);
+    const { session, newDevice } = await db.tx(ctx, async (c) => {
+      const before = (await c.query("SELECT DISTINCT user_agent FROM user_sessions WHERE user_id = $1", [user.id])).rows;
       await c.query("UPDATE tenant_users SET failed_login_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1", [user.id]);
       const r = await c.query(
         `INSERT INTO user_sessions (token_hash, user_id, tenant_id, expires_at, ip, user_agent)
          VALUES ($1, $2, $3, now() + make_interval(hours => $4), $5, $6) RETURNING id, expires_at`,
         [sha256(token), user.id, user.tenant_id, s["security.session_absolute_hours"], req.ip, req.headers["user-agent"]?.slice(0, 400) ?? null]);
       await audit(c, { tenantId: user.tenant_id, actorUserId: user.id, actorRole: user.role, action: "auth.login", ...reqMeta(req), metadata: { method } });
-      return r.rows[0];
+      return { session: r.rows[0], newDevice: before.length > 0 && !before.some((x) => deviceName(x.user_agent) === device) };
     });
+    // Not awaited: signing in must not wait for the mail server.
+    if (newDevice) void sendSecurityEmail(mailer, user.email, user.full_name, "new sign-in",
+      `Your Lensmon AI account was signed in to from a new device: ${device} (IP ${req.ip}).\n\nIf this was you, there is nothing to do. If not, reset your password now and sign out the device in Settings.`);
     reply.setCookie(cookieName, token, {
       path: "/", httpOnly: true, secure: config.cookieSecure, sameSite: "lax", expires: new Date(session.expires_at),
     });
@@ -197,6 +203,7 @@ export default async function authRoutes(app: FastifyInstance) {
     const a = requireAuth(req);
     let tenant = null, person: { is_owner: boolean; position: string | null } | null = null;
     let subscription = null;
+    const platformOwner = a.role === "super_admin" && (await db.tx(dbContext(a), (c) => c.query("SELECT 1 FROM platform_owner WHERE user_id = $1", [a.userId]))).rowCount === 1;
     if (a.tenantId) {
       ({ tenant, subscription, person } = await db.tx(dbContext(a), async (c) => ({
         person: (await c.query("SELECT is_owner, position FROM tenant_users WHERE id = $1", [a.userId])).rows[0] ?? null,
@@ -210,7 +217,7 @@ export default async function authRoutes(app: FastifyInstance) {
     }
     return {
       user: { id: a.userId, email: a.email, fullName: a.fullName, role: a.role, tenantId: a.tenantId,
-        permissions: [...a.permissions], isOwner: !!person?.is_owner, position: person?.position ?? null },
+        permissions: [...a.permissions], isOwner: platformOwner || !!person?.is_owner, position: person?.position ?? null },
       tenant,
       subscription,
       csrfToken: a.csrfToken,
@@ -243,12 +250,15 @@ export default async function authRoutes(app: FastifyInstance) {
     return { ok: true, message: "If an account exists for this email, a reset link has been sent." };
   });
 
+  const passwordChangedEmail = (to: string, name: string) => sendSecurityEmail(mailer, to, name, "password changed",
+    "The password of your Lensmon AI account was changed, and your other devices were signed out.\n\nIf this was not you, reset your password now and contact your administrator.");
+
   const completeToken = async (req: FastifyRequest, reply: FastifyReply, expected: "reset" | "invite") => {
     const body = z.object({ token: z.string().min(20).max(200), password: z.string().max(256) }).parse(req.body);
     const t = (await db.tx(ANON_CONTEXT, (c) => c.query("SELECT * FROM auth_find_reset_token($1)", [sha256(body.token)]))).rows[0];
     if (!t || t.purpose !== expected) throw badRequest("This link is invalid or has expired. Request a new one.", "invalid_token");
     const ctx: DbContext = { tenantId: t.tenant_id, userId: t.user_id, isPlatformAdmin: t.tenant_id === null };
-    const user = (await db.tx(ctx, (c) => c.query("SELECT email, role FROM tenant_users WHERE id = $1", [t.user_id]))).rows[0];
+    const user = (await db.tx(ctx, (c) => c.query("SELECT email, role, full_name FROM tenant_users WHERE id = $1", [t.user_id]))).rows[0];
     const problem = passwordProblem(body.password, user.email);
     if (problem) throw badRequest(problem, "weak_password");
     const hashed = await hashPassword(body.password);
@@ -264,6 +274,7 @@ export default async function authRoutes(app: FastifyInstance) {
       await audit(c, { tenantId: t.tenant_id, actorUserId: t.user_id, actorRole: user.role,
         action: expected === "invite" ? "auth.invite_accepted" : "auth.password_reset", ...reqMeta(req) });
     });
+    if (expected === "reset") void passwordChangedEmail(user.email, user.full_name);
     reply.clearCookie(cookieName, { path: "/" });
     return { ok: true };
   };
@@ -274,7 +285,7 @@ export default async function authRoutes(app: FastifyInstance) {
     (req, reply) => completeToken(req, reply, "invite"));
 
   // ---------------------------------------------------------------- change password
-  app.post("/change-password", async (req) => {
+  app.post("/change-password", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req) => {
     const a = requireAuth(req);
     const body = z.object({ currentPassword: z.string().max(256), newPassword: z.string().max(256) }).parse(req.body);
     const row = (await db.tx(dbContext(a), (c) => c.query("SELECT password_hash FROM tenant_users WHERE id = $1", [a.userId]))).rows[0];
@@ -289,7 +300,34 @@ export default async function authRoutes(app: FastifyInstance) {
       await forgetDevices(c, a.userId, a.sessionId);
       await audit(c, { tenantId: a.tenantId, actorUserId: a.userId, actorRole: a.role, action: "auth.password_changed", ...reqMeta(req) });
     });
+    void passwordChangedEmail(a.email, a.fullName);
     return { ok: true };
+  });
+
+  // ---------------------------------------------------------------- where I am signed in
+  app.get("/sessions", async (req) => {
+    const a = requireAuth(req);
+    const idle = (await settings.get())["security.session_idle_minutes"];
+    const rows = (await db.tx(dbContext(a), (c) => c.query(
+      `SELECT id, created_at, last_seen_at, host(ip) AS ip, user_agent FROM user_sessions
+       WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now() AND last_seen_at > now() - make_interval(mins => $2)
+       ORDER BY last_seen_at DESC LIMIT 50`, [a.userId, idle]))).rows;
+    return { sessions: rows.map(({ user_agent, ...s }) => ({ ...s, device: deviceName(user_agent), current: s.id === a.sessionId })) };
+  });
+
+  /** Signs out one of my other devices, or all of them when no id is given. */
+  app.post("/sessions/sign-out", async (req) => {
+    const a = requireAuth(req);
+    const { id } = z.object({ id: z.string().uuid().optional() }).parse(req.body ?? {});
+    const signedOut = await db.tx(dbContext(a), async (c) => {
+      const r = await c.query(
+        `UPDATE user_sessions SET revoked_at = now()
+         WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL AND ($3::uuid IS NULL OR id = $3) RETURNING id`, [a.userId, a.sessionId, id ?? null]);
+      await c.query("DELETE FROM push_subscriptions WHERE session_id = ANY($1)", [r.rows.map((x) => x.id)]);
+      if (r.rowCount) await audit(c, { tenantId: a.tenantId, actorUserId: a.userId, actorRole: a.role, action: "auth.device_signed_out", ...reqMeta(req), metadata: { devices: r.rowCount } });
+      return r.rowCount ?? 0;
+    });
+    return { signedOut };
   });
 
   await app.register(mfaRoutes, { prefix: "/2fa" });

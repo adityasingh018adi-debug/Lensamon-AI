@@ -5,12 +5,13 @@
 import { parsePatch } from "../lib/patch.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { requireFreshCode } from "../auth/step-up.js";
 import { requireSuperAdmin, dbContext, type Auth } from "../auth/context.js";
 import { audit } from "../lib/audit.js";
 import { sendSecurityEmail } from "../lib/security-email.js";
 import { resetUserMfa } from "./mfa.js";
 import { handOver } from "./tenant.js";
-import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { MODULE_MODEL_TASKS, MODULE_TYPES } from "../ai/modules.js";
 import { assignSubscription, subscriptionInput } from "../lib/subscriptions.js";
 import { inviteLink, issueUserToken } from "../lib/users.js";
@@ -45,6 +46,10 @@ const SETTING_RANGES: Record<string, [number, number]> = {
   "billing.checkout_expiry_hours": [1, 168],
   "billing.renewal_reminder_days": [1, 60],
   "security.require_2fa_super_admin": [0, 1],
+  "security.session_absolute_hours": [1, 168],
+  "security.session_idle_minutes": [5, 1440],
+  "security.max_failed_logins": [3, 20],
+  "security.lockout_minutes": [5, 1440],
   "privacy.notification_retention_days": [30, 3650],
   "privacy.login_attempt_retention_days": [30, 3650],
   "privacy.deleted_user_anonymise_days": [1, 365],
@@ -184,6 +189,9 @@ export default async function platformRoutes(app: FastifyInstance) {
       admin: z.object({ fullName: z.string().trim().min(1).max(120), email: z.string().trim().toLowerCase().email().max(254) }),
       subscription: subscriptionInput,
     }).parse(req.body);
+    const owner = await db.tx(dbContext(a), (c) => c.query("SELECT 1 FROM platform_owner WHERE user_id = $1", [a.userId]));
+    if (!owner.rowCount) throw forbidden("Only the platform owner can create clients.", "owner_only");
+    await requireFreshCode(app.deps, req, a, "create_client");
     const s = await settings.get();
 
     const result = await db.tx(dbContext(a), async (c) => {
@@ -208,6 +216,8 @@ export default async function platformRoutes(app: FastifyInstance) {
         metadata: { plan: body.subscription.planCode, mode: body.subscription.mode } });
       return { tenant: t, adminUserId: u.id, subscriptionId: sub.id, token };
     });
+    void sendSecurityEmail(mailer, a.email, a.fullName, "new client created",
+      `The client "${body.name}" was created from your account.\n\nIf this was not you, reset your password now and sign out your other devices.`);
     const link = await deliverInvite(body.admin.email, body.admin.fullName, body.name, result.token);
     reply.status(201);
     return {
@@ -246,6 +256,7 @@ export default async function platformRoutes(app: FastifyInstance) {
   app.post("/tenants/:id/users/:userId/2fa/reset", async (req) => {
     const a = requireSuperAdmin(req);
     const { id, userId } = z.object({ id: uuid, userId: uuid }).parse(req.params);
+    await requireFreshCode(app.deps, req, a, "reset_two_factor");
     const u = await db.tx(dbContext(a), async (c) => {
       const t = (await c.query("SELECT 1 FROM tenant_users WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL", [userId, id])).rowCount;
       if (!t) throw notFound("User not found");
@@ -312,6 +323,7 @@ export default async function platformRoutes(app: FastifyInstance) {
     const a = requireSuperAdmin(req);
     const { id } = idParam.parse(req.params);
     const { confirmSlug } = z.object({ confirmSlug: z.string() }).parse(req.body);
+    await requireFreshCode(app.deps, req, a, "delete_client");
     const s = await settings.get();
     return db.tx(dbContext(a), async (c) => {
       const t = (await c.query("SELECT slug FROM tenants WHERE id = $1 AND deleted_at IS NULL", [id])).rows[0];
@@ -343,6 +355,7 @@ export default async function platformRoutes(app: FastifyInstance) {
   app.post("/tenants/:id/users/:userId/make-owner", async (req) => {
     const a = requireSuperAdmin(req);
     const { id, userId } = z.object({ id: uuid, userId: uuid }).parse(req.params);
+    await requireFreshCode(app.deps, req, a, "change_owner");
     await db.tx(dbContext(a), async (c) => {
       await handOver(c, id, userId);
       await audit(c, { ...meta(req, a), tenantId: id, action: "platform.owner_changed", targetType: "user", targetId: userId });
@@ -358,6 +371,7 @@ export default async function platformRoutes(app: FastifyInstance) {
       z.object({ userId: uuid }),
       z.object({ fullName: z.string().trim().min(1).max(120), email: z.string().trim().toLowerCase().email().max(254) }),
     ]).parse(req.body);
+    await requireFreshCode(app.deps, req, a, "invite_admin");
     const out = await db.tx(dbContext(a), async (c) => {
       const t = (await c.query("SELECT id, name FROM tenants WHERE id = $1 AND deleted_at IS NULL", [id])).rows[0];
       if (!t) throw notFound("Client not found");
@@ -548,6 +562,7 @@ export default async function platformRoutes(app: FastifyInstance) {
     const { value } = z.object({ value: z.number().int().min(0).max(100000) }).parse(req.body);
     const range = SETTING_RANGES[key];
     if (range && (value < range[0] || value > range[1])) throw badRequest(`This setting must be between ${range[0]} and ${range[1]}`, "out_of_range");
+    if (key.startsWith("security.") || key.startsWith("audit.")) await requireFreshCode(app.deps, req, a, "security_setting");
     const out = await db.tx(dbContext(a), async (c) => {
       const r = await c.query("UPDATE system_settings SET value = to_jsonb($2::int), updated_by = $3, updated_at = now() WHERE key = $1 RETURNING key, value", [key, value, a.userId]);
       if (!r.rowCount) throw notFound("Unknown setting");
@@ -561,13 +576,52 @@ export default async function platformRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------------ audit + demo requests + payments
   app.get("/audit-logs", async (req) => {
     const a = requireSuperAdmin(req);
-    const qs = z.object({ tenantId: uuid.optional(), limit: z.coerce.number().int().min(1).max(200).default(50) }).parse(req.query);
-    return db.tx(dbContext(a), async (c) => ({
-      logs: (await c.query(`
-        SELECT l.id, l.action, l.target_type, l.target_id, l.ip, l.created_at, l.metadata,
+    const qs = z.object({
+      tenantId: uuid.optional(), limit: z.coerce.number().int().min(1).max(200).default(50),
+      kind: z.enum(["all", "sign_in", "clients", "billing"]).default("all"),
+      q: z.string().trim().max(100).optional(), before: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional(),
+    }).parse(req.query);
+    const like = qs.q ? `%${qs.q.replace(/[\\%_]/g, "\\$&")}%` : null;
+    return db.tx(dbContext(a), async (c) => {
+      const logs = (await c.query(`
+        SELECT l.id, l.action, l.target_type, l.target_id, host(l.ip) AS ip, l.created_at, l.metadata,
                t.name AS tenant_name, u.full_name AS actor_name, l.actor_role
         FROM audit_logs l LEFT JOIN tenants t ON t.id = l.tenant_id LEFT JOIN tenant_users u ON u.id = l.actor_user_id
-        WHERE ($1::uuid IS NULL OR l.tenant_id = $1) ORDER BY l.created_at DESC LIMIT $2`, [qs.tenantId ?? null, qs.limit])).rows,
+        WHERE ($1::uuid IS NULL OR l.tenant_id = $1) AND ($3::bigint IS NULL OR l.id < $3)
+          AND ($4::text IS NULL OR l.action ILIKE $4 OR u.full_name ILIKE $4 OR t.name ILIKE $4 OR host(l.ip) ILIKE $4)
+          AND ($5 = 'all' OR ($5 = 'sign_in' AND l.action LIKE 'auth.%')
+            OR ($5 = 'clients' AND (l.action LIKE 'platform.tenant%' OR l.action IN ('platform.owner_changed', 'platform.invitation_sent', 'platform.user_2fa_reset')))
+            OR ($5 = 'billing' AND (l.action LIKE 'billing.%' OR l.action ~ '^platform\\.(subscription|manual_payment|refund|plan|coupon)')))
+        ORDER BY l.id DESC LIMIT $2`, [qs.tenantId ?? null, qs.limit, qs.before ?? null, like, qs.kind])).rows;
+      return { logs, more: logs.length === qs.limit };
+    });
+  });
+
+  /** Who tried to sign in, who holds the keys, and what is weak. Never returns passwords, codes or tokens. */
+  app.get("/security", async (req) => {
+    const a = requireSuperAdmin(req);
+    const { show } = z.object({ show: z.enum(["failed", "all"]).default("failed") }).parse(req.query);
+    // "mfa_pending" is a correct password that still waits for its code: neither a success nor a failure.
+    const FAILED = "NOT success AND reason <> 'mfa_pending'";
+    return db.tx(dbContext(a), async (c) => ({
+      counts: (await c.query(`
+        SELECT count(*) FILTER (WHERE ${FAILED} AND created_at > now() - interval '24 hours')::int AS failed_24h,
+               count(*) FILTER (WHERE ${FAILED})::int AS failed_7d, count(*) FILTER (WHERE success)::int AS ok_7d,
+               count(DISTINCT ip) FILTER (WHERE ${FAILED})::int AS failed_ips_7d
+        FROM login_attempts WHERE created_at > now() - interval '7 days'`)).rows[0],
+      locked: (await c.query("SELECT count(*)::int AS n FROM tenant_users WHERE locked_until > now() AND deleted_at IS NULL")).rows[0].n,
+      admins: (await c.query(`
+        SELECT u.id, u.full_name, u.email, u.status, u.totp_enabled, u.last_login_at, (o.user_id IS NOT NULL) AS is_owner
+        FROM tenant_users u LEFT JOIN platform_owner o ON o.user_id = u.id
+        WHERE u.role = 'super_admin' AND u.deleted_at IS NULL ORDER BY is_owner DESC, u.status, u.created_at`)).rows,
+      clientAdmins: (await c.query(`
+        SELECT count(*)::int AS total, count(*) FILTER (WHERE totp_enabled)::int AS with_2fa FROM tenant_users u
+        WHERE role = 'client_admin' AND status = 'active' AND deleted_at IS NULL
+          AND EXISTS (SELECT 1 FROM tenants t WHERE t.id = u.tenant_id AND t.deleted_at IS NULL)`)).rows[0],
+      attempts: (await c.query(`
+        SELECT id, email, host(ip) AS ip, success, reason, created_at FROM login_attempts
+        WHERE reason <> 'mfa_pending' AND ($1 = 'all' OR NOT success) ORDER BY created_at DESC LIMIT 100`, [show])).rows,
+      mail: mailer.delivers,
     }));
   });
 

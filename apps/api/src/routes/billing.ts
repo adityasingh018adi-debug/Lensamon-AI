@@ -11,6 +11,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { dbContext, requireSuperAdmin, requireTenantPermission, type Auth } from "../auth/context.js";
+import { requireFreshCode } from "../auth/step-up.js";
 import { SYSTEM_CONTEXT } from "../db.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, HttpError, notFound } from "../lib/errors.js";
@@ -542,6 +543,7 @@ export async function billingPlatformRoutes(app: FastifyInstance) {
     if (!["captured", "partially_refunded"].includes(p.status)) throw badRequest("This payment cannot be refunded.", "not_refundable");
     if (b.amountPaise > Number(p.amount_paise) - Number(p.refunded_paise)) throw badRequest("The refund is larger than the amount left on this payment.", "refund_too_large");
     if (!app.deps.razorpay) throw conflict("Razorpay is not configured.", "online_payment_unavailable");
+    await requireFreshCode(app.deps, req, a, "refund");
     let refund;
     try { refund = await app.deps.razorpay.refund(p.provider_payment_id, b.amountPaise, { reason: b.reason, payment_id: p.id }); } catch (err) { throw providerError(err); }
     return db.tx(dbContext(a), async (c) => {

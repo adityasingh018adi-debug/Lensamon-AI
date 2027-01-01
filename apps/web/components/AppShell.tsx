@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, CircleHelp, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, X, type LucideIcon } from "lucide-react";
 import { Logo, LogoMark } from "./Logo";
 import { CommandSearch } from "./CommandSearch";
+import { OtpPrompt } from "./OtpPrompt";
 import { cx } from "./ui";
 import { useSession } from "@/lib/session";
 
@@ -136,6 +137,7 @@ export function AppShell({ nav, children, areaLabel, headerExtra, helpHref, sett
             {on && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-accent-400" aria-hidden />}<Icon className={cx("size-5", on && "text-accent-400")} aria-hidden />{n.tab}</Link>); })}
         <button onClick={() => setOpen(true)} aria-expanded={open} className="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium text-ink-300"><Menu className="size-5" aria-hidden />Menu</button>
       </nav>
+      <OtpPrompt />
       {search && <CommandSearch pages={items} cameras={!!me.tenant} onClose={() => setSearch(false)} />}
     </div>
   );

@@ -1,3 +1,4 @@
+import { PageEmblem } from "@/components/three/PageEmblem";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -38,9 +39,12 @@ export function CardHeader({ title, description, action }: { title: ReactNode; d
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 flex-1 basis-72">
-        <h1 className="text-xl font-semibold tracking-tight text-white">{title}</h1>
-        {description && <p className="mt-1 text-sm text-ink-300">{description}</p>}
+      <div className="flex min-w-0 flex-1 basis-72 items-center gap-3 sm:gap-4">
+        <PageEmblem />
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-white">{title}</h1>
+          {description && <p className="mt-1 text-sm text-ink-300">{description}</p>}
+        </div>
       </div>
       {/* On a phone the buttons are one row that slides, with the main one first. */}
       {actions && <div className="lm-actions flex items-center gap-2 sm:flex-wrap">{actions}</div>}

@@ -109,6 +109,12 @@ body { background: var(--color-ink-950); color: var(--color-ink-100); -webkit-fo
 /* Opacity only: a transform here would trap fixed dialogs inside the page. */
 @keyframes lm-page { from { opacity: 0 } }
 .lm-page { animation: lm-page .22s ease-out; }
+/* The parts of a page stand up one after another. "backwards" leaves no transform behind, so dialogs opened later still cover the whole screen. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes lm-stand-up { from { opacity: 0; transform: perspective(1100px) translateY(26px) rotateX(-12deg) } }
+  .lm-page > :not(.fixed) { transform-origin: 50% 0; animation: lm-stand-up .5s cubic-bezier(.2, .7, .2, 1) backwards; }
+  .lm-page > :nth-child(2) { animation-delay: .05s; } .lm-page > :nth-child(3) { animation-delay: .1s; } .lm-page > :nth-child(4) { animation-delay: .15s; } .lm-page > :nth-child(n + 5) { animation-delay: .2s; }
+}
 @keyframes lm-pop { from { opacity: 0; transform: perspective(900px) translateY(-10px) rotateX(-7deg) scale(.98) } }
 .lm-pop { animation: lm-pop .16s ease-out; }
 @keyframes lm-shimmer { to { background-position: -200% 0 } }

@@ -46,7 +46,7 @@ export function CameraScene({ className, scene = "camera", poster }: { className
 }
 
 /** Moves the text labels with the 3D figures without re-rendering React on every frame. */
-function place(box: HTMLDivElement, labels: SceneLabel[]) {
+export function place(box: HTMLDivElement, labels: SceneLabel[]) {
   while (box.children.length < labels.length) {
     const n = document.createElement("span");
     n.className = "absolute left-0 top-0 whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold max-sm:text-[10px] transition-opacity duration-200 will-change-transform";
